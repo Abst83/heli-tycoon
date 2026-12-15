@@ -1976,6 +1976,7 @@ const CSLOT = [[68, 119], [41, 119], [14, 119], [54.5, 103], [27.5, 103], [77, 1
 function ntRowAnim(c, row, clock) {
   const i = row.i, y = row.y, L = CW.ln[i] || [];
   let n = 0;
+  if (V77) return; // v7.7 : plus personne planté dans le coin ; chacun est à son poste (repli éventuel : foyer de l'équipage)
   const one = (f, k) => { const s = CSLOT[n++], x = s[0], fy = y + s[1], dir = x > 40 ? -1 : 1;
     drawFig(c, f, 'idle', (clock / (3.6 + (k % 3) * 0.3) + k * 0.29 + i * 0.17) % 1, 8, x, fy, PH, dir, 0.95); crewSeen(f, x, fy, 0.95); nameQ(f, x, fy, 2, 81); };
   for (let k = 0; k < L.length && n < CSLOT.length; k++) one(L[k], k);
@@ -4156,6 +4157,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
     else if (V.air && GSL && V.wu < 0) slingFly(c, V, sc, GSL === 'bucket' ? 'fire' : 'cargo', clock, i * 3 + V.j, row.padY + 4);
     if (V.wu >= 0) winchDraw(c, V, sc, V.wu, y + pd.y + 1);
     { const P0 = V.air ? (FLK[i] || (FLK[i] = { kind: 'flying', id: '', i, bk: 0 })) : (FPK[i] || (FPK[i] = { kind: 'fleet', id: '', i, bk: 0 })); P0.bk = b.k; P0.i = i; pkAdd(V.x - 24 * sc, V.y + bob - 17 * sc, 46 * sc, 32 * sc, P0); }
+    if (V77 && V.j === 0) { lh7Step(i, V, managed, clock); pilot77(c, row, i, V, sp, bob, !spin && !managed && !rr && !V.air && V.ph === 0, clock); }
     if (NK > 0.05 && (V.air || spin)) lqAdd(0, V.x, V.y + bob, V.dir, sp.s, sp.g, V.air && (V.ph === 1 || V.ph === 4 || V.ph === 6 || V.ph === 9) ? 1 : 0, i * 3 + V.j);
   }
   // v7.5 (n°36) : sons des phases de vol, une fois par phase, seulement si la ligne est à l'écran
@@ -4261,13 +4263,20 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   }
   // signaleur face au nez des appareils : bâtons lumineux, signaux de guidage à l'approche, au posé et au décollage
   const mz = MARSH[i % 3];
-  if (crewWave) drawFig(c, mz, 'marsh', (clock * 1.3 + i * 0.27) % 1, 8, padX + 40, y + 86, PH, 1);
-  else drawFig(c, mz, 'rest', (clock / 4 + i * 0.31) % 1, 8, padX + 40, y + 86, PH, 1);
+  let sig7 = 0;
+  if (V77) { // v7.7 : chef de ligne (cabine) et cheffe de base (accueil) qui viennent donner le signal au départ
+    if (b.mr[i]) sig7 = chief77(c, row, G, S, b, i, now, clock, crewWave); else { SO7.delete('c' + i); if (SGB7[i] === 'c' + i) SGB7[i] = null; RDY7[i] = 0; }
+    sig7 |= cb77(c, row, b, i, clock, crewWave);
+    if (hold === 2 && CW.pil[i]) { PL7[i].out = 0; nameQ(CW.pil[i], padX + 10 * sc, padY - 12.5 * sc - 16 * sc - 10.5, 2, lastW - 2, PCAND7, 1); }
+  }
+  const mzx = padX + 40 + (V77 && SGB7[i] && SGB7[i] !== 'cb' ? 13 : 0); // l'agent de piste laisse la place au chef venu signaler
+  if (crewWave && !sig7) drawFig(c, mz, 'marsh', (clock * 1.3 + i * 0.27) % 1, 8, mzx, y + 86, PH, 1);
+  else drawFig(c, mz, 'rest', (clock / 4 + i * 0.31) % 1, 8, mzx, y + 86, PH, 1);
   xwDraw(c, row, padX);
   if (NOTERM) ntRowAnim(c, row, clock); else if (NOBUS) nbRowAnim(c, row, clock);
   drawFigs(c);
   // chef de ligne, debout devant sa cabine (à la radio pendant le boost)
-  if (b.mr[i]) chefDraw(c, row.mgr, 'r', i, 1, (b.bo['r' + i] || 0) > now, clock, -1);
+  if (b.mr[i] && !V77) chefDraw(c, row.mgr, 'r', i, 1, (b.bo['r' + i] || 0) > now, clock, -1);
   const U = RU[i]; U.n = n; U.L = L; U.tier = tier; U.sp = sp.base || sp;
 }
 // interface d'une ligne (au-dessus de la météo et du voile de nuit) : stock, pastille du nom, badge de visite, bouton, chef
@@ -5755,7 +5764,7 @@ function drawInner(c, o) {
   const Lo0 = o.L || G.layout(W, b); NOBUS = !!((G && G.CFG && G.CFG.noBus) || (Lo0 && Lo0.noBus));
   NOTERM = !!((G && G.CFG && G.CFG.noTerm) || (Lo0 && Lo0.noTerm)); if (NOTERM) NOBUS = true;
   const Lo = normLo(Lo0), now = Date.now();
-  ACCM = accOn(G, Lo0) ? 1 : 0; lastG = G; if (ACCM) { AG.acc = accGeo(Lo); AG.rail = railGeo(Lo); AG.W = W; AG.b = b; if (MOV.bk !== b.k) wrReset(b.k); }
+  ACCM = accOn(G, Lo0) ? 1 : 0; V77 = NOTERM && ACCM ? 1 : 0; lastG = G; if (ACCM) { AG.acc = accGeo(Lo); AG.rail = railGeo(Lo); AG.W = W; AG.b = b; if (MOV.bk !== b.k) wrReset(b.k); }
   const tr = c.getTransform ? c.getTransform() : null;
   DPR = Math.min(3, tr ? Math.abs(tr.a) || 1 : (window.devicePixelRatio || 1));
   const base = G.BASES[b.k], th = TH[base.theme] ? base.theme : 'sea', P = TH[th]; curTh = th; puffCol = shade(P.ground, 0.3);
@@ -5916,6 +5925,7 @@ function drawInner(c, o) {
     if (Gr.lift > 0.01) { c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,62,130,' + Gr.lift.toFixed(3) + ')'; c.fillRect(0, fy, W, y1 - fy); } c.globalCompositeOperation = 'source-over'; }
   lightPass(c, clock);
   if (ACCM) night76(c, Lo, W, y0, y1, clock);
+  if (V77 && fy < y1) foot77Night(c);
   if (!NOTERM) { decoNight(c, Lo, W, clock);
   if (SZN.fete && y0 < Lo.head) festDeco(c, Lo, W, clock); }
   vignette(c, W, H, -shx, sy - shy); // vignettage sous l'interface (les plaques et enseignes restent pleines)
@@ -6235,20 +6245,28 @@ function presDecor(c, G, S, b, Lo, clock) {
 const PPK = { kind: 'pres', id: '', i: -1, bk: 0 };
 // v7.1 (B11) : qui est où (crewAt), figures reconnaissables, prénom au toucher, « +XP » flottant, montée de niveau
 const CW = { bossI: -1, padX: [], pad: [], mech: [], cabin: [], padAny: null, mechAny: null, hangar: null, boss: null, bossN: '', desk: [], lv: new Map(), xp: new Map(), fxF: -1e9,
-  ln: [[], [], [], [], [], [], [], [], [], []], ft: [], hangarF: null, hangarI: -1, hangarAt: -9 }; // v7.5 : équipage par ligne (coin d'équipage), au repos (pied de page), à l'atelier
+  ln: [[], [], [], [], [], [], [], [], [], []], ft: [], hangarF: null, hangarI: -1, hangarAt: -9,
+  pil: [], acc7: [], esc: [[], [], [], [], [], [], [], [], [], []], mec7: [] }; // v7.7 : pilote de chaque ligne, accueil, escale par ligne, mécanos du hangar // v7.5 : équipage par ligne (coin d'équipage), au repos (pied de page), à l'atelier
 const CNM = new Map(), CW_ORD = { pilote: 0, chef: 1, meca: 2, accueil: 3, treuil: 4, boss: 5 };
 function cwCmp(a, b) { return (a.co - b.co) || (a.cid < b.cid ? -1 : a.cid > b.cid ? 1 : 0); }
 const CPOS = new Map(), CPK = new Map(), TAG = { id: '', t: -9, n: '' };
 function crewAtRead(G, S, b) {
   CW.bossI = -1; for (let q = 0; q < CW.padX.length; q++) if (CW.padX[q]) CW.padX[q].length = 0;
   CW.pad.length = 0; CW.mech.length = 0; CW.cabin.length = 0; CW.padAny = CW.mechAny = CW.hangar = CW.boss = null; CW.desk.length = 0;
-  for (let q = 0; q < 10; q++) CW.ln[q].length = 0; CW.ft.length = 0; CW.hangarF = null; CW.hangarI = -1; CNM.clear();
+  for (let q = 0; q < 10; q++) { CW.ln[q].length = 0; CW.esc[q].length = 0; CW.pil[q] = null; } CW.ft.length = 0; CW.hangarF = null; CW.hangarI = -1; CNM.clear(); CW.acc7.length = 0; CW.mec7.length = 0;
   const at = gcall(G, 'crewAt', S, b.k), rl = Array.isArray(b.rl) ? b.rl : [];
   if (Array.isArray(at)) for (const m of at) {
     if (!m || !m.id) continue; const f = memberFig(G, S, m); if (!f) continue; f.cn = m.n || ''; const i = m.i | 0;
     { // v7.5 : tout le monde à son poste, toujours visible (coin d'équipage de sa ligne, atelier, ou repos près du hangar)
       if (!f.cid) f.cid = m.id; CNM.set(m.id, f.cn); f.co = CW_ORD[m.job] != null ? CW_ORD[m.job] : 4;
       const okI = i >= 0 && i < 10 && !!rl[i];
+      // v7.7 : poste réel de chacun (pilote en cabine, cheffe·chef de base et patron·ne à l'accueil, escale en salle d'attente, mécano au hangar, repos au foyer)
+      f.p7 = ''; f.i7 = okI ? i : -1;
+      if (m.post === 'cabin' && okI && !CW.pil[i]) { CW.pil[i] = f; f.p7 = 'pil'; }
+      else if (m.id === 'boss' || (m.job === 'chef' && m.post === 'pad')) { f.p7 = 'acc'; CW.acc7.push(f); }
+      else if (m.job === 'accueil' && m.post === 'pad' && okI) { f.p7 = 'esc'; CW.esc[i].push(f); }
+      else if (m.job === 'meca' && m.post === 'pad') { f.p7 = 'mec'; CW.mec7.push(f); }
+      else if (m.post !== 'pad' && m.post !== 'cabin' && m.post !== 'hangar') f.p7 = 'rest';
       if (m.post === 'hangar' && okI && !CW.hangarF) { CW.hangarF = f; CW.hangarI = i; }
       else if ((m.post === 'pad' || m.post === 'cabin' || m.post === 'hangar') && okI) CW.ln[i].push(f);
       else CW.ft.push(f);
@@ -6260,7 +6278,7 @@ function crewAtRead(G, S, b) {
     else if (m.post === 'hangar') CW.hangar = CW.hangar || f;
     else if (m.post === 'desk') CW.desk.push(f);
   }
-  if (!CW.boss) { const B = gcall(G, 'boss', S); if (B && typeof B === 'object' && (B.set || lookOk(B.look))) { const l = lookOk(B.look) ? B.look : { skin: 2, hair: 1, hairColor: 1, outfit: 3, acc: 0 }; CW.boss = lookFig('boss', l, 'boss'); CW.boss.cn = String(B.n || ''); CW.boss.co = 5; CNM.set('boss', CW.boss.cn); let q = 0; while (q < 9 && !rl[q]) q++; (rl[q] ? CW.ln[q] : CW.ft).push(CW.boss); } }
+  if (!CW.boss) { const B = gcall(G, 'boss', S); if (B && typeof B === 'object' && (B.set || lookOk(B.look))) { const l = lookOk(B.look) ? B.look : { skin: 2, hair: 1, hairColor: 1, outfit: 3, acc: 0 }; CW.boss = lookFig('boss', l, 'boss'); CW.boss.cn = String(B.n || ''); CW.boss.co = 5; CW.boss.p7 = 'acc'; CW.acc7.push(CW.boss); CNM.set('boss', CW.boss.cn); let q = 0; while (q < 9 && !rl[q]) q++; (rl[q] ? CW.ln[q] : CW.ft).push(CW.boss); } }
   for (let q = 0; q < 10; q++) if (CW.ln[q].length > 1) CW.ln[q].sort(cwCmp); if (CW.ft.length > 1) CW.ft.sort(cwCmp);
   if (CW.hangar && !NOTERM) STAFF.mech = CW.hangar;
   // montée de niveau / XP vues sans FX (repli si l'interface ne transmet pas les FX à HTR.fx)
@@ -6277,18 +6295,39 @@ function crewSeen(P, x, fy, sc) { // position de la tête (monde) + zone de touc
 }
 // v7.5 : prénoms permanents, tout petits, sous les pieds ; abrégés si la place manque, jamais sur une autre étiquette
 const NMQ = []; let NQN = 0; const NSH = new Map(), NWC = new Map(), NFONT = () => '600 5.5px ' + FONT;
-function nameQ(f, x, fy, bx0, bx1) { if (!f || !f.cid || !f.cn) return; let q = NMQ[NQN]; if (!q) q = NMQ[NQN] = {}; if (NQN < 96) NQN++; q.f = f; q.x = x; q.fy = fy; q.b0 = bx0; q.b1 = bx1; }
+function nameQ(f, x, fy, bx0, bx1, cd, pk) { if (!f || !f.cid || !f.cn) return; let q = NMQ[NQN]; if (!q) q = NMQ[NQN] = {}; if (NQN < 96) NQN++; q.f = f; q.x = x; q.fy = fy; q.b0 = bx0; q.b1 = bx1; q.cd = cd || NCAND; q.pk = pk ? 1 : 0; }
 function nmVar(n) { const v = [n], p = n.split(/[-\s]+/), t = p[0]; if (p.length > 1 && p[1]) v.push(t + (n.charAt(t.length) === '-' ? '-' : ' ') + p[1].charAt(0) + '.'); else if (t.length > 6) v.push(t.slice(0, 5) + '.'); if (t.length > 4) v.push(t.slice(0, 3) + '.'); v.push(n.charAt(0) + '.'); return v; }
 function nmW(c, s) { let w = NWC.get(s); if (w == null) { w = Math.ceil(c.measureText(s).width) + 4; if (NWC.size > 400) NWC.clear(); NWC.set(s, w); } return w; }
 const NCAND = [0, 0, -3, 0, 3, 0, -6, 0, 6, 0, -10, 0, 10, 0];
+// v7.7 : boutons HTML posés sur la scène (« Pales ») : un prénom ne s'y pose jamais
+const UIX7 = { t: -1e9, r: [], col: null, sky: null, sig: '' }, NC1 = [0, 0];
+function uiRects7() { // collection vivante (sans requête ni mise en page par image) ; positions relues seulement quand le bouton change
+  try {
+    if (!UIX7.col) { const w = typeof document !== 'undefined' && document.getElementById('world'); if (!w) return UIX7.r; UIX7.col = w.getElementsByClassName('u75wr'); }
+    const L = UIX7.col, sk = UIX7.sky && UIX7.sky.isConnected ? UIX7.sky : (UIX7.sky = document.getElementById('u75sky')); // + bouton « Bases » posé dans le ciel
+    let sig = L.length + (sk ? 's' + sk.style.top + sk.style.left : ''); for (let k = 0; k < L.length; k++) sig += '|' + L[k].style.left + ',' + L[k].style.top;
+    if (sig !== UIX7.sig || FRN - UIX7.t > 120 || FRN < UIX7.t) { UIX7.sig = sig; UIX7.t = FRN; UIX7.r.length = 0; // masqués ou non : leur place reste réservée
+      for (let k = 0; k <= L.length; k++) { const e = k < L.length ? L[k] : sk; if (e && e.offsetWidth) UIX7.r.push([e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]); } }
+  } catch (_) { /* rien */ }
+  return UIX7.r;
+}
+function nmFit(x0, y0, w, h, C, b0, b1) {
+  const U = uiRects7();
+  for (let k = 0; k < C.length; k += 2) { const xx = x0 + C[k], yy = y0 + C[k + 1]; let bad = false;
+    for (const u of U) if (xx < u[0] + u[2] + 3 && xx + w > u[0] - 3 && yy < u[1] + u[3] + 3 && yy + h > u[1] - 3) { bad = true; break; }
+    if (bad) continue; NC1[0] = C[k]; NC1[1] = C[k + 1];
+    const r = lbFit(x0, y0, w, h, 'prenom', 1, NC1, [b0, b1, hudClear + 2, lastH - 2]); if (r) return r; }
+  return null;
+}
 function crewNamesDraw(c) {
   NSH.clear(); if (!NQN) return;
   c.font = NFONT(); c.textAlign = 'center'; c.textBaseline = 'middle'; const h = 7;
   for (let k = 0; k < NQN; k++) { const q = NMQ[k], n = q.f.cn, V = nmVar(n);
     const sy = q.fy - LBOY; if (sy < hudClear - 10 || sy > lastH + 10) continue;
     for (let v = 0; v < V.length; v++) { const s = V[v], w = nmW(c, s), x0 = q.x - w / 2, y0 = q.fy + 1;
-      const r = lbFit(x0, y0, w, h, 'prenom', 1, NCAND, [q.b0, q.b1, hudClear + 2, lastH - 2]); if (!r) continue;
+      const r = nmFit(x0, y0, w, h, q.cd, q.b0, q.b1); if (!r) continue;
       const x = x0 + r[0], yy = y0 + r[1];
+      if (q.pk) crewMark(q.f, x + w / 2, yy - 1, x - 2, yy - 2, w + 4, h + 4); // v7.7 : pilote à bord : on touche son prénom (au-dessus de la verrière)
       rr(c, x, yy, w, h, 3.5); c.fillStyle = 'rgba(16,22,30,.5)'; c.fill();
       c.fillStyle = 'rgba(255,255,255,.94)'; c.fillText(s, x + w / 2, yy + h / 2 + 0.3);
       NSH.set(q.f.cid, v === 0); break; }
@@ -6319,6 +6358,210 @@ function crewTagDraw(c) { // prénom discret au toucher (2,5 s), placé dans la 
 function crewOf(role, k) { const L = P2.byRole[role]; return L && L.length ? L[(k || 0) % L.length] : null; }
 // figure d'un membre de l'équipage (ou d'un figurant de métier si personne n'est affecté)
 function crewOrStaff(role, k, fb) { const id = NOTERM ? null : crewOf(role, k); return id ? crewFig(id, role) : (fb || STAFF.ramp); }
+
+// ---------- v7.7 : chacun à son poste, et on le voit s'y rendre ----------
+// pilote dans le cockpit de l'appareil de sa ligne (tour de l'appareil à pied quand le rotor est arrêté) ; cheffe·chef de base et patron·ne
+// dans le hall de l'accueil (casque radio), escale en salle d'attente, mécanos au hangar, repos au foyer de l'équipage. Chef de ligne :
+// à la radio dans sa cabine, sort donner le signal au pilote au moment d'un départ (de temps en temps), puis rentre.
+let V77 = 0;
+const PA7 = [0, 0, 1];
+function path7(P, s) { // point à la distance s le long de la polyligne P = [x0, y0, x1, y1, …] → [x, y, sens horizontal du segment]
+  let d = Math.max(0, s);
+  for (let k = 0; k + 3 < P.length; k += 2) { const dx = P[k + 2] - P[k], dy = P[k + 3] - P[k + 1], L = Math.hypot(dx, dy);
+    if (d <= L || k + 4 >= P.length) { const u = L > 0 ? clamp(d / L, 0, 1) : 1; PA7[0] = P[k] + dx * u; PA7[1] = P[k + 1] + dy * u; PA7[2] = dx >= 0 ? 1 : -1; return PA7; } d -= L; }
+  PA7[0] = P[0]; PA7[1] = P[1]; PA7[2] = 1; return PA7;
+}
+function plen7(P) { let L = 0; for (let k = 0; k + 3 < P.length; k += 2) L += Math.hypot(P[k + 2] - P[k], P[k + 3] - P[k + 1]); return L; }
+// casque radio (arceau, écouteur, micro) sur la tête d'un personnage en pied : pieds (x, fy), hauteur h
+function headset7(c, x, fy, h, dir) {
+  const hy = fy - h * 0.9, r = h * 0.085, col = tintCol('#1b1f24');
+  c.strokeStyle = col; c.lineWidth = Math.max(0.45, h * 0.035); c.lineCap = 'round';
+  c.beginPath(); c.arc(x, hy, r * 1.3, PI * 1.05, PI * 1.95); c.stroke();
+  c.fillStyle = col; rr(c, x - dir * r * 0.15 - 0.75, hy - 0.4, 1.5, 1.9, 0.5); c.fill();
+  c.beginPath(); c.moveTo(x - dir * r * 0.15, hy + 1.2); c.quadraticCurveTo(x + dir * r * 0.6, hy + r * 1.5, x + dir * r * 1.25, hy + r * 1.05); c.stroke();
+}
+// vitre posée sur une personne vue de l'intérieur (léger voile bleuté + reflet)
+function glass7(c, x, y, w, h) { c.fillStyle = 'rgba(160,210,240,.2)'; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(255,255,255,.16)'; poly(c, [x + w * 0.15, y + h, x + w * 0.4, y + h, x + w * 0.85, y, x + w * 0.6, y]); c.fill(); }
+// repère d'une personne dessinée hors du format habituel : tête (textes flottants) + zone de toucher
+function crewMark(P, hx, hy, px, py, pw, ph) {
+  const id = P && P.cid; if (!id) return;
+  let q = CPOS.get(id); if (!q) { q = { x: 0, y: 0, t: 0 }; CPOS.set(id, q); } q.x = hx; q.y = hy; q.t = nowClock;
+  let o = CPK.get(id); if (!o) { o = { kind: 'crew', id, i: -1 }; CPK.set(id, o); }
+  pkAdd(px, py, pw, ph, o);
+}
+// historique des posés de l'appareil principal de chaque ligne (prévoir le prochain posé, repérer le décollage qui suit)
+const LH7 = []; for (let k = 0; k < 10; k++) LH7.push({ home: 0, last: -1, per: 0, tko: -1, man: 0 });
+function lh7Step(i, V, managed, clock) {
+  const H = LH7[i], home = !V.air && V.ph === 0 ? 1 : 0;
+  if (home && !H.home) { if (H.last > 0) { const d = clock - H.last; if (d > 2 && d < 240) H.per = H.per ? H.per * 0.5 + d * 0.5 : d; } H.last = clock; }
+  if (!home && H.home) H.tko = clock;
+  H.home = home; H.man = managed ? 1 : 0;
+}
+// sorties vers l'aire (chef de ligne depuis sa cabine, cheffe de base depuis l'accueil) : s = distance parcourue sur le trajet
+const SO7 = new Map(), SGB7 = [], ALT7 = [], RDY7 = []; // SGB7[i] : qui est dehors pour la ligne i ; ALT7[i] : à qui le tour (0 chef de ligne, 1 cheffe de base)
+function so7(key) { let o = SO7.get(key); if (!o) { o = { s: 0, st: 0, t0: 0, cd: 0, lc: -1, flip: 0 }; SO7.set(key, o); } return o; }
+function so7Step(o, key, i, len, spd, clock, canGo, rest) { // rest : position d'attente hors sortie (0 = à l'intérieur)
+  const dt = o.lc < 0 ? 0 : clamp(clock - o.lc, 0, 0.1); o.lc = clock; const H = LH7[i];
+  if (o.st === 0) {
+    if (canGo && H.man && H.per > 0 && clock > o.cd && !SGB7[i] && Math.abs(o.s - rest) < 0.5) { const walk = (len - rest) / spd, tl = H.last + H.per - clock;
+      if (tl > walk - 0.3 && tl < walk + 1.4) { o.st = 1; o.t0 = clock; SGB7[i] = key; } }
+  } else if (o.st === 1 || o.st === 2) {
+    if (o.st === 1 && o.s >= len - 0.01) o.st = 2;
+    if ((H.last > o.t0 && H.tko > H.last && clock - H.tko > 1.3) || clock - o.t0 > 28 || !H.man) { o.st = 3; }
+  } else if (o.st === 3 && Math.abs(o.s - rest) < 0.01) { o.st = 0; o.cd = clock + 24 + ((i * 7 + o.flip++ * 5) % 13); if (SGB7[i] === key) SGB7[i] = null; ALT7[i] = ALT7[i] ? 0 : 1; }
+  const tgt = o.st === 1 || o.st === 2 ? len : rest, d = tgt - o.s;
+  o.s = Math.abs(d) <= spd * dt ? tgt : o.s + Math.sign(d) * spd * dt;
+  return d;
+}
+// pilote : dans le cockpit (prénom au-dessus de la verrière) ou à pied autour de l'appareil arrêté
+const PL7 = []; for (let k = 0; k < 10; k++) PL7.push({ t0: -1, out: 0, x: 0, lc: -1 });
+const PL7_T = [0.7, 1.9, 3.5, 7.3, 8.9, 11.9, 12.5], PL7_PER = 34, PL7_IN = 20; // étapes du tour de l'appareil (s depuis la sortie)
+const NF7 = m => m === 'walk' ? 6 : m === 'idle' ? 4 : 8; // v7.7 : moins d'images d'animation pour l'équipage (sprites mis en cache : nœuds DOM)
+function pilot77(c, row, i, V, sp, bob, park, clock) {
+  const f = CW.pil[i]; if (!f) return;
+  const Pz = PL7[i], s = sp.s, g = sp.g, dir = V.dir || 1, gy = row.padY + 2.5;
+  const dt = Pz.lc < 0 ? 0 : clamp(clock - Pz.lc, 0, 0.1); Pz.lc = clock;
+  const door = V.x + 7 * s, nose = V.x + 24 * s, tail = V.x - 35 * s;
+  let x = -1, mode = 'idle', fd = 1;
+  if (park) {
+    if (Pz.t0 < 0) Pz.t0 = clock - (i * 5) % 9;
+    const tc = (clock - Pz.t0) % PL7_PER - PL7_IN, T = PL7_T;
+    if (tc >= 0 && tc < T[6]) {
+      if (tc < T[0]) { x = door; fd = 1; }
+      else if (tc < T[1]) { x = lerp(door, nose, (tc - T[0]) / (T[1] - T[0])); mode = 'walk'; fd = 1; }
+      else if (tc < T[2]) { x = nose; fd = -1; }
+      else if (tc < T[3]) { x = lerp(nose, tail, sstep((tc - T[2]) / (T[3] - T[2]))); mode = 'walk'; fd = -1; }
+      else if (tc < T[4]) { x = tail; fd = 1; }
+      else if (tc < T[5]) { x = lerp(tail, door, sstep((tc - T[4]) / (T[5] - T[4]))); mode = 'walk'; fd = 1; }
+      else { x = door; fd = -1; }
+      Pz.out = 1; Pz.x = x;
+    } else Pz.out = 0;
+  } else {
+    Pz.t0 = -1;
+    if (Pz.out) { const d = door - Pz.x; if (Math.abs(d) < 1.5) Pz.out = 0; else { Pz.x += Math.sign(d) * Math.min(Math.abs(d), 34 * dt); x = Pz.x; mode = 'walk'; fd = Math.sign(d) || 1; } } // embarquement pressé
+  }
+  if (x >= 0) { // à pied : cockpit vide, prénom sous les pieds
+    if (g && g.ws) { sv(c); c.translate(V.x, V.y + bob); c.scale(dir * s, s); g.ws(c); c.globalAlpha = 0.92; c.fillStyle = glassFill(c); c.fill(); c.globalAlpha = 1;
+      if (GQ > 0 && LT.u > 0.05) { c.fillStyle = 'rgba(8,12,26,' + (0.55 * clamp(LT.u, 0, 1)).toFixed(3) + ')'; c.fill(); }
+      c.fillStyle = 'rgba(255,255,255,.35)'; const wx = g.ws === HT.o.ws ? 11 : 7; poly(c, [wx, -13, wx + 2.2, -13, wx + 7, 0, wx + 4.8, 0]); c.fill(); rs(c); }
+    drawFig(c, f, mode, mode === 'walk' ? (clock * 1.5) % 1 : (clock / 3.6 + i * 0.3) % 1, NF7(mode), x, gy, PH, fd, 0.92);
+    crewSeen(f, x, gy, 0.92); nameQ(f, x, gy, 2, lastW - 2, WCAND7);
+    return;
+  }
+  // à bord : prénom au-dessus de la verrière (toucher = fiche), « +XP » au-dessus du prénom
+  const pl = PILOT[sp.ty] || PILOT.l, hx = V.x + dir * pl[0] * s, top = V.y + bob + (g && g.hy < 0 ? g.hy : -16) * s - 9.5;
+  nameQ(f, hx, top - 1, 2, lastW - 2, PCAND7, 1);
+}
+const WCAND7 = [0, 0, -5, 0, 5, 0, -10, 0, 10, 0, 0, 10, -10, 10, 10, 10, -16, 0, 16, 0, 0, 18], PCAND7 = [0, 0, -5, 0, 5, 0, -10, 0, 10, 0, 0, -6, -8, -6, 8, -6, 0, -12, -14, 0, 14, 0, 20, 0, 20, -6, 26, 0];
+// buste du chef de ligne vu à travers le guichet (calque : origine au coin haut gauche de la vitre), casque radio, lumière la nuit
+const CB7 = [];
+function chiefBust7(c, Pf, gw, gh) {
+  const cx = gw * 0.58;
+  if (GQ > 0) { c.fillStyle = 'rgba(255,196,120,' + (0.35 * clamp(LT.u, 0, 1)).toFixed(3) + ')'; c.fillRect(0, 0, gw, gh); }
+  c.fillStyle = tintCol(Pf.tc || '#f4f6f8'); rr(c, cx - 3.4, 4.2, 6.8, 4, 1.6); c.fill();
+  c.fillStyle = tintCol(Pf.tie || '#1b2230'); c.fillRect(cx - 0.4, 4.4, 0.8, 2.2);
+  c.fillStyle = tintCol(Pf.sk || '#e0b48a'); circ(c, cx, 2.5, 1.75); c.fill();
+  c.fillStyle = tintCol(Pf.hr || '#3a2a20'); c.beginPath(); c.arc(cx, 2.2, 1.8, PI * 1.05, PI * 1.95); c.fill();
+  c.strokeStyle = tintCol('#1b1f24'); c.lineWidth = 0.5; c.beginPath(); c.arc(cx, 2.4, 2.25, PI * 1.05, PI * 1.95); c.stroke();
+  c.fillStyle = tintCol('#1b1f24'); c.fillRect(cx - 2.5, 2, 1, 1.5); c.beginPath(); c.moveTo(cx - 2, 3.4); c.lineTo(cx - 0.4, 4); c.stroke();
+  glass7(c, 0, 0, gw, gh);
+}
+// chef de ligne : à la radio dans sa cabine ; se tient devant (bâton lumineux) quand le renfort est prêt ; sort donner le signal au départ
+function chief77(c, row, G, S, b, i, now, clock, wave) {
+  const g = row.btn, m = row.mgr, y = row.y, key = 'r' + i, o = so7('c' + i);
+  const P = [g.x + 10, g.y + g.h - 1, m.cx, m.cy + 9, row.padX + 40, y + 86], sM = Math.hypot(P[2] - P[0], P[3] - P[1]), len = plen7(P);
+  const st = chefState(G, S, b, 'r', i, key, 1, now, clock), on = st.st === 'on';
+  RDY7[i] = st.st === 'rdy' ? 1 : 0; const cbf = cb77Who(), cbHere = !!(cbf && cbf.i7 === i);
+  const d = so7Step(o, 'c' + i, i, len, 26, clock, st.st !== 'rdy' && (!cbHere || !ALT7[i]), st.st === 'rdy' && o.st === 0 ? sM : 0);
+  const Pf = chefFig('r', i, on);
+  if (o.s < 0.5) { // dans la cabine : buste derrière le guichet, casque radio (petit calque en cache)
+    const gx = g.x + 20, gw = g.w - 25, gt = g.y + KSIGN + 6, gh = 6.4, ck = i + '|' + (on ? 1 : 0) + '|' + gw + '|' + (GQ > 0 ? GQ * 2 + LT.eve + '|' + LT.u.toFixed(1) : 'j') + '|' + DPR;
+    let B = CB7[i]; if (!B || B.k !== ck) { B = CB7[i] = mk(gw, gh); B.k = ck; chiefBust7(B.c, Pf, gw, gh); }
+    c.drawImage(B.cv, gx, gt, gw, gh);
+    return 0;
+  }
+  const p = path7(P, o.s), moving = Math.abs(d) > 0.01, back = d < 0;
+  let mode = 'idle', fd = -1;
+  if (moving) { mode = 'walk'; fd = back ? -p[2] : p[2]; }
+  else if (o.st === 2) { mode = wave ? 'marsh' : 'idle'; fd = 1; }
+  drawFig(c, Pf, mode, mode === 'walk' ? (clock * 1.4) % 1 : (clock / (on ? 1.8 : 4.2) + i * 0.23) % 1, NF7(mode), p[0], p[1], PH * 1.15, fd);
+  return o.st === 2 && !moving ? 1 : 0;
+}
+// cheffe·chef de base : dans le hall de l'accueil ; sort de temps en temps sur la terrasse, au bord, donner le signal au pilote de sa ligne qui décolle
+function cb77Path(row) { const A = AG.acc, dx = Math.round((A.x + 18 + Math.min(A.btn.x - 4, A.x + 60)) / 2) - 1, fl = A.y + A.h - 3;
+  return [dx, fl, Math.min(A.btn.x + A.btn.w - 22, row.padX - 26), fl + 1]; } // sur la terrasse, au-dessus de l'aire : signal au pilote
+function cb77Who() { for (const f of CW.acc7) if (f.cid !== 'boss' && f.i7 >= 0) return f; return null; }
+function cb77(c, row, b, i, clock, wave) { // appelé par la ligne de la cheffe (dessin dehors) ; renvoie 1 si elle signale
+  const f = cb77Who(); if (!f || f.i7 !== i || !AG.acc || row.y > AG.acc.y + AG.acc.h + 8) return 0;
+  const o = so7('cb'), P = cb77Path(row), len = plen7(P);
+  const d = so7Step(o, 'cb', i, len, 30, clock, !!b.mr[i] && (ALT7[i] === 1 || RDY7[i] === 1), 0);
+  if (o.s < 0.5) return 0;
+  const p = path7(P, o.s), moving = Math.abs(d) > 0.01, back = d < 0; let mode = 'idle', fd = 1;
+  if (moving) { mode = 'walk'; fd = back ? -p[2] : p[2]; } else if (o.st === 2) mode = wave ? 'marsh' : 'idle';
+  drawFig(c, f, mode, mode === 'walk' ? (clock * 1.5) % 1 : (clock / 3.4) % 1, NF7(mode), p[0], p[1], PH, fd, 0.95);
+  if (!moving || mode === 'idle') headset7(c, p[0], p[1], PH * 0.95, fd);
+  crewSeen(f, p[0], p[1], 0.95); nameQ(f, p[0], p[1], 2, lastW - 2);
+  return 0; // l'agent de piste reste sur l'aire
+}
+// hall de l'accueil : cheffe derrière le comptoir (casque radio), patron·ne près des voyageurs ; vus à travers la vitre
+function acc77(c, A, hx0, hx1, rf, iy, clock) {
+  const L = CW.acc7; if (!L.length) return;
+  const cb = cb77Who(), out = cb && SO7.get('cb') && SO7.get('cb').s >= 0.5;
+  let nx = 0; const xs = [hx0 + 8, hx0 + 33, hx0 + 24];
+  for (let k = 0; k < L.length; k++) {
+    const f = L[k]; let slot;
+    if (f === cb) { if (out) continue; slot = 0; } else if (f.cid === 'boss') slot = 1; else slot = 2;
+    if (nx > 2) break; nx++;
+    const x = xs[slot], fy = iy - 2, sc = 0.72, h = PH * sc, dir = slot === 1 ? -1 : 1;
+    drawFig(c, f, 'idle', (clock / (3.8 + k * 0.4) + k * 0.3) % 1, 4, x, fy, PH, dir, sc);
+    if (slot === 0) { headset7(c, x, fy, h, dir); c.fillStyle = tintCol('#6d4f37'); c.fillRect(hx0 + 2, iy - 7, 12, 5); c.fillStyle = tintCol('#f6efe3'); c.fillRect(hx0 + 2, iy - 7.6, 12, 1.2); }
+    const gx0 = Math.max(hx0, x - 5), gx1 = Math.min(hx1, x + 5); glass7(c, gx0, rf + 3, gx1 - gx0, iy - rf - 4);
+    c.fillStyle = tintCol(WOODY(curTh) ? '#5a3c22' : '#4b5560');
+    for (let q = 0; q <= 4; q++) { const mx = Math.min(hx1 - 1, hx0 + q * (hx1 - hx0) / 4 - 0.5); if (mx + 1 > gx0 && mx < gx1) c.fillRect(mx, rf + 3, 1, iy - rf - 3); }
+    c.fillRect(gx0, rf + 13, gx1 - gx0, 0.8);
+    crewSeen(f, x, fy, sc); nameQ(f, x, iy + 1, 2, A.btn.x - 2);
+  }
+}
+const FT7 = { on: 0, x: 0, y: 0, w: 0, h: 0 }; // baie du foyer (éclairée la nuit, après le voile)
+function foot77Night(c) { if (!FT7.on || GQ <= 0) return; const k = clamp(LT.u, 0, 1); if (k < 0.05) return;
+  c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,170,90,' + (0.42 * k).toFixed(3) + ')'; c.fillRect(FT7.x, FT7.y, FT7.w, FT7.h);
+  glowAt(c, '#ffc870', FT7.x + FT7.w / 2, FT7.y + FT7.h / 2, FT7.w * 0.75, 0.3 * k); c.globalCompositeOperation = 'source-over'; }
+const FR7 = { k: '', o: null, x: 0, y: 0 };
+function room7(c, F, n, bx, bw, gy, bh, wx, ww, wt, wh, px) { // foyer de l'équipage (calque en cache)
+  c.fillStyle = 'rgba(10,16,22,.22)'; c.fillRect(bx + 2, gy - 1, bw, 3);
+  rr(c, bx, gy - bh, bw, bh, 1.2); c.fillStyle = tintCol('#eef1f2'); c.fill(); c.fillStyle = tintCol('#c9d0d4'); for (let x = bx + 4; x < bx + bw - 2; x += 4) c.fillRect(x, gy - bh + 3, 0.5, bh - 4);
+  c.fillStyle = tintCol('#3b4650'); c.fillRect(bx - 1.5, gy - bh - 2, bw + 3, 2.6); c.fillStyle = tintCol(TH[curTh] ? TH[curTh].accent || '#e0694a' : '#e0694a'); c.fillRect(bx - 1.5, gy - bh + 0.2, bw + 3, 0.9);
+  c.fillStyle = GQ > 0 ? '#f6dcae' : '#dfe9ee'; c.fillRect(wx, wt, ww, wh);
+  c.fillStyle = tintCol('#6b5440'); c.fillRect(wx, wt + wh - 3, ww, 3); // table
+  sv(c); c.beginPath(); c.rect(wx, wt, ww, wh); c.clip();
+  for (let k = 0; k < n; k++) { const f = F[k], x = px(k), cy = wt + 4.4;
+    c.fillStyle = tintCol(f.tc && f.tc[0] === '#' && f.tc.length === 7 ? f.tc : '#2e3d4f'); rr(c, x - 3.2, cy + 2.2, 6.4, 6, 1.8); c.fill();
+    c.fillStyle = tintCol(f.sk && f.sk[0] === '#' && f.sk.length === 7 ? f.sk : '#e0b48a'); circ(c, x, cy, 1.9); c.fill();
+    c.fillStyle = tintCol(f.hr && f.hr[0] === '#' && f.hr.length === 7 ? f.hr : '#3a2a20'); c.beginPath(); c.arc(x, cy - 0.3, 2, PI * 1.05, PI * 1.95); c.fill();
+    c.fillStyle = tintCol('#f4f6f8'); c.fillRect(x + 2.6, cy + 4, 1.4, 1.6); } // tasse
+  rs(c);
+  c.fillStyle = tintCol('#6b7780'); c.fillRect(wx, wt - 0.6, ww, 0.6); c.fillRect(wx, wt + wh, ww, 0.6); for (let k = 1; k < 3; k++) c.fillRect(wx + ww * k / 3, wt, 0.6, wh);
+  glass7(c, wx, wt, ww, wh);
+  c.fillStyle = tintCol('#5b6670'); c.fillRect(bx + bw - 9, gy - 15, 6, 15); c.fillStyle = tintCol('#d9dee2'); c.fillRect(bx + bw - 4.6, gy - 8, 0.9, 1.6); // porte
+}
+// hangar : mécanos affectés à l'entretien (au travail près de l'appareil garé) ; foyer de l'équipage pour les personnes au repos
+function foot77(c, W, fy, hx, clock) {
+  const M = CW.mec7.slice(0, 2); if (CW.hangarF && CW.hangarAt < FRN - 1) M.push(CW.hangarF);
+  const MS = [[hx - 5 - (dh('chat') ? 14 : 0), fy + 60, 1], [hx + 60, fy + 65, -1], [hx + 8, fy + 66, 1]];
+  for (let k = 0; k < M.length && k < 3; k++) { const f = M[k], s = MS[k]; drawFig(c, f, 'idle', (clock / (4.4 + k * 0.5) + 0.3 * k) % 1, 4, s[0], s[1], PH, s[2]); crewSeen(f, s[0], s[1], 1); nameQ(f, s[0], s[1], 2, W - 2); }
+  FT7.on = 0; const F = []; for (const f of CW.ft) F.push(f);
+  for (let q = 0; q < 10; q++) for (const f of CW.ln[q]) if (!f.p7 && f.cid !== (CW.hangarF && CW.hangarF.cid)) F.push(f); // repli : personne sans poste reconnu
+  if (!F.length) return;
+  // foyer : bâtiment modulaire clair, grande baie éclairée, auvent, banc ; jusqu'à 4 personnes visibles derrière la baie
+  const bx = 10, bw = Math.min(78, Math.max(48, hx - 40)), gy = fy + 63, bh = 24, n = Math.min(4, F.length, Math.floor((bw - 8) / 14));
+  const wx = bx + 4, ww = bw - 16, wt = gy - bh + 5, wh = 11, px = k => n === 1 ? wx + ww / 2 : wx + 7 + k * (ww - 14) / (n - 1);
+  FT7.on = 1; FT7.x = wx; FT7.y = wt; FT7.w = ww; FT7.h = wh;
+  let key = bw + '|' + n + '|' + (GQ > 0 ? 1 : 0) + '|' + curTh + '|' + DPR + '|' + fy; for (let k = 0; k < n; k++) key += '|' + F[k].cid;
+  if (FR7.k !== key) { FR7.k = key; const ox = bx - 3, oy = gy - bh - 4; FR7.o = mk(bw + 7, bh + 8); FR7.x = ox; FR7.y = oy; const q = FR7.o.c; q.translate(-ox, -oy); room7(q, F, n, bx, bw, gy, bh, wx, ww, wt, wh, px); }
+  c.drawImage(FR7.o.cv, FR7.x, FR7.y, FR7.o.w, FR7.o.h);
+  for (let k = 0; k < n; k++) { const f = F[k], x = px(k);
+    crewMark(f, x, wt - 2, x - 6, wt - 2, 12, wh + 2); nameQ(f, x, gy + 1, 2, hx - 2); }
+}
 
 // ---------- petits objets réutilisables ----------
 function windsock(c, x, gy, h, cols, tense) { // manche à air sur mât ; tense 0..1 (vent)
@@ -6888,8 +7131,8 @@ function footDraw(c, W, fy, P, th, b, G, clock) {
   { const per = 12, ph = (clock + 1) % per, a = hx + 12, z = hx + 40, wk = 3.2, pf = crewOrStaff('pilot', 0, STAFF.pilot);
     if (ph < wk || (ph >= per / 2 && ph < per / 2 + wk)) { const back = ph >= per / 2, u = sstep((back ? ph - per / 2 : ph) / wk); drawFig(c, pf, 'walk', (ph * 1.3) % 1, 10, back ? lerp(z, a, u) : lerp(a, z, u), fy + 65, PH, back ? -1 : 1); }
     else drawFig(c, pf, 'idle', (clock / 3.4) % 1, 8, ph < per / 2 ? z : a, fy + 65, PH, 1); }
-  drawFig(c, crewOrStaff('mech', 0, STAFF.mech), 'idle', (clock / 4.4 + 0.3) % 1, 8, hx - 5 - (dh('chat') ? 14 : 0), fy + 60, PH, 1);
-  if (NOTERM) footCrew(c, W, fy, hx, clock);
+  if (!V77 || !(CW.mec7.length || (CW.hangarF && CW.hangarAt < FRN - 1))) drawFig(c, crewOrStaff('mech', 0, STAFF.mech), 'idle', (clock / 4.4 + 0.3) % 1, 8, hx - 5 - (dh('chat') ? 14 : 0), fy + 60, PH, 1);
+  if (V77) foot77(c, W, fy, hx, clock); else if (NOTERM) footCrew(c, W, fy, hx, clock);
   else if (stg('secours')) { const w = crewOf('winch', 0); if (w) drawFig(c, crewFig(w, 'winch'), 'idle', (clock / 3.9) % 1, 8, Math.max(10, hx - 92 - 8 - 86 + 30), fy + 62, PH, 1); }
   if (stg('ecole')) { const x = W - 142; drawFig(c, crewOrStaff('pilot', 1, STAFF.pilotw), 'idle', (clock / 3.1) % 1, 8, x + 78, fy + 136, PH, -1); drawFig(c, paxOf(10), 'idle', (clock / 3.6 + 0.4) % 1, 8, x + 86, fy + 137, PH, -1); }
   if (dh('chat')) { const t = Math.sin(clock * 1.6); c.fillStyle = 'rgba(255,255,255,.0)'; c.strokeStyle = '#d9833a'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(hx - 14.6, fy + 50.6); c.quadraticCurveTo(hx - 18 + t, fy + 52.6, hx - 15 + t * 1.5, fy + 54.4); c.stroke(); }
@@ -8178,6 +8421,7 @@ function accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1) {
   // voyageurs de l'accueil qui montent dans la navette (quai sous l'auvent)
   if (MOV.st === 0 && MOV.t > 0.3 && MOV.t < 2.2) for (let k = 0; k < 2; k++) { const s = (MOV.t - 0.4 - k * 0.45) / 1.1; if (s <= 0 || s >= 1) continue;
     drawFig(c, paxOf((MOV.seed + k * 3) % PAX.length), 'walk', (clock * 1.6 + k * 0.3) % 1, 8, lerp(hx0 + 4, AG.rail.x + 5, s), fl - 6, PH, -1, 0.72); }
+  if (V77) acc77(c, A, hx0, hx1, rf, iy, clock); // v7.7 : cheffe de base au comptoir (casque radio) et patron·ne, vus à travers la vitre
 }
 function taxiSpr(th) {
   return a76('taxi' + th, 22, 9, (c) => {
@@ -8217,7 +8461,8 @@ function accUI(c, G, S, b, o, clock) {
 const WSPOT = [[12, 35], [20, 35.5], [42, 35], [50, 35.5], [31, 37], [27, 36.6]];
 const WCMP = [];
 function waitDraw(c, row, G, b, P, th, clock) {
-  const w = waitGeo(row), i = row.i, R = WR[i], W0 = Math.round(w.w), n = Math.min(6, R.n), key = (GQ * 2 + LT.eve) + '|' + th + '|' + W0 + '|' + n;
+  const w = waitGeo(row), i = row.i, R = WR[i], W0 = Math.round(w.w), n = Math.min(6, R.n), E7 = V77 ? CW.esc[i] : null, ne = E7 ? Math.min(2, E7.length) : 0;
+  let key = (GQ * 2 + LT.eve) + '|' + th + '|' + W0 + '|' + n; for (let k = 0; k < ne; k++) key += '|' + E7[k].cid + (E7[k].id || ''); // v7.7 : agent·e d'escale dans la salle
   let C = WCMP[i];
   if (!C || C.key !== key) { // calque de la salle (structure, voyageurs assis et debout), reconstruit quand le nombre de voyageurs change
     if (!C || C.w !== W0 + 6) C = WCMP[i] = mk(W0 + 6, 92); C.key = key; const q = C.c; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, C.cv.width, C.cv.height); q.setTransform(DPR, 0, 0, DPR, 3 * DPR, 0);
@@ -8228,9 +8473,11 @@ function waitDraw(c, row, G, b, P, th, clock) {
       q.fillStyle = tintCol(pv.hr || '#3a2a20'); q.beginPath(); q.arc(bx, by - 5.8, 1.75, PI * 1.05, PI * 1.95); q.fill(); }
     for (let k = 0; k < n; k++) { const sp = WSPOT[k], pv = paxOf((i * 7 + k * 5 + 1) % PAX.length);
       drawFig(q, pv, 'idle', ((k * 0.31 + i * 0.13) % 1), 8, sp[0] * W0 / 60, sp[1], PH, k % 2 ? -1 : 1, 0.74); }
+    for (let k = 0; k < ne; k++) drawFig(q, E7[k], 'idle', (k * 0.4 + i * 0.17) % 1, 4, W0 - 9 - k * 9, 36, PH, -1, 0.74); // agent·e d'escale, près de la porte vitrée
     const fr = tintOf(waitFront(th, P, W0)); q.drawImage(fr.cv, -3, 2, fr.w, fr.h);
   }
   c.drawImage(C.cv, w.x - 3, w.y, C.w, C.h);
+  for (let k = 0; k < ne; k++) { const x = w.x + W0 - 9 - k * 9, fy = w.y + 36; crewSeen(E7[k], x, fy, 0.74); nameQ(E7[k], x, fy + 1, Math.max(2, w.x - 4), w.x + W0 + 14); }
   // voyageurs qui descendent l'escalier et vont attendre au bord de l'aire
   for (let k = 0; k < R.wk.length; k++) { const t = clock - R.wk[k], p = wkPos(row, w, t); if (!p) continue;
     drawFig(c, paxFor(GKR[i] || 'tour', R.qs + R.q + k), 'walk', (clock * 1.7 + k * 0.37) % 1, 8, p[0], p[1], PH, p[2], p[3]); }
@@ -8493,7 +8740,7 @@ function tintCol(col) { if (GQ <= 0 || !TINT) return col; const ek = GQ * 2 + LT
 const ACCPK = { kind: 'acc', id: '', i: -1, bk: 0, allow: 'kioskAccueil' };
 
 window.HTR = { mxVisible: () => !!MX.vis, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
-  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.6-parcours', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
+  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.7-postes', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
   // bandes d'écran (px CSS) où le décor reste calme : aucun texte canvas (gains, bulles, pastilles de mission) ; l'UI y écrit l'argent (haut) et y pose ses objets (bas)
   safeTop: SAFE.top, safeBottom: SAFE.bottom }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
 })();
