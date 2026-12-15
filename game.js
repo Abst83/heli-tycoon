@@ -2222,7 +2222,8 @@ function layout(W, b) {
   // v7.4 : plus d'accueil ni d'allée. En haut, une bande de CIEL (sky) où l'interface écrit l'argent et le revenu ; dessous, les lignes en pleine
   // largeur (band). Chaque ligne, de gauche à droite : aire de l'hélisurface (nom peint au sol, étiquette de visite sur son potelet) | chef debout |
   // cabine d'exploitation (= bouton d'amélioration). Mêmes x qu'en v7.2/v7.3 ; y décalés de −160 px. Rectangles = zones de toucher, ≥ 6 px entre eux.
-  const head = 132, row = 128, KW = 56, KH = 42;
+  // v7.8 : head 132 → 260 ; un vrai aéroport (zone airport, y 84–260) sous une bande de ciel fine (y 0–84, argent) ; rangées décalées de +128 px
+  const head = 260, row = 128, KW = 56, KH = 42;
   W = +W > 0 ? +W : 390;
   const n = b ? openRoutes(b) : 1, showLocked = b && n < maxRoutes(b) ? 1 : 0;
   const rows = [];
@@ -2241,11 +2242,13 @@ function layout(W, b) {
   }
   // v7.6 : parcours passager — accueil en bas du ciel à gauche (cabine « Niv. » = seule nouvelle zone de toucher), navette sur le bord gauche
   let lastOpen = 0; for (const r of rows) if (!r.locked) lastOpen = r.i;
-  const acc = { x: 4, y: 76, w: 120, h: 56, btn: { x: 66, y: 86, w: KW, h: KH } };
-  const rail = { x: 10, y0: 128, y1: rows.length ? rows[lastOpen].y + 52 : head };
+  // v7.8 : l'accueil devient l'aérogare de l'aéroport (bâtiment à gauche, cabine « Niv. » sur le parvis, à droite de l'entrée) ; plus de navette ni de rail
+  const ax = Math.round(W * 0.6), acc = { x: 6, y: 112, w: ax - 6, h: 138, btn: { x: ax - KW - 6, y: 208, w: KW, h: KH } };
+  const airport = { x: 0, y: 84, w: W, h: 176, acc, apron: { x: ax + 4, y: 150, w: W - ax - 4, h: 100 }, tower: { x: ax - 2, y: 90, w: 30, h: 120 } };
+  const rail = null; void lastOpen;
   const OFF = -1000; // leurres hors écran (dépréciés) : du code non migré ne plante pas, rien n'apparaît ni ne se touche
   return { W, head, row, rows, height: head + rows.length * row + 220, noBus: true, noTerm: true,
-    sky: { x: 0, y: 0, w: W, h: head, horizon: head - 28, money: { x: 12, y: 8, w: W - 24, h: 64 }, acc }, rail,
+    sky: { x: 0, y: 0, w: W, h: 84, horizon: 150, money: { x: 12, y: 8, w: W - 24, h: 64 }, acc }, airport, rail,
     terminal: { x: OFF, y: OFF, w: 1, h: 1, gone: true },
     term: { btn: { x: OFF, y: OFF, w: KW, h: KH }, mgr: { cx: OFF - 32, cy: OFF + 21, r: 15 }, gone: true },
     walk: { x: OFF, y0: OFF, y1: OFF, door: { x: OFF, y: OFF }, gone: true },
@@ -2794,7 +2797,7 @@ CFG.tuto = [ // v7.4 : tutoriel guidé sans minibus ni accueil (8 étapes, Camil
   { id: 'ligne2', who: 'camille', tgt: 'open:1', txt: 'Les Îles de Lérins nous font de l\'œil. Touche la barrière « Ouvrir » pour lancer une deuxième ligne.', c: (S, b) => b.rl[1] >= 1, rw: { xp: 30, x2: 30 }, skip: 240 },
   { id: 'visite', who: 'lea', tgt: 'mx:0', txt: 'Mon hélico a ses heures : visite 100 h ! Touche-le pour l\'envoyer au hangar. La mécanicienne fait le reste, et la ligne rapportera ×1,25 ensuite.', c: (S, b) => (b.mxT && b.mxT[0] > 0) || (S.cnt.mx || 0) >= 1 || mxBays(b) > 0, mx: 1, rw: { ing: 1 }, skip: 240 },
   { id: 'agrandir', who: 'camille', tgt: 'pres', ack: 1, auto: 25, dyn: 'pres', txt: 'Le hangar, c\'est « Agrandir » : quand la caisse de la base atteint le prix des travaux, tout ce que la base produit rapporte bien plus et la base grandit à l\'écran. Niveaux et argent repartent de zéro ; tu gardes les cheffes, l\'équipage, les lingots et le décor.', rw: { xp: 30 } },
-  { id: 'acc', who: 'camille', tgt: 'acc', txt: 'Une dernière chose : l\'accueil passagers, là-haut à gauche. Touche sa cabine pour l\'améliorer : +3 % sur toutes nos lignes à chaque niveau, et un nouvel équipement tous les 10 niveaux.', c: (S, b) => (+b.acc || 0) >= 1, rw: { xp: 20 }, skip: 60 }, // v7.6
+  { id: 'acc', who: 'camille', tgt: 'acc', txt: 'Une dernière chose : l\'aérogare, là-haut dans l\'aéroport. Touche sa cabine « Niv. » sur le parvis pour l\'améliorer : +3 % sur toutes nos lignes à chaque niveau, et un nouvel équipement tous les 10 niveaux.', c: (S, b) => (+b.acc || 0) >= 1, rw: { xp: 20 }, skip: 60 }, // v7.6
   { id: 'fin', who: 'camille', kind: 'end', tgt: 'crew:camille', ack: 1, auto: 12, txt: 'Je te laisse les commandes. Désormais, c\'est toi qui décides : je suis au bureau si tu veux bavarder. Bienvenue dans la famille.', rw: { ing: 2 } }
 ];
 
@@ -4304,7 +4307,7 @@ function v76Fix(S) {
   if (!isObj(S) || !Array.isArray(S.bases)) return;
   const first = !S.v76;
   for (const b of S.bases) if (isObj(b)) { const v = Math.floor(+b.acc); b.acc = first || !(v > 0) ? 0 : Math.min(v, CFG.maxLevel); }
-  S.v76 = 1; bxV++;
+  S.v76 = 1; S.v78 = 1; bxV++; // v7.8 : aéroport en haut (mise en page seulement, aucune donnée de partie ne change)
 }
 function v75Fix(S) {
   if (!isObj(S) || !Array.isArray(S.bases)) return;

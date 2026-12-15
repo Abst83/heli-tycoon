@@ -1665,6 +1665,7 @@ body.u72tuto #goal.u74tight{padding-left:12px}
 #u75sky b{font:inherit;white-space:nowrap}
 #u75sky:active .lic{transform:translateY(1px) scale(.94)}
 #u75sky.off{opacity:0;visibility:hidden;pointer-events:none}
+#u75sky.u78{height:24px;width:auto;min-width:58px;padding:0 8px 0 6px;flex-direction:row;gap:4px}#u75sky.u78 .lic{width:16px;height:16px}#u75sky.u78 .dt{top:-3px;right:-2px}
 #u75sky .dt{position:absolute;top:2px;right:12px;width:7px;height:7px;border-radius:50%;background:var(--coral,#ef6f5e);box-shadow:0 0 0 1.5px rgba(255,250,240,.9);display:none}
 #u75sky.nd .dt{display:block}
 /* vue d'ensemble : plein écran au-dessus de la scène */
@@ -1798,7 +1799,7 @@ body.u72tuto.u76acc #tutoSkip{top:var(--u76sy,140px)!important}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="687b9c0c56b4">
+<meta name="ht-build" content="5fc6faf8cf3a">
 <script id="ht-pwa">
 /* PWA (ajouté par heli-tycoon-pwa/build.py) : service worker, stockage persistant, bandeau de mise à jour. */
 (function(){
@@ -4122,8 +4123,10 @@ function u75OpenBase(k,t){let ok=false;try{ok=G.openBase(S,k)}catch(e){ok=false}
  S.cur=k;world.scrollTop=0;cue('unlock',{theme:G.BASES[k].theme});toast('Nouvelle base : '+G.BASES[k].n+' !');save();ovSig='';u75OvLayout(true);
  setTimeout(()=>{if(ovOn){const e=document.querySelector(`#u75og .ot[data-ok="${k}"]`);u75Go(k,e)}},900)}
 // ----- « Bases » dans le ciel : visible hors tutoriel, seulement là où rien d'autre n'est posé -----
-function u75SkyTick(){const e=$('u75sky');if(!e)return;const L=G.layout(W,B()),head=L&&L.head||132;
- e.style.top=Math.round(Math.max(96,Math.min(head-34,104)))+'px';
+function u75SkyTick(){const e=$('u75sky');if(!e)return;const L=G.layout(W,B()),head=L&&L.head||132,v78=!!(L&&L.airport);
+ // v7.8 : « Bases » dans la bande de ciel (y 56–80, à droite, sous la barre du haut, loin de l'argent) ; l'aéroport occupe le dessous
+ if(e.classList.contains('u78')!==v78)e.classList.toggle('u78',v78);
+ e.style.top=v78?'56px':Math.round(Math.max(96,Math.min(head-34,104)))+'px';
  let off=u75Tuto()||world.scrollTop>4||ovOn||!!fol||!!bl0||mOn||!u75Free(e);
  e.classList.toggle('off',off);const nk=u75NextK(),nd=nk>0&&!!(u75Nbi()||{}).ok;e.classList.toggle('nd',nd)}
 // un élément posé sur la scène ne doit toucher aucun panneau fixe (haut, bas, bandeaux, conseil, toast) ni sortir de l'écran
@@ -4297,7 +4300,8 @@ function u76Stack(){const bns=BN_IDS.map(id=>$(id)).filter(Boolean),els=[$('goal
  else{let L=null;try{L=G.layout(W,B())}catch(e){}const sa=L&&L.sky&&L.sky.acc,st=world.scrollTop,a0=WT+r.y-st,a1=a0+r.h;
   const bx=r.x+r.w+8;let push=0;
   // bandeaux (secours, météo, événement, retour) : à droite de l'accueil tant qu'ils seraient à sa hauteur
-  for(const e of bns){if(!e.classList.contains('on')){u76Side(e,0);continue}const q=e.getBoundingClientRect();
+  const v78=!!(L&&L.airport); // v7.8 : la cabine est dans l'aérogare (y 204–246) : les bandeaux gardent leur place normale, rien ne se range à droite
+  for(const e of bns){if(v78||!e.classList.contains('on')){u76Side(e,0);continue}const q=e.getBoundingClientRect();
    u76Side(e,a1>WT&&q.top-6<a1&&q.bottom+6>a0&&q.height>0?bx:0)}
   // la notification se place sous le bandeau (--bnH) : hauteur réelle du bandeau rangé (plus haut qu'en pleine largeur)
   {const on=bns.find(e=>e.classList.contains('on')&&e.classList.contains('u76side'));if(on){const hh=Math.round(on.offsetHeight)+6+'px',de=document.documentElement.style;if(de.getPropertyValue('--bnH')!==hh)de.setProperty('--bnH',hh)}}
@@ -4313,7 +4317,8 @@ function u76Stack(){const bns=BN_IDS.map(id=>$(id)).filter(Boolean),els=[$('goal
 // tutoriel, étape « Améliore l'accueil » : la carte de Camille se range à droite de la cabine, « Passer » sous la cabine
 let u76TuK='';
 // autres étapes : la carte couvre entièrement l'accueil (de x 4 jusqu'à 4 px sous la cabine) : rien ne dépasse à moitié de la carte
-function u76GoalAcc(g){const tu=!!(g&&g.kind==='tuto'),a=tu?u76AccBtn():null,on=!!(a&&u7txt(g.tgt)==='acc');let L=null;try{L=G.layout(W,B())}catch(e){}
+function u76GoalAcc(g){{let L0=null;try{L0=G.layout(W,B())}catch(e){}if(L0&&L0.airport){const bd=document.body.classList;if(bd.contains('u76acc')||bd.contains('u76cov')){bd.remove('u76acc','u76cov');u72FitK=''}u76TuK='v78';return}} // v7.8 : la carte de Camille garde sa place, la cabine de l'aérogare est dessous
+ const tu=!!(g&&g.kind==='tuto'),a=tu?u76AccBtn():null,on=!!(a&&u7txt(g.tgt)==='acc');let L=null;try{L=G.layout(W,B())}catch(e){}
  const sk=L&&L.sky&&L.sky.acc,bot=sk&&isFinite(+sk.y)?+sk.y+ +sk.h:a?a.y+a.h:0,k=a?[on,a.x,a.y,a.w,a.h,bot,innerWidth,innerHeight,WT].join():'';
  if(k===u76TuK)return;u76TuK=k;const bd=document.body.classList;bd.toggle('u76acc',on);bd.toggle('u76cov',!!a&&!on);u72FitK='';if(!a)return;
  const de=document.documentElement.style,gt=$('goal')?parseFloat(getComputedStyle($('goal')).top)||0:0;

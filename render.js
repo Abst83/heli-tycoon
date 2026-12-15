@@ -734,7 +734,7 @@ function buildFar(W, th, P, i, R) {
   // lueur du soleil couchant (hors champ à gauche) qui baigne le ciel de la ligne
   c.fillStyle = rg(c, -30, GY - 10, W * 0.6, [hexA(P.sun, 0.22), hexA(P.sun, 0.06), hexA(P.sun, 0)]); c.fillRect(0, -PM, W, RH + 2 * PM);
   c.fillStyle = vgrad(c, GY - 22, GY + 2, [hexA(P.sky[3], 0), hexA(mix(P.sky[3], '#ffffff', 0.3), 0.35)]); c.fillRect(0, GY - 22, W, 24);
-  if (NOTERM && i === 0) { const hc = ntHaze(P); c.fillStyle = vgrad(c, -PM, 30, [hc, hexA(hc, 0.45), hexA(hc, 0)]); c.fillRect(0, -PM, W, 30 + PM); } } // raccord avec la brume du bas du ciel
+  if (NOTERM && i === 0 && !AIRM) { const hc = ntHaze(P); c.fillStyle = vgrad(c, -PM, 30, [hc, hexA(hc, 0.45), hexA(hc, 0)]); c.fillRect(0, -PM, W, 30 + PM); } } // raccord avec la brume du bas du ciel
   { const nc = 1 + (R() < 0.6 ? 1 : 0); for (let k = 0; k < nc; k++) goldCloud(c, 120 + R() * (W - 190), 16 + R() * 16, 0.42 + R() * 0.28, R, NSKY ? 0.5 : 1, hzC);
     c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineCap = 'round'; for (let k = 0; k < 2; k++) { const cx = R() * W, cy = 8 + R() * 16, L = 30 + R() * 50; c.lineWidth = 0.8 + R(); c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + L * 0.5, cy - 3, cx + L, cy + 1); c.stroke(); } }
   const hz = P.kind === 'coast' || P.kind === 'ocean' ? 64 : GY;
@@ -879,7 +879,7 @@ function buildRow(W, th, P, i, nm) {
   rowStage(c, g, W, th, P, i);
   // ombres longues des volumes de la ligne (abri, cabine) + lumière rasante sur le sol
   if (!NOBUS) longShadow(c, SHEL.x + 2, SHEL.gy + 0.5, SHEL.w - 2, SHEL.gy - SHEL.top, 0.16, 0.5);
-  if (!(NOTERM && i === 0)) { c.fillStyle = vgrad(c, 0, 8, ['rgba(30,20,40,.22)', 'rgba(30,20,40,0)']); c.fillRect(0, 0, W, 8); }
+  if (!(NOTERM && i === 0 && !AIRM)) { c.fillStyle = vgrad(c, 0, 8, ['rgba(30,20,40,.22)', 'rgba(30,20,40,0)']); c.fillRect(0, 0, W, 8); }
   rowAnim[i] = A;
   gradeLayer(far, W, RH + 2 * PM, true); gradeLayer(o, W, RH, false);
   return o;
@@ -5305,7 +5305,7 @@ function rowLit(i, W, th, P, q) {
     if (!rc.farN) { NSKY = 1; try { rc.farN = buildFar(W, th, P, i, rng(THK.indexOf(th) * 97 + i * 13 + 7)); punch(rc.farN.cv, 1.12, 1); } finally { NSKY = 0; } }
     const tmp = rc.farT || (rc.farT = mk(W, RH + 2 * PM)); gradeInto(tmp, rc.farN, W, RH + 2 * PM, Gr, 0, hz + PM, GY + 14 + PM, W * 0.1);
     const c = clearCv(n.far); skyNight(c, W, 0, RH + 2 * PM, hz + PM, Gr.u, THK.indexOf(th) * 41 + i * 7 + 3, null, 16);
-    if (NOTERM && i === 0) { const nh = ntNightHz(Gr.u); c.fillStyle = vgrad(c, 0, PM + 40, [nh, hexA(nh, 0.5), hexA(nh, 0)]); c.fillRect(0, 0, W, PM + 40); }
+    if (NOTERM && i === 0 && !AIRM) { const nh = ntNightHz(Gr.u); c.fillStyle = vgrad(c, 0, PM + 40, [nh, hexA(nh, 0.5), hexA(nh, 0)]); c.fillRect(0, 0, W, PM + 40); }
     c.drawImage(tmp.cv, 0, 0, W, RH + 2 * PM);
   } else gradeInto(n.far, rc.far, W, RH + 2 * PM, Gr, 0, hz + PM, GY + 14 + PM, W * 0.1);
   gradeInto(n.row, rc, W, RH, Gr, -PM, hz, GY + 18, W * 0.1);
@@ -5765,6 +5765,7 @@ function drawInner(c, o) {
   NOTERM = !!((G && G.CFG && G.CFG.noTerm) || (Lo0 && Lo0.noTerm)); if (NOTERM) NOBUS = true;
   const Lo = normLo(Lo0), now = Date.now();
   ACCM = accOn(G, Lo0) ? 1 : 0; V77 = NOTERM && ACCM ? 1 : 0; lastG = G; if (ACCM) { AG.acc = accGeo(Lo); AG.rail = railGeo(Lo); AG.W = W; AG.b = b; if (MOV.bk !== b.k) wrReset(b.k); }
+  AIRG.g = ACCM ? airGeo(Lo, W) : null; AIRM = AIRG.g ? 1 : 0; // v7.8 : aéroport en haut
   const tr = c.getTransform ? c.getTransform() : null;
   DPR = Math.min(3, tr ? Math.abs(tr.a) || 1 : (window.devicePixelRatio || 1));
   const base = G.BASES[b.k], th = TH[base.theme] ? base.theme : 'sea', P = TH[th]; curTh = th; puffCol = shade(P.ground, 0.3);
@@ -5826,7 +5827,7 @@ function drawInner(c, o) {
   // en-t\u00eate
   TINT = 1;
   if (NOTERM) { if (y0 < Lo.head) drawSkyHead(c, Lo, W, th, P, sy, clock); for (let k = 0; k < WMAX; k++) walkers[k].on = 0;
-    if (ACCM) { accTrack(G, b, AG.acc); movStep(Lo, b, clock, dt); wrStep(Lo, clock, dt); if (y0 < AG.acc.y + AG.acc.h + 8) accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1); } }
+    if (ACCM) { accTrack(G, b, AG.acc); movStep(Lo, b, clock, dt); wrStep(Lo, clock, dt); if (AIRM) { if (y0 < AIRG.g.bot + 8) airDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1); } else if (y0 < AG.acc.y + AG.acc.h + 8) accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1); } }
   else if (y0 < Lo.head) {
     if (!headCache) headCache = buildHead(W, th, P, Lo);
     const par = Math.round(Math.max(0, sy) * 0.22 * DPR) / DPR; // parallaxe : le panorama défile moins vite
@@ -5891,7 +5892,7 @@ function drawInner(c, o) {
   // contenu dynamique des lignes (décor animé et trafic)
   TINT = 1;
   MX.vis = 0;
-  if (ACCM) { railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 10 || row.y > y1 + 10) continue; waitDraw(c, row, G, b, P, th, clock); } movDraw(c, P, th, clock, y0, y1); }
+  if (ACCM) { if (!AIRM) railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 10 || row.y > y1 + 10) continue; if (!NOWAIT) waitDraw(c, row, G, b, P, th, clock); } if (!AIRM) movDraw(c, P, th, clock, y0, y1); }
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r]; if (row.y + row.h < y0 - 40 || row.y > y1 + 40) continue;
     if (!row.locked) { drawRow(c, o, row, G, S, b, P, now, clock, base); if (MX.on[row.i] && row.y + RH > y0 && row.y < y1) MX.vis = 1; }
@@ -6488,11 +6489,12 @@ function chief77(c, row, G, S, b, i, now, clock, wave) {
   return o.st === 2 && !moving ? 1 : 0;
 }
 // cheffe·chef de base : dans le hall de l'accueil ; sort de temps en temps sur la terrasse, au bord, donner le signal au pilote de sa ligne qui décolle
-function cb77Path(row) { const A = AG.acc, dx = Math.round((A.x + 18 + Math.min(A.btn.x - 4, A.x + 60)) / 2) - 1, fl = A.y + A.h - 3;
+function cb77Path(row) { const Ga = AIRM && AIRG.g; if (Ga) return [Ga.door, Ga.gy + 1, Ga.ax + 34, Ga.gy + 1]; // v7.8 : de la porte de l'aérogare au bord de l'aire de stationnement
+  const A = AG.acc, dx = Math.round((A.x + 18 + Math.min(A.btn.x - 4, A.x + 60)) / 2) - 1, fl = A.y + A.h - 3;
   return [dx, fl, Math.min(A.btn.x + A.btn.w - 22, row.padX - 26), fl + 1]; } // sur la terrasse, au-dessus de l'aire : signal au pilote
 function cb77Who() { for (const f of CW.acc7) if (f.cid !== 'boss' && f.i7 >= 0) return f; return null; }
 function cb77(c, row, b, i, clock, wave) { // appelé par la ligne de la cheffe (dessin dehors) ; renvoie 1 si elle signale
-  const f = cb77Who(); if (!f || f.i7 !== i || !AG.acc || row.y > AG.acc.y + AG.acc.h + 8) return 0;
+  const f = cb77Who(); if (!f || f.i7 !== i || !AG.acc || (!AIRM && row.y > AG.acc.y + AG.acc.h + 8)) return 0;
   const o = so7('cb'), P = cb77Path(row), len = plen7(P);
   const d = so7Step(o, 'cb', i, len, 30, clock, !!b.mr[i] && (ALT7[i] === 1 || RDY7[i] === 1), 0);
   if (o.s < 0.5) return 0;
@@ -8009,31 +8011,32 @@ function mbRaw(G, S, b, k, w, h, dprm) { // calque fixe de la base (ciel, horizo
   const base = G.BASES[k], th = TH[base.theme] ? base.theme : 'sea', P = TH[th], open = mbOpen(S, k);
   let Lo = null; try { Lo = G.layout(MBW, b); } catch (_) { Lo = null; }
   if (!Lo || !Lo.rows) return null;
-  const s = w / MBW, oy = Math.max(0, Math.round(Lo.head - 70)), nOpen = Lo.rows.filter(r => !r.locked).length, rows = Lo.rows.filter(r => r.y < oy + h / s + 4); // haut du ciel rogné : l'horizon et plus de lignes
+  const s = w / MBW, oy = Lo.airport && okR(Lo.airport) && accOn(G, Lo) ? Math.round(+Lo.airport.y + 14) : Math.max(0, Math.round(Lo.head - 70)), nOpen = Lo.rows.filter(r => !r.locked).length, rows = Lo.rows.filter(r => r.y < oy + h / s + 4); // haut du ciel rogné : l'horizon et plus de lignes
   const am = accOn(G, Lo) ? 1 + Math.min(14, Math.floor((+b.acc || 0) / 10)) : 0, sea = season(k), key = [k, w, h, dprm, open ? 1 : 0, nOpen, rows.length, Lo.head, sea.id, am].join('|');
   const o0 = MB[k]; if (o0 && o0.key === key) return o0;
   let o = MBP[k];
   if (!o || o.key !== key) o = MBP[k] = { key, k, s, oy, Lo, pads: [], head: Lo.head, hz: ntHz(Lo), step: 0, D: s * dprm, rows: rows.map(r => ({ i: r.i, y: r.y, locked: !!r.locked, padX: r.padX, padY: r.padY })) };
   if (performance.now() - mbT0 > 12) return o0 || null; // assez construit pour cette image : la suite à la prochaine
-  const K = { DPR, spr, rowAnim, rp: rowPad.slice(), padRec, curTh, NOTERM, NOBUS, NSKY, lastLo, lastW, SZN: Object.assign({}, SZN), lk: landCache.key, lo: landCache.o, TINT, GQ, dep: depth, ACCM };
+  const K = { DPR, spr, rowAnim, rp: rowPad.slice(), padRec, curTh, NOTERM, NOBUS, NSKY, lastLo, lastW, SZN: Object.assign({}, SZN), lk: landCache.key, lo: landCache.o, TINT, GQ, dep: depth, ACCM, AIRM };
   let fail = false;
   try {
-    DPR = o.D; spr = MBSPR; if (MBSPR.size > 300) MBSPR.clear(); rowAnim = []; curTh = th; NOTERM = true; NOBUS = true; lastLo = Lo; lastW = MBW; TINT = 0; GQ = 0; seasonApply(k); ACCM = am ? 1 : 0;
+    DPR = o.D; spr = MBSPR; if (MBSPR.size > 300) MBSPR.clear(); rowAnim = []; curTh = th; NOTERM = true; NOBUS = true; lastLo = Lo; lastW = MBW; TINT = 0; GQ = 0; seasonApply(k); ACCM = am ? 1 : 0; const Ga = ACCM ? airGeo(Lo, MBW) : null; AIRM = Ga ? 1 : 0;
     const HV = oy + h / s, nr = o.rows.length;
     if (o.step === 0) {
       o.raw = mk(MBW, h / s); const c = o.raw.c; c.translate(0, -oy);
       const sky = buildSky(MBW, th, P, Lo); c.drawImage(sky.cv, 0, 0, MBW, Lo.head + 30);
       NSKY = 1; try { o.skyN = buildSky(MBW, th, P, Lo); } finally { NSKY = K.NSKY; }
       o.vl = sky.vl || []; o.blink = sky.blink || [];
-      if (ACCM) { const A = accGeo(Lo), ao = accSprite(th, P, A, am - 1); c.drawImage(ao.cv, A.x - 6, A.y - 6, ao.w, ao.h); } // v7.6 : accueil passagers
+      if (Ga) { const ao = airSprite(th, P, Ga, am - 1, base.n || ''); c.drawImage(ao.cv, 0, Ga.Y, ao.w, ao.h); const gl = airGlass(th, Ga); c.drawImage(gl.cv, Ga.tx0 - 1, Ga.hall, gl.w, gl.h); } // v7.8 : aéroport en haut de la vignette
+      else if (ACCM) { const A = accGeo(Lo), ao = accSprite(th, P, A, am - 1); c.drawImage(ao.cv, A.x - 6, A.y - 6, ao.w, ao.h); } // v7.6 : accueil passagers
     } else if (o.step <= nr) {
       const r = o.rows[o.step - 1], c = o.raw.c, R = buildRow(MBW, th, P, r.i, base.routes[r.i]);
       c.drawImage(R.far.cv, 0, Math.round(PM * DPR), R.far.cv.width, Math.round(RH * DPR), 0, r.y, MBW, RH);
       c.drawImage(R.cv, 0, r.y, MBW, RH);
       o.pads[r.i] = rowPad[r.i] ? { x: rowPad[r.i].x, y: rowPad[r.i].y, r: rowPad[r.i].r } : { x: MBW - 46, y: LY, r: 13 };
-      if (ACCM) { const LR = Lo.rows.find(q => q.i === r.i), rg = railGeo(Lo); if (r.y < rg.y1) { const t = railTile(th), sh = Math.min(RH, rg.y1 + 4 - r.y); c.drawImage(t.cv, 0, 0, t.cv.width, Math.round(sh * DPR), rg.x - 10, r.y, 20, sh); }
-        if (r.i === 0) { const t = railTile(th); c.drawImage(t.cv, 0, 0, t.cv.width, 8 * DPR, rg.x - 10, rg.y0 - 4, 20, 8); }
-        if (LR && !r.locked) { const w = waitGeo(LR), W0 = Math.round(w.w), bk = waitBack(th, P, W0), fr = waitFront(th, P, W0); c.drawImage(bk.cv, w.x - 2, w.y, bk.w, bk.h);
+      if (ACCM) { const LR = Lo.rows.find(q => q.i === r.i), rg = railGeo(Lo); if (!AIRM && r.y < rg.y1) { const t = railTile(th), sh = Math.min(RH, rg.y1 + 4 - r.y); c.drawImage(t.cv, 0, 0, t.cv.width, Math.round(sh * DPR), rg.x - 10, r.y, 20, sh); }
+        if (r.i === 0 && !AIRM) { const t = railTile(th); c.drawImage(t.cv, 0, 0, t.cv.width, 8 * DPR, rg.x - 10, rg.y0 - 4, 20, 8); }
+        if (LR && !r.locked && !NOWAIT) { const w = waitGeo(LR), W0 = Math.round(w.w), bk = waitBack(th, P, W0), fr = waitFront(th, P, W0); c.drawImage(bk.cv, w.x - 2, w.y, bk.w, bk.h);
           for (let q = 0; q < 3; q++) { const sp = WSPOT[q], pv = paxOf((r.i * 7 + q * 5 + 1) % PAX.length); drawFig(c, pv, 'idle', 0.3, 8, w.x + sp[0] * W0 / 60, w.y + sp[1], PH, q % 2 ? -1 : 1, 0.74); }
           c.drawImage(fr.cv, w.x - 3, w.y + 2, fr.w, fr.h);
           const pd = o.pads[r.i], sl = dSlots(LR, MBW, pd), d = dlOf(r.i), cat = dCat((LMK[th] || LMK.sea)[r.i]); c.save(); c.translate(0, r.y);
@@ -8052,7 +8055,7 @@ function mbRaw(G, S, b, k, w, h, dprm) { // calque fixe de la base (ciel, horizo
   } catch (e) { if (!errLogged) { errLogged = true; console.error('HTR.miniBase', e); } fail = true; }
   finally {
     DPR = K.DPR; spr = K.spr; rowAnim = K.rowAnim; for (let q = 0; q < K.rp.length; q++) rowPad[q] = K.rp[q]; padRec = K.padRec; curTh = K.curTh; NOTERM = K.NOTERM; NOBUS = K.NOBUS; NSKY = K.NSKY;
-    lastLo = K.lastLo; lastW = K.lastW; Object.assign(SZN, K.SZN); landCache.key = K.lk; landCache.o = K.lo; TINT = K.TINT; GQ = K.GQ; ACCM = K.ACCM;
+    lastLo = K.lastLo; lastW = K.lastW; Object.assign(SZN, K.SZN); landCache.key = K.lk; landCache.o = K.lo; TINT = K.TINT; GQ = K.GQ; ACCM = K.ACCM; AIRM = K.AIRM;
     while (depth > K.dep) depth--;
   }
   if (fail) { MBP[k] = null; return o0 || null; }
@@ -8234,6 +8237,7 @@ function accGeo(Lo) {
   g.btn = a && okR(a.btn) ? { x: +a.btn.x, y: +a.btn.y, w: +a.btn.w, h: +a.btn.h } : { x: g.x + 62, y: g.y + 10, w: 56, h: 42 };
   return g;
 }
+const NOWAIT = true; // v7.9 : salles d'attente retirées (demande de Julien)
 function waitGeo(row) { const w = row && row.wait; return okR(w) ? w : { x: 20, y: row.y + 6, w: 60, h: 46 }; }
 function destGeo(row, W) { const d = row && row.dest; if (okR(d)) return d; const x = Math.round(W * 0.6); return { x, y: row.y + 4, w: W - x, h: 72 }; }
 function railGeo(Lo) {
@@ -8723,10 +8727,11 @@ function destStatic(c, W, P, th, lk, R, D) {
 function night76(c, Lo, W, y0, y1, clock) {
   const k = NK; if (k <= 0.03) { LQ76.length = 0; return; }
   c.globalCompositeOperation = LIGHT_OP;
-  for (const row of Lo.rows) { if (row.locked || row.y + RH < y0 || row.y > y1) continue; const w = waitGeo(row);
+  for (const row of Lo.rows) { if (NOWAIT || row.locked || row.y + RH < y0 || row.y > y1) continue; const w = waitGeo(row);
     c.fillStyle = 'rgba(255,196,120,' + (0.32 * k).toFixed(3) + ')'; c.fillRect(w.x + 0.5, w.y + 5, w.w - 1, 34);
     glowAt(c, '#ffc870', w.x + w.w / 2, w.y + 30, w.w * 0.75, 0.32 * k); glowAt(c, '#ffe2b0', w.x + 25, w.y + 66, 14, 0.25 * k); }
-  const A = AG.acc; if (A && A.y + A.h > y0) { const hx0 = A.x + 18, hx1 = Math.min(A.btn.x - 4, A.x + 60), e = AG.b ? accEq(lastG, lastS, AG.b) : 0;
+  if (AIRM) airNight(c, W, y0, clock);
+  const A = AIRM ? null : AG.acc; if (A && A.y + A.h > y0) { const hx0 = A.x + 18, hx1 = Math.min(A.btn.x - 4, A.x + 60), e = AG.b ? accEq(lastG, lastS, AG.b) : 0;
     c.fillStyle = 'rgba(255,200,130,' + (0.38 * k).toFixed(3) + ')'; c.fillRect(hx0, A.y + 18, hx1 - hx0, A.h - 25);
     glowAt(c, '#ffc870', (hx0 + hx1) / 2, A.y + A.h - 10, 34, 0.38 * k); glowAt(c, '#ffe9c0', A.x + 6, A.y + A.h - 14, 12, 0.3 * k); }
   for (let q = 0; q < LQ76.length; q += 3) { const x = LQ76[q], y = LQ76[q + 1], f = LQ76[q + 2];
@@ -8734,13 +8739,280 @@ function night76(c, Lo, W, y0, y1, clock) {
     glowAt(c, '#ffd9a0', x, y - 2, 7, 0.4 * k); }
   LQ76.length = 0; c.globalCompositeOperation = 'source-over';
 }
+/* ===================== art v7.8 : un vrai aéroport en haut (zone layout.airport, y 84–260) =====================
+   Plus de navette, de rail ni de liaison verticale entre l'accueil et les lignes. L'accueil améliorable (b.acc) devient l'aérogare :
+   façade vitrée avec voyageurs, enseigne au nom de la base, tour de contrôle, parvis (taxis, piétons), aire de stationnement avec
+   un ou deux appareils garés (statiques), manche à air, balisage, lumières la nuit ; thème propre à chaque base.
+   La cabine « Niv. » est posée là où le moteur la place (airport.acc.btn = sky.acc.btn). */
+let AIRM = 0; // mode v7.8 (layout.airport présent) pour la frame
+const TH78 = {
+  sea: { wall: '#f6f1e7', wall2: '#e9dfcd', trim: '#2f6f8f', roof: '#e8e2d6', roofE: '#c9bfae', pave: '#e9dcc0', paveL: '#d8c7a3', road: '#5a5f66', glass: ['#bfe3f2', '#7fb6d1'], apron: '#a9aaa6', style: 'riviera' },
+  mount: { wall: '#efe6d6', wall2: '#a8723f', trim: '#7a3b22', roof: '#5a3a26', roofE: '#3e2717', pave: '#d9d4c8', paveL: '#bdb6a8', road: '#55595e', glass: ['#d6e8f0', '#8fb2c4'], apron: '#9fa3a4', style: 'chalet' },
+  city: { wall: '#e9e4da', wall2: '#cfd8df', trim: '#b58a3c', roof: '#dfe4e8', roofE: '#9aa6b0', pave: '#efe2c6', paveL: '#dcc9a2', road: '#4c5057', glass: ['#a9d6ec', '#3f7fa8'], apron: '#b5b0a6', style: 'dubai' },
+  north: { wall: '#eef0f1', wall2: '#e4572e', trim: '#f2c230', roof: '#6b747c', roofE: '#4a5158', pave: '#7d868e', paveL: '#5f676e', road: '#5f676e', glass: ['#c9dde8', '#6f8fa3'], apron: '#3d4a45', style: 'offshore' },
+  south: { wall: '#f4f0e6', wall2: '#c9452f', trim: '#2b4a5f', roof: '#b23a26', roofE: '#7e2618', pave: '#d8cdb2', paveL: '#bfb08e', road: '#6a645a', glass: ['#cfe4ee', '#88aabd'], apron: '#a39d90', style: 'estancia' },
+  peak: { wall: '#f3eee4', wall2: '#8f2f24', trim: '#d9a42b', roof: '#8f2f24', roofE: '#5e1d16', pave: '#cfc4b2', paveL: '#b3a690', road: '#6d665c', glass: ['#d8e6ee', '#8eaabb'], apron: '#a7a197', style: 'monastery' }
+};
+function airGeo(Lo, W) {
+  const a = Lo && Lo.airport; if (!a || !okR(a)) return null;
+  const A = accGeo(Lo), Y = +a.y, bt = A.btn, ax = Math.round(W * 0.6);
+  const g = { Y, bot: Y + a.h, W, ax, bt, gy: Y + 116, roof: Y + 42, up: Y + 52, hall: Y + 68, tx0: 8, tx1: Math.max(bt.x + 10, ax - 6),
+    tcx: ax + 17, twTop: Y + 10, apX: ax - 6, apY: Y + 84, apB: Y + 170, rdY: Y + 132, rdB: Y + 154, rx1: bt.x - 10 };
+  g.door = Math.round(g.tx0 + (g.rx1 - g.tx0) * 0.56); // entrée principale (face à l'arrêt des taxis)
+  g.pads = W - ax >= 150 ? [ax + 56, W - 40] : [Math.round((ax + 30 + W) / 2) + 4];
+  return g;
+}
+const AIRG = { g: null };
+// ---------- décor statique (calque en cache) ----------
+function airSprite(th, P, g, e, nm) {
+  const T = TH78[th] || TH78.sea, W = g.W;
+  return a76('air' + th + '|' + W + '|' + Math.min(e, 14) + '|' + g.bt.x + ',' + g.bt.y + '|' + nm, W, 180, (c) => {
+    c.translate(0, -g.Y);
+    const R = rng(THK.indexOf(th) * 13 + 5), Y = g.Y, gy = g.gy, tx0 = g.tx0, tx1 = g.tx1, ax = g.ax, bt = g.bt;
+    // --- sol de l'aéroport : terrain, aire de stationnement, parvis, route ---
+    const grd = th === 'north' ? '#56616b' : th === 'city' ? '#e3cf9f' : th === 'peak' ? '#a99a7e' : th === 'south' ? '#b9ae7a' : th === 'mount' ? '#8fb069' : '#9fb874';
+    c.fillStyle = vgrad(c, g.apY - 8, g.bot, [hexA(grd, 0), grd, shade(grd, -0.12)]); c.fillRect(0, g.apY - 8, W, g.bot - g.apY + 8);
+    if (th === 'north') { // plateforme : pont acier, la mer sous les caillebotis
+      c.fillStyle = vgrad(c, g.apY - 6, g.bot, [mix(P.water[1], '#ffffff', 0.15), P.water[0]]); c.fillRect(0, g.apY - 6, W, g.bot - g.apY + 6);
+      c.fillStyle = '#4b555e'; c.fillRect(0, gy - 4, W, g.bot - gy + 4); c.fillStyle = 'rgba(20,26,32,.3)'; for (let x = 0; x < W; x += 4) c.fillRect(x, gy - 4, 0.6, g.bot - gy + 4);
+      for (let x = 10; x < W; x += 46) { c.fillStyle = '#39424a'; c.fillRect(x, g.apB, 7, g.bot - g.apB); c.fillStyle = '#e0a800'; c.fillRect(x, g.apB + 2, 7, 1.6); } // jambes de la plateforme
+    }
+    // aire de stationnement (béton), bord droit de l'image
+    { const x0 = g.apX, y0 = g.apY, y1 = g.apB; c.fillStyle = 'rgba(30,22,40,.18)'; c.fillRect(x0 - 2, y0 + 2, W - x0 + 2, y1 - y0);
+      c.fillStyle = vgrad(c, y0, y1, [shade(T.apron, 0.08), T.apron, shade(T.apron, -0.08)]); c.fillRect(x0, y0, W - x0, y1 - y0);
+      c.fillStyle = 'rgba(255,255,255,.07)'; for (let y = y0 + 12; y < y1; y += 16) c.fillRect(x0, y, W - x0, 0.6); for (let x = x0 + 20; x < W; x += 26) c.fillRect(x, y0, 0.6, y1 - y0);
+      texture(c, 0.1, () => c.rect(x0, y0, W - x0, y1 - y0), x0, y0, W - x0, y1 - y0);
+      c.fillStyle = '#f2c230'; c.fillRect(x0 + 2, y1 - 9, W - x0 - 4, 1.2); // ligne de sécurité jaune
+      for (const px of g.pads) { // plots de stationnement : cercle jaune et « H »
+        const py = g.apY + 50; c.strokeStyle = th === 'north' ? '#f2c230' : '#f4f2ec'; c.lineWidth = 1.6; ell(c, px, py, 20, 7); c.stroke();
+        c.fillStyle = th === 'north' ? '#f2c230' : '#f4f2ec'; c.font = '800 9px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.save(); c.translate(px, py); c.scale(1, 0.42); c.fillText('H', 0, 0.5); c.restore(); }
+      if (th === 'north') { c.strokeStyle = 'rgba(240,240,240,.85)'; c.lineWidth = 1; c.strokeRect(x0 + 2, y0 + 2, W - x0 - 4, y1 - y0 - 4); c.strokeStyle = '#d3262e'; c.setLineDash([5, 5]); c.strokeRect(x0 + 2, y0 + 2, W - x0 - 4, y1 - y0 - 4); c.setLineDash([]); }
+      if (th !== 'north') { // clôture de l'aire et liseré d'herbe
+        c.fillStyle = shade(grd, -0.08); c.fillRect(x0 - 6, y0 - 5, W - x0 + 6, 5); for (let k = 0; k < 12; k++) tuft(c, x0 + R() * (W - x0), y0 - 1, shade(grd, -0.3));
+        c.strokeStyle = 'rgba(90,98,106,.75)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x0 - 4, y0 - 9); c.lineTo(W, y0 - 9); c.moveTo(x0 - 4, y0 - 5.5); c.lineTo(W, y0 - 5.5); for (let x = x0 - 4; x < W; x += 9) { c.moveTo(x, y0 - 10); c.lineTo(x, y0 - 2); } c.stroke();
+        c.fillStyle = 'rgba(120,130,138,.18)'; c.fillRect(x0 - 4, y0 - 9, W - x0 + 4, 3.5); }
+      // balisage (feux encastrés, verts côté aire) : posés ici, allumés la nuit à part
+      c.fillStyle = '#2b3036'; for (let x = x0 + 6; x < W - 2; x += 14) { circ(c, x, y0 + 1.5, 1.2); c.fill(); circ(c, x, y1 - 2, 1.2); c.fill(); }
+    }
+    // --- parvis : trottoir devant l'aérogare, route d'arrivée (taxis), place de la cabine ---
+    c.fillStyle = vgrad(c, gy - 2, g.bot, [T.pave, T.paveL]); c.fillRect(0, gy - 2, g.apX + 2, g.bot - gy + 2);
+    c.fillStyle = 'rgba(90,70,50,.12)'; for (let x = 0; x < g.apX; x += 9) c.fillRect(x, gy, 0.5, g.rdY - gy); for (let y = gy + 6; y < g.rdY; y += 6) c.fillRect(0, y, g.apX, 0.5);
+    if (th !== 'north') { // route (asphalte, bordures, passage piéton, arrêt taxis)
+      c.fillStyle = shade(T.pave, -0.3); c.fillRect(0, g.rdY - 1.6, g.rx1 + 2, 1.6); c.fillRect(0, g.rdB, g.rx1 + 2, 1.6);
+      c.fillStyle = vgrad(c, g.rdY, g.rdB, [shade(T.road, 0.06), T.road]); rr(c, -4, g.rdY, g.rx1 + 4, g.rdB - g.rdY, 4); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.75)'; for (let x = 4; x < g.rx1 - 10; x += 14) c.fillRect(x, (g.rdY + g.rdB) / 2 - 0.4, 7, 0.9);
+      c.fillStyle = '#f2c230'; c.fillRect(g.door - 22, g.rdY + 1.2, 44, 0.9); c.font = '700 4.4px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TAXI', g.door + 30, g.rdY + 4.5);
+      c.fillStyle = 'rgba(255,255,255,.8)'; for (let k = 0; k < 5; k++) c.fillRect(g.rx1 - 18 + k * 3.2, g.rdY + 1, 1.8, g.rdB - g.rdY - 2); // passage piéton
+    } else { c.fillStyle = '#e0a800'; c.fillRect(0, g.rdY, g.rx1, 1.2); c.fillRect(0, g.rdB, g.rx1, 1.2); }
+    // bande verte / rambarde en bas de l'aéroport (raccord avec la 1re ligne)
+    if (th === 'north') { c.strokeStyle = 'rgba(235,240,244,.9)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0, g.bot - 8); c.lineTo(W, g.bot - 8); for (let x = 3; x < W; x += 10) { c.moveTo(x, g.bot - 8); c.lineTo(x, g.bot - 1); } c.stroke(); }
+    else { c.fillStyle = shade(grd, -0.05); c.fillRect(0, g.bot - 6, W, 6); for (let k = 0; k < 30; k++) tuft(c, R() * W, g.bot - 1 - R() * 4, shade(grd, -0.35)); }
+    // --- tour de contrôle ---
+    { const x = g.tcx, top = g.twTop, sw = 12, cab = 30, cy = top + 12, ch = 16, base = gy + 2;
+      longShadow(c, x - sw / 2, base, sw, base - cy, 0.22, 0.6);
+      c.fillStyle = lgrad(c, x - sw / 2, 0, x + sw / 2, 0, shade(T.wall, 0.04), shade(T.wall, -0.2)); c.fillRect(x - sw / 2, cy + ch, sw, base - cy - ch);
+      c.fillStyle = 'rgba(40,50,60,.25)'; for (let y = cy + ch + 8; y < base - 6; y += 10) c.fillRect(x - 2, y, 4, 4); // petites fenêtres de la cage
+      if (th === 'mount' || th === 'peak') { c.fillStyle = 'rgba(90,70,50,.25)'; for (let y = cy + ch + 4; y < base; y += 5) c.fillRect(x - sw / 2, y, sw, 0.6); }
+      c.fillStyle = shade(T.roofE, -0.1); c.fillRect(x - cab / 2 - 1, cy + ch - 1, cab + 2, 3); // balcon
+      poly(c, [x - cab / 2 + 2, cy + ch, x + cab / 2 - 2, cy + ch, x + cab / 2, cy, x - cab / 2, cy]); c.fillStyle = vgrad(c, cy, cy + ch, [T.glass[0], T.glass[1]]); c.fill(); // vigie vitrée inclinée
+      c.fillStyle = 'rgba(20,30,40,.35)'; for (let k = 1; k < 5; k++) c.fillRect(x - cab / 2 + k * cab / 5 - 0.4, cy + 1, 0.8, ch - 1);
+      c.fillStyle = 'rgba(255,255,255,.45)'; poly(c, [x - 9, cy + ch - 1, x - 6, cy + ch - 1, x - 1, cy + 1, x - 4, cy + 1]); c.fill();
+      c.fillStyle = '#2a3440'; c.fillRect(x - 2, cy + 7, 4, 5); c.fillStyle = SKN[1]; circ(c, x, cy + 6, 1.4); c.fill(); // contrôleur
+      rr(c, x - cab / 2 - 2, cy - 4, cab + 4, 4.4, 1.2); c.fillStyle = vgrad(c, cy - 4, cy, [T.roof, T.roofE]); c.fill();
+      c.fillStyle = T.trim; c.fillRect(x - cab / 2 - 2, cy - 1.4, cab + 4, 1.2);
+      c.strokeStyle = '#59616a'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x + 6, cy - 4); c.lineTo(x + 6, top - 4); c.moveTo(x - 5, cy - 4); c.lineTo(x - 5, cy - 9); c.stroke(); // antennes
+      c.fillStyle = '#d9dde0'; ell(c, x - 5, cy - 10, 3, 1.2); c.fill(); // radar
+      c.fillStyle = '#2b3036'; circ(c, x + 6, top - 5, 1.4); c.fill(); }
+    // --- aérogare ---
+    const s = T.style, roof = g.roof, up = g.up, hall = g.hall, w = tx1 - tx0;
+    longShadow(c, tx0, gy, w, gy - roof, 0.24, 0.7);
+    // étage (restaurant / bureaux)
+    c.fillStyle = s === 'chalet' ? lgrad(c, 0, up, 0, hall, T.wall2, shade(T.wall2, -0.15)) : s === 'dubai' ? lgrad(c, 0, up, 0, hall, T.glass[0], T.glass[1]) : vgrad(c, up, hall, [T.wall, T.wall2 && s === 'offshore' ? T.wall : T.wall]);
+    c.fillRect(tx0, up, w, hall - up);
+    if (s === 'chalet') { c.fillStyle = 'rgba(60,35,15,.25)'; for (let x = tx0 + 3; x < tx1; x += 4) c.fillRect(x, up, 0.6, hall - up); }
+    if (s === 'offshore') { for (let x = tx0; x < tx1 - 1; x += 30) { c.fillStyle = (x / 30) % 2 ? T.wall2 : '#f4f6f7'; c.fillRect(x, up, Math.min(29, tx1 - x), hall - up); c.fillStyle = 'rgba(0,0,0,.12)'; for (let k = 2; k < 29 && x + k < tx1; k += 3) c.fillRect(x + k, up, 0.6, hall - up); } }
+    if (s === 'monastery') { c.fillStyle = T.wall2; c.fillRect(tx0, up, w, 4); c.fillStyle = 'rgba(0,0,0,.18)'; for (let x = tx0 + 2; x < tx1; x += 5) c.fillRect(x, up + 1, 2, 2); }
+    // fenêtres de l'étage (bandeau)
+    for (let x = tx0 + 6; x < tx1 - 10; x += 16) { const ww = 11, wy = up + 4, wh = hall - up - 8;
+      if (s === 'monastery') { poly(c, [x + 1, wy + wh, x + ww - 1, wy + wh, x + ww - 2, wy, x + 2, wy]); c.fillStyle = '#2a2420'; c.fill(); c.strokeStyle = T.wall2; c.lineWidth = 1; c.stroke(); continue; }
+      c.fillStyle = s === 'dubai' ? 'rgba(20,50,80,.25)' : vgrad(c, wy, wy + wh, [T.glass[0], T.glass[1]]); c.fillRect(x, wy, ww, wh);
+      if (s !== 'dubai') { c.fillStyle = s === 'chalet' ? '#5a3c22' : s === 'estancia' ? '#ffffff' : '#4b5560'; c.fillRect(x - 0.6, wy - 0.6, ww + 1.2, 0.8); c.fillRect(x - 0.6, wy + wh, ww + 1.2, 0.8); c.fillRect(x + ww / 2 - 0.3, wy, 0.6, wh); }
+      if (s === 'chalet' || s === 'estancia') { c.fillStyle = s === 'chalet' ? '#7a3b22' : '#2b4a5f'; c.fillRect(x - 3, wy, 2.4, wh); c.fillRect(x + ww + 0.6, wy, 2.4, wh); } }
+    if (s === 'dubai') { c.fillStyle = 'rgba(255,255,255,.35)'; for (let x = tx0 + 4; x < tx1; x += 22) { poly(c, [x, hall, x + 6, hall, x + 14, up, x + 8, up]); c.fill(); } c.fillStyle = 'rgba(30,50,70,.45)'; for (let x = tx0; x <= tx1; x += 11) c.fillRect(x, up, 0.6, hall - up); }
+    // rez-de-chaussée : hall vitré (intérieur chaud)
+    const hy0 = hall + 1, hy1 = gy;
+    c.fillStyle = vgrad(c, hy0, hy1, s === 'chalet' ? ['#f0dcc0', '#c9a67c'] : ['#fff3de', '#ecdcbd', '#d9c39b']); c.fillRect(tx0, hy0, w, hy1 - hy0);
+    c.fillStyle = 'rgba(120,90,50,.16)'; c.fillRect(tx0, hy1 - 12, w, 12);
+    // écrans des départs au mur du fond, horloge
+    for (let x = tx0 + 14; x < tx1 - 20; x += 46) { rr(c, x, hy0 + 4, 16, 6, 0.8); c.fillStyle = '#18202a'; c.fill(); c.fillStyle = '#ffb22e'; for (let k = 0; k < 2; k++) c.fillRect(x + 2, hy0 + 5.4 + k * 2, 7 + (k % 2) * 3, 0.9); }
+    { const cx = tx1 - 14; circ(c, cx, hy0 + 7, 3); c.fillStyle = '#fbfaf6'; c.fill(); c.strokeStyle = '#59616a'; c.lineWidth = 0.6; c.stroke(); c.beginPath(); c.moveTo(cx, hy0 + 7); c.lineTo(cx, hy0 + 5); c.moveTo(cx, hy0 + 7); c.lineTo(cx + 1.4, hy0 + 7.6); c.stroke(); }
+    // comptoirs d'enregistrement (à gauche ; la cheffe de base se tient derrière le premier)
+    for (let k = 0; k < 2; k++) { const x = tx0 + 6 + k * 22; c.fillStyle = '#6d4f37'; c.fillRect(x, hy1 - 9, 16, 7); c.fillStyle = '#f6efe3'; c.fillRect(x - 0.5, hy1 - 9.8, 17, 1.4); c.fillStyle = T.trim; c.fillRect(x, hy1 - 6, 16, 1); }
+    // voyageurs dans le hall (statiques) : file aux comptoirs, assis, debout avec valises
+    const nP = Math.max(4, Math.min(9, Math.floor(w / 20)));
+    for (let k = 0; k < nP; k++) { const x = tx0 + 50 + k * ((w - 64) / nP) + (R() - 0.5) * 4; if (Math.abs(x - g.door) < 8) continue; const pv = paxOf((k * 5 + 3) % PAX.length);
+      drawFig(c, pv, 'idle', (k * 0.27) % 1, 4, x, hy1 - 1.5, PH, k % 2 ? -1 : 1, 0.8);
+      if (k % 3 === 0) { c.fillStyle = ['#c0392b', '#1d8585', '#e9b949', '#3d5a80'][k % 4]; rr(c, x + 3, hy1 - 6, 3.6, 4.6, 0.8); c.fill(); } }
+    for (let k = 0; k < 2; k++) { const pv = paxOf((k * 7 + 9) % PAX.length), x = tx0 + 10 + k * 22; drawFig(c, pv, 'idle', 0.4, 4, x + 4, hy1 + 0.5, PH, 1, 0.82); } // au comptoir (de dos, devant)
+    // équipements de l'aérogare (tous les 10 niveaux)
+    const E = Math.min(e, 14), mid = Math.round((tx0 + tx1) / 2);
+    if (E >= 1) for (let k = 0; k < 3; k++) { const kx = g.door - 18 - k * 6; c.fillStyle = '#e9edf0'; rr(c, kx - 1.8, hy1 - 10, 3.6, 10, 0.8); c.fill(); c.fillStyle = '#2f6db0'; c.fillRect(kx - 1.2, hy1 - 9, 2.4, 2.6); } // bornes
+    if (E >= 2) { for (let k = 0; k < 3; k++) { c.fillStyle = '#5a7a96'; rr(c, tx1 - 40 + k * 7, hy1 - 4.4, 6, 3.6, 1.2); c.fill(); } for (const ax2 of [tx0 + 20, tx0 + 34]) { c.fillStyle = '#c9cfd4'; c.fillRect(ax2, roof - 4, 7, 4); c.fillStyle = '#7d868e'; circ(c, ax2 + 3.5, roof - 2, 1.3); c.fill(); } } // salon climatisé
+    if (E >= 3) { const sx = tx0 + 2; for (let k = 0; k < 6; k++) { c.fillStyle = k % 2 ? '#fbfaf6' : T.trim; poly(c, [sx + k * 4, hall + 2, sx + k * 4 + 4, hall + 2, sx + k * 4 + 4.6, hall + 7, sx + k * 4 + 0.6, hall + 7]); c.fill(); } // café : store rayé + tables en terrasse
+      for (let k = 0; k < 2; k++) { const x = tx0 + 8 + k * 12; c.fillStyle = '#59616a'; c.fillRect(x - 0.4, gy + 2, 0.8, 5); c.fillStyle = '#f6efe3'; ell(c, x, gy + 2, 3.4, 1); c.fill(); c.fillStyle = T.trim; poly(c, [x - 5, gy - 5, x + 5, gy - 5, x, gy - 10]); c.fill(); c.fillRect(x - 0.3, gy - 5, 0.6, 7); } }
+    if (E >= 4) { const sx = mid + 4; for (let r = 0; r < 3; r++) for (let k = 0; k < 5; k++) { c.fillStyle = ['#e94f37', '#f4c430', '#2bb39a', '#8b5cf6', '#3d7fd6'][(r + k) % 5]; c.fillRect(sx + k * 2.8, hy0 + 14 + r * 4, 2, 2.4); } c.fillStyle = '#8a6a4a'; for (let r = 0; r < 3; r++) c.fillRect(sx - 0.5, hy0 + 16.6 + r * 4, 15, 0.6); } // boutique
+    if (E >= 5) { c.strokeStyle = '#d9dde0'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(tx0, roof - 5); c.lineTo(tx1, roof - 5); for (let x = tx0; x <= tx1; x += 4) { c.moveTo(x, roof - 5); c.lineTo(x, roof); } c.stroke(); // terrasse panoramique sur le toit
+      for (let k = 0; k < 2; k++) { const x = tx1 - 24 - k * 16; c.fillStyle = k ? '#e94f37' : T.trim; poly(c, [x - 7, roof - 9, x + 7, roof - 9, x, roof - 13]); c.fill(); c.fillStyle = '#59616a'; c.fillRect(x - 0.3, roof - 9, 0.6, 9); } }
+    if (E >= 6) { c.fillStyle = '#2b2f36'; c.fillRect(mid - 24, hy1 - 3, 30, 2.6); c.fillStyle = '#9aa2a8'; c.fillRect(mid - 24, hy1 - 3.4, 30, 0.6); } // tapis à bagages
+    if (E >= 8) { c.fillStyle = 'rgba(201,162,74,.9)'; c.fillRect(tx1 - 30, hy0 + 2, 22, 1.4); c.fillStyle = '#141518'; rr(c, tx1 - 30, hy1 - 6, 14, 4.6, 1.4); c.fill(); c.fillStyle = '#c9a24a'; c.fillRect(tx1 - 30, hy1 - 6, 14, 0.8); } // salon VIP
+    if (E >= 9) { const hx = tx0 + 26, hy = roof - 2; c.fillStyle = '#3c434b'; ell(c, hx, hy, 14, 3.2); c.fill(); c.strokeStyle = '#f2c230'; c.lineWidth = 0.9; ell(c, hx, hy, 11, 2.4); c.stroke(); c.fillStyle = '#f4f2ec'; c.font = '800 5px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(hx, hy); c.scale(1, 0.5); c.fillText('H', 0, 0.4); c.restore(); } // héliport VIP sur le toit
+    if (E >= 11) { for (let k = 0; k < 4; k++) { c.fillStyle = ['#3d7fd6', '#e9b949', '#2bb39a', '#e94f37'][k]; c.fillRect(tx1 - 62 + k * 4, hy0 + 12, 3.4, 10); } } // consigne
+    if (E >= 12) { c.fillStyle = '#ffd166'; circ(c, mid - 34, hy1 - 4, 2.4); c.fill(); c.fillStyle = '#06d6a0'; c.fillRect(mid - 30, hy1 - 6, 4, 6); c.fillStyle = '#ef476f'; circ(c, mid - 38, hy1 - 3, 1.8); c.fill(); } // espace enfants
+    if (E >= 13) { const kx = g.rx1 - 30; c.fillStyle = '#2f5d4e'; c.fillRect(kx, gy - 12, 12, 12); c.fillStyle = '#f6efe3'; c.fillRect(kx + 1, gy - 9, 10, 5); c.fillStyle = T.trim; c.fillRect(kx - 1, gy - 14, 14, 2.4); for (let k = 0; k < 4; k++) { c.fillStyle = ['#e94f37', '#3d7fd6', '#f4c430', '#2bb39a'][k]; c.fillRect(kx + 1.4 + k * 2.4, gy - 8.4, 1.6, 3.6); } } // kiosque presse
+    if (E >= 14) { c.fillStyle = 'rgba(255,220,160,.35)'; c.fillRect(tx0, up + 3, w, hall - up - 6); } // restaurant panoramique (étage éclairé)
+    // marquise / auvent d'entrée, porte tambour vitrée
+    { const dx = g.door; c.fillStyle = 'rgba(40,60,75,.3)'; c.fillRect(dx - 7, hy1 - 16, 14, 16); c.strokeStyle = '#4b5560'; c.lineWidth = 0.7; c.strokeRect(dx - 7, hy1 - 16, 14, 16); c.beginPath(); c.moveTo(dx, hy1 - 16); c.lineTo(dx, hy1); c.stroke();
+      if (E >= 10) { c.fillStyle = 'rgba(190,225,245,.85)'; poly(c, [dx - 22, hall + 4, dx + 22, hall + 4, dx + 26, hall + 12, dx - 26, hall + 12]); c.fill(); c.strokeStyle = '#4b5560'; c.lineWidth = 0.6; c.stroke(); c.beginPath(); for (let x = dx - 20; x <= dx + 20; x += 5) { c.moveTo(x, hall + 4); c.lineTo(x * 1.08 - dx * 0.08, hall + 12); } c.stroke(); } // hall vitré agrandi : verrière
+      else { c.fillStyle = T.trim; poly(c, [dx - 14, hall + 8, dx + 14, hall + 8, dx + 12, hall + 12, dx - 12, hall + 12]); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(dx - 13, hall + 8.4, 26, 0.6); } }
+    // dalle de toiture et toit propre au thème
+    if (s === 'chalet') { poly(c, [tx0 - 6, up + 2, mid, roof - 22, tx1 + 6, up + 2]); c.fillStyle = vgrad(c, roof - 22, up, [T.roof, T.roofE]); c.fill(); // grand toit à deux pans, neige
+      c.fillStyle = '#fbfdff'; poly(c, [tx0 - 6, up + 2, mid, roof - 22, tx1 + 6, up + 2, tx1 + 2, up - 1, mid, roof - 18, tx0 - 2, up - 1]); c.fill(); c.fillStyle = 'rgba(160,190,215,.5)'; poly(c, [tx0 - 2, up - 1, mid, roof - 18, mid, roof - 15, tx0 + 2, up - 2]); c.fill();
+      c.fillStyle = '#5a3c22'; c.fillRect(mid - 1, roof - 22, 2, up - roof + 22); }
+    else if (s === 'dubai') { c.beginPath(); c.moveTo(tx0 - 8, up + 1); c.quadraticCurveTo(mid, roof - 16, tx1 + 8, up + 1); c.lineTo(tx1 + 8, up + 4); c.quadraticCurveTo(mid, roof - 12, tx0 - 8, up + 4); c.closePath(); c.fillStyle = lgrad(c, tx0, 0, tx1, 0, '#f4f6f8', '#b9c3cc'); c.fill(); c.fillStyle = T.trim; c.fillRect(tx0, up, w, 1.2); }
+    else if (s === 'estancia' || s === 'monastery') { poly(c, [tx0 - 5, up + 1, tx0 + 6, roof - 6, tx1 - 6, roof - 6, tx1 + 5, up + 1]); c.fillStyle = vgrad(c, roof - 6, up, [T.roof, T.roofE]); c.fill(); c.fillStyle = 'rgba(0,0,0,.18)'; for (let x = tx0; x < tx1; x += 4) c.fillRect(x, roof - 5, 0.6, up - roof + 5);
+      if (s === 'monastery') { c.fillStyle = T.trim; for (const x of [tx0 + 8, mid, tx1 - 8]) { poly(c, [x - 3, roof - 6, x + 3, roof - 6, x + 1, roof - 13, x - 1, roof - 13]); c.fill(); circ(c, x, roof - 14, 1.6); c.fill(); } } }
+    else { rr(c, tx0 - 4, up - 4, w + 8, 5, 1.4); c.fillStyle = vgrad(c, up - 4, up + 1, [T.roof, T.roofE]); c.fill(); c.fillStyle = T.trim; c.fillRect(tx0 - 4, up - 1.4, w + 8, 1.4); }
+    if (s === 'monastery') { // drapeaux de prières entre la tour et l'aérogare
+      c.strokeStyle = 'rgba(80,60,40,.6)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(tx1 - 4, roof - 6); c.quadraticCurveTo((tx1 + g.tcx) / 2, roof + 6, g.tcx - 8, g.twTop + 14); c.stroke();
+      const PF = ['#2f6db0', '#f4f2ec', '#d3262e', '#3f9f4f', '#f2c230']; for (let k = 0; k < 9; k++) { const u = (k + 0.5) / 9, x = lerp(tx1 - 4, g.tcx - 8, u), y = lerp(roof - 6, g.twTop + 14, u) + Math.sin(u * PI) * 6; c.fillStyle = PF[k % 5]; c.fillRect(x - 1.4, y, 2.8, 3.4); } }
+    // végétation et mobilier propres à la base, devant l'aérogare
+    if (th === 'sea') { palm(c, tx0 + 2, gy + 2, 30, -3); palm(c, g.rx1 - 4, gy + 2, 26, 3); shrub(c, tx0 + 16, gy + 1, 3.4, '#4f8a45', '#e2458f', R); }
+    else if (th === 'city') { palm(c, tx0 + 2, gy + 2, 32, -2); palm(c, g.rx1 - 6, gy + 2, 28, 2); }
+    else if (th === 'mount') { pine(c, tx0 - 2, gy + 2, 30, mix(P.grass, '#1f4f33', 0.55), true); pine(c, g.rx1 - 4, gy + 2, 22, mix(P.grass, '#1f4f33', 0.5), true); }
+    else if (th === 'south') { shrub(c, tx0 + 4, gy + 1, 4, '#8a9645', '#f2c230', R); shrub(c, g.rx1 - 6, gy + 1, 3.4, '#7d8a3c', null, R); c.fillStyle = '#e9edf0'; c.fillRect(g.rx1 - 1, gy - 26, 1, 26); c.fillStyle = '#5c9bd6'; c.fillRect(g.rx1, gy - 26, 9, 2); c.fillStyle = '#fbfaf6'; c.fillRect(g.rx1, gy - 24, 9, 2); c.fillStyle = '#5c9bd6'; c.fillRect(g.rx1, gy - 22, 9, 2); }
+    else if (th === 'peak') { for (const x of [tx0 + 2, g.rx1 - 4]) { c.fillStyle = '#d9a42b'; rr(c, x - 3, gy - 9, 6, 9, 1); c.fill(); c.fillStyle = '#8f2f24'; c.fillRect(x - 3, gy - 6, 6, 1.4); } } // moulins à prières
+    else if (th === 'north') { for (let k = 0; k < 3; k++) { const x = tx0 + 4 + k * 7; c.fillStyle = '#e4572e'; rr(c, x, gy - 9, 6, 9, 1.4); c.fill(); c.fillStyle = '#f2c230'; c.fillRect(x, gy - 5, 6, 1); } } // radeaux de survie
+    // lampadaires du parvis
+    for (const lx of [g.rx1 + 4, Math.round(g.rx1 * 0.3)]) { if (lx > tx0 + 6 && lx < bt.x - 4) retroLamp(c, lx, gy + 1, 22); }
+    // cabine « Niv. » de l'aérogare (corps ; enseigne et prix dessinés par l'interface)
+    kioskBody(c, bt.x, bt.y, bt.w, bt.h, P.accent, th);
+    sunWash(c, 0, g.Y, W, 180, 0.12);
+  });
+}
+// vitrage du hall (devant les voyageurs animés)
+function airGlass(th, g) {
+  const T = TH78[th] || TH78.sea, w = g.tx1 - g.tx0, hy0 = g.hall + 1, hh = g.gy - hy0;
+  return a76('airg' + th + '|' + w + '|' + g.door, w + 2, hh + 2, (c) => {
+    c.translate(1 - g.tx0, 1 - hy0);
+    c.fillStyle = 'rgba(160,210,240,.16)'; c.fillRect(g.tx0, hy0, w, hh);
+    c.fillStyle = 'rgba(255,255,255,.22)'; for (let x0 = g.tx0 + 4; x0 < g.tx1 - 8; x0 += 26) { poly(c, [x0, g.gy, x0 + 6, g.gy, x0 + 18, hy0, x0 + 12, hy0]); c.fill(); }
+    c.fillStyle = T.style === 'chalet' ? '#5a3c22' : T.style === 'monastery' ? T.wall2 : '#4b5560';
+    for (let x = g.tx0; x <= g.tx1 + 0.1; x += w / Math.max(4, Math.round(w / 22))) { if (Math.abs(x - g.door) < 8) continue; c.fillRect(Math.min(g.tx1 - 1.2, x - 0.6), hy0, 1.2, hh); }
+    c.fillRect(g.tx0, hy0 + 10, w, 0.8); c.fillRect(g.tx0, g.gy - 1.2, w, 1.2);
+  });
+}
+// enseigne au nom de la base (lettres sur le toit, éclairées la nuit), inscrite dans labelBoxes
+function airSign(c, g, P, th, nm) {
+  const T = TH78[th] || TH78.sea, s = T.style, top = s === 'chalet' ? g.up - 12 : g.roof - 20, maxW = Math.min(g.tx1 - g.tx0 - 20, 190);
+  const txt = String(nm || '').toUpperCase(); let fs = 10; c.font = '800 ' + fs + 'px ' + FONT; let tw = c.measureText(txt).width;
+  while (tw > maxW && fs > 6) { fs -= 0.5; c.font = '800 ' + fs + 'px ' + FONT; tw = c.measureText(txt).width; }
+  const cx = s === 'chalet' ? Math.round((g.tx0 + g.tx1) / 2) : Math.round((g.tx0 + g.tx1) / 2) + 6, bw = tw + 22, bx = cx - bw / 2, by = top, bh = fs + 6;
+  c.fillStyle = tintCol(s === 'chalet' ? '#3e2717' : s === 'offshore' ? '#2b3a46' : '#1d2433'); rr(c, bx, by, bw, bh, 2); c.fill();
+  c.fillStyle = tintCol(T.trim); c.fillRect(bx, by + bh - 1.4, bw, 1.4);
+  if (s !== 'chalet') { c.fillStyle = tintCol('#59616a'); c.fillRect(bx + 6, by + bh, 1, g.up - by - bh); c.fillRect(bx + bw - 7, by + bh, 1, g.up - by - bh); }
+  const lit = NK > 0.05; c.fillStyle = lit ? '#ffe2a6' : '#f6efe3'; c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillText(txt, bx + 17, by + bh / 2 + 0.5);
+  circ(c, bx + 8.5, by + bh / 2, fs * 0.42); c.fillStyle = lit ? '#ffe2a6' : P.accent; c.fill(); c.fillStyle = s === 'chalet' ? '#3e2717' : '#1d2433'; c.font = '800 ' + (fs * 0.6).toFixed(1) + 'px ' + FONT; c.textAlign = 'center'; c.fillText('H', bx + 8.5, by + bh / 2 + 0.4);
+  if (lit) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#ffc870', cx, by + bh / 2, bw * 0.55, 0.22 * NK); c.globalCompositeOperation = 'source-over'; }
+  lbAdd(bx, by, bw, bh, 'enseigne', 1);
+}
+const AIRS = { walk: [] };
+function airDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1) {
+  const g = AIRG.g; if (!g || g.bot + 8 < y0) return;
+  const eqN = accEq(G, S, b), nm = (G.BASES[b.k] && G.BASES[b.k].n) || '';
+  const o = tintOf(airSprite(th, P, g, eqN, nm)); c.drawImage(o.cv, 0, g.Y, o.w, o.h);
+  const T = TH78[th] || TH78.sea, E = Math.min(eqN, 14), hy0 = g.hall + 1, hy1 = g.gy, mid = Math.round((g.tx0 + g.tx1) / 2);
+  airSign(c, g, P, th, nm);
+  // tableau des départs géant (codes des lignes ouvertes) : sur la façade au-dessus de l'entrée
+  { const codes = []; const base = G.BASES[b.k]; for (const r of Lo.rows) if (!r.locked) codes.push(lineCode(base.routes[r.i]));
+    if (codes.length) { const big = E >= 7, rows = big ? 3 : 2, k0 = Math.floor(clock / 3.2) % codes.length, sh = []; for (let r = 0; r < rows; r++) sh.push(codes[(k0 + r) % codes.length]);
+      const A2 = { x: mid - 30, y: hy0 + 2, w: 100, h: 40, btn: { x: mid + 52, y: 0, w: 1, h: 1 } }; const B = accBoard(th, A2, big ? 7 : 0, sh);
+      const bx = big ? mid + 2 : mid + 8, by = hy0 + 12, bw = B.w, bh = B.h;
+      c.fillStyle = tintCol('#59616a'); rr(c, bx - 0.8, by - 0.8, bw + 1.6, bh + 1.6, 1.2); c.fill(); c.fillStyle = '#10161d'; c.fillRect(bx, by, bw, bh);
+      c.drawImage(B.o.cv, bx, by, bw, bh); lbAdd(bx, by, bw, bh, 'departs', 1);
+      if ((clock * 1.3) % 1 < 0.6) { c.fillStyle = '#3fd27a'; c.fillRect(bx + bw - 3, by + bh / rows / 2 - 0.4, 1.6, 1); } } }
+  // voyageurs qui traversent le hall (vers la porte des embarquements, à droite)
+  for (let k = 0; k < 2; k++) { const per = 7 + k * 2.3, u = ((clock + k * 3.1) % per) / per, x = lerp(g.door - 4, g.tx1 - 10, u), pv = paxOf((Math.floor((clock + k * 3.1) / per) * 3 + k * 5) % PAX.length);
+    drawFig(c, pv, 'walk', (clock * 1.6 + k * 0.4) % 1, 8, x, hy1 - 1, PH, 1, 0.8); }
+  if (E >= 6) { const bx0 = mid - 24, bx1 = mid + 6; for (let k = 0; k < 3; k++) { const xx = bx0 + (clock * 6 + k * 10) % (bx1 - bx0); c.fillStyle = tintCol(['#c0392b', '#1d8585', '#e9b949'][k]); c.fillRect(xx, hy1 - 5.6, 3, 2.4); } }
+  if (V77) acc78(c, g, clock); // cheffe de base derrière le comptoir, patron·ne dans le hall
+  { const gl = airGlass(th, g); c.drawImage(tintOf(gl).cv, g.tx0 - 1, hy0 - 1, gl.w, gl.h); }
+  // terrasse panoramique : silhouettes accoudées
+  if (E >= 5) for (let k = 0; k < 3; k++) { const x = g.tx1 - 34 - k * 9; c.fillStyle = tintCol(['#2f6db0', '#de6656', '#2e7a5a'][k]); c.fillRect(x - 1.3, g.roof - 7, 2.6, 5); c.fillStyle = tintCol(SKN[k * 2]); circ(c, x, g.roof - 8.2, 1.3); c.fill(); }
+  // drapeau de la base sur le toit
+  { const mx = g.tx0 + 6, top = g.roof - 20, rf = T.style === 'chalet' ? g.up : g.roof; c.fillStyle = tintCol('#9aa2a8'); c.fillRect(mx - 0.4, top, 0.8, rf - top + 2);
+    const wv = clock * 5; c.fillStyle = tintCol(P.accent); c.beginPath(); c.moveTo(mx + 0.4, top + 0.4);
+    for (let k = 1; k <= 4; k++) c.lineTo(mx + 0.4 + k * 2.4, top + 0.4 + Math.sin(wv - k) * 0.7 * k / 4);
+    for (let k = 4; k >= 0; k--) c.lineTo(mx + 0.4 + k * 2.4, top + 5 + Math.sin(wv - k) * 0.7 * k / 4); c.closePath(); c.fill(); }
+  // appareils garés (statiques, rotor arrêté, pales amarrées) sur l'aire de stationnement
+  for (let q = 0; q < g.pads.length; q++) { const px = g.pads[q], gy = g.apY + 50 + 4, s = W < 360 ? 0.6 : 0.66, ty = ['l', 't', 'l'][(b.k + q) % 3];
+    const sp = heliSprite(['#f3f4f1', '#1f3a5f', '#c8553d'][(b.k + q) % 3], 1, s, false, false, ty, q ? 'F-HAPT' : 'F-HAER', ROWLIV[(b.k * 2 + q) % ROWLIV.length]);
+    const sh = heliShadow(ty, s, false); c.globalAlpha = 0.5; c.drawImage(sh.cv, px + 4 - sh.ox, gy + 1 - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
+    drawHeli(c, sp, px, gy - 12.5 * s, q ? -1 : 1, 0, false, 0, 0); }
+  // manche à air au bord de l'aire, balise rotative en haut de la tour
+  { const Wd = windRead(G, S, b, Date.now()); sock2(c, W - 10, g.apY + 22, 18, Wd.side, Wd.tense, Wd.fore, Wd.gust, clock, 3.3, ['#ff6a1a', '#ffffff']); }
+  // taxis : arrivent de la gauche, déposent devant l'entrée, repartent (navette électrique sur la plateforme offshore)
+  { const per = 9, ph = (clock + 3) % per, n = Math.floor((clock + 3) / per), xs = g.door - 10, fl = Math.round((g.rdY + g.rdB) / 2) + 3;
+    let tx = -40; if (ph < 1.6) tx = lerp(-34, xs, sstep(ph / 1.6)); else if (ph < 4.4) tx = xs; else if (ph < 6.2) tx = lerp(xs, -34, sstep((ph - 4.4) / 1.8));
+    if (tx > -32) { const to = taxiSpr(th); c.drawImage(tintOf(to).cv, tx - 11, fl - 8, 22, 9); AIRS.tx = tx; AIRS.ty = fl; } else AIRS.tx = -99;
+    const tx2 = ((clock * 22 + 60) % (g.rx1 + 80)) - 40; if (th !== 'north' && Math.abs(tx2 - tx) > 26) { c.save(); c.translate(tx2, fl + 7); c.scale(-1, 1); const to2 = taxiSpr(th === 'city' ? 'sea' : th); c.drawImage(tintOf(to2).cv, -11, -8, 22, 9); c.restore(); AIRS.tx2 = tx2; AIRS.ty2 = fl + 7; } else AIRS.tx2 = -99;
+    if (ph > 1.7 && ph < 5) for (let k = 0; k < 2; k++) { const s2 = (ph - 1.8 - k * 0.5) / 2.2; if (s2 <= 0 || s2 >= 1) continue; const pv = paxOf((n * 3 + k * 5) % PAX.length);
+      drawFig(c, pv, 'walk', (clock * 1.6 + k * 0.4) % 1, 8, lerp(xs + 4, g.door, s2), lerp(g.rdY - 1, hy1 + 0.5, s2), PH, 1, 0.82); } }
+  // piétons sur le parvis (de part et d'autre de l'entrée, jamais devant la cabine)
+  for (let k = 0; k < 3; k++) { const span = Math.max(30, g.bt.x - 10 - g.tx0), per = 10 + k * 3, u = ((clock + k * 4.2) % per) / per, dir = k % 2 ? -1 : 1, x = dir > 0 ? g.tx0 + u * span : g.bt.x - 10 - u * span;
+    drawFig(c, paxOf((k * 7 + 2 + Math.floor((clock + k * 4.2) / per)) % PAX.length), 'walk', (clock * 1.5 + k * 0.3) % 1, 8, x, hy1 + 7 + k * 1.5, PH, dir, 0.86); }
+}
+// cheffe·chef de base derrière le premier comptoir (casque radio), patron·ne dans le hall ; vus à travers la vitre
+function acc78(c, g, clock) {
+  const L = CW.acc7; if (!L.length) return;
+  const cb = cb77Who(), out = cb && SO7.get('cb') && SO7.get('cb').s >= 0.5, hy1 = g.gy;
+  let nx = 0; const xs = [g.tx0 + 14, g.tx0 + 44, g.tx0 + 36];
+  for (let k = 0; k < L.length; k++) {
+    const f = L[k]; let slot;
+    if (f === cb) { if (out) continue; slot = 0; } else if (f.cid === 'boss') slot = 1; else slot = 2;
+    if (nx > 2) break; nx++;
+    const x = xs[slot], fy = slot === 0 ? hy1 - 4 : hy1 - 1.5, sc = 0.8, h = PH * sc, dir = slot === 1 ? -1 : 1;
+    drawFig(c, f, 'idle', (clock / (3.8 + k * 0.4) + k * 0.3) % 1, 4, x, fy, PH, dir, sc);
+    if (slot === 0) { headset7(c, x, fy, h, dir); c.fillStyle = tintCol('#6d4f37'); c.fillRect(g.tx0 + 6, hy1 - 9, 16, 7); c.fillStyle = tintCol('#f6efe3'); c.fillRect(g.tx0 + 5.5, hy1 - 9.8, 17, 1.4); }
+    crewSeen(f, x, fy, sc); nameQ(f, x, g.hall + 2, 2, g.bt.x - 2);
+  }
+}
+// nuit : hall et étage éclairés, vigie, balisage de l'aire, lampadaires, phares des taxis, feu à éclats de la tour
+function airNight(c, W, y0, clock) {
+  const g = AIRG.g, k = NK; if (!g || k <= 0.03 || g.bot < y0) return;
+  c.globalCompositeOperation = LIGHT_OP;
+  const w = g.tx1 - g.tx0;
+  c.fillStyle = 'rgba(255,200,130,' + (0.42 * k).toFixed(3) + ')'; c.fillRect(g.tx0, g.hall + 2, w, g.gy - g.hall - 3);
+  c.fillStyle = 'rgba(255,210,150,' + (0.3 * k).toFixed(3) + ')'; for (let x = g.tx0 + 6; x < g.tx1 - 10; x += 16) c.fillRect(x, g.up + 4, 11, g.hall - g.up - 8);
+  glowAt(c, '#ffc870', (g.tx0 + g.tx1) / 2, g.gy - 8, w * 0.45, 0.35 * k); glowAt(c, '#ffe2b0', g.door, g.gy + 6, 22, 0.35 * k);
+  glowAt(c, '#bff5d8', g.tcx, g.twTop + 20, 18, 0.45 * k); c.fillStyle = 'rgba(190,255,220,' + (0.35 * k).toFixed(3) + ')'; c.fillRect(g.tcx - 14, g.twTop + 13, 28, 14);
+  const on = (clock * 0.8) % 1 < 0.5; glowAt(c, '#ff3b30', g.tcx + 6, g.twTop - 5, 4, (on ? 0.95 : 0.2) * k);
+  { const f = (clock * 0.5) % 1; glowAt(c, f < 0.5 ? '#ffffff' : '#3fd27a', g.tcx - 5, g.twTop + 2, 10, k * (f % 0.5 < 0.12 ? 0.9 : 0.15)); }
+  for (let x = g.apX + 6; x < W - 2; x += 14) { glowAt(c, '#5dff9a', x, g.apY + 1.5, 4, 0.75 * k); glowAt(c, '#5dff9a', x, g.apB - 2, 4, 0.75 * k); }
+  for (const px of g.pads) glowAt(c, '#ffe9c0', px, g.apY + 50, 26, 0.18 * k);
+  for (const lx of [g.rx1 + 4, Math.round(g.rx1 * 0.3)]) if (lx > g.tx0 + 6 && lx < g.bt.x - 4) { glowAt(c, '#ffd9a0', lx, g.gy - 20, 10, 0.6 * k); glowAt(c, '#ffd9a0', lx, g.gy + 6, 20, 0.22 * k); }
+  if (AIRS.tx > -30) { glowAt(c, '#fff4d6', AIRS.tx + 11, AIRS.ty - 3, 6, 0.8 * k); glowAt(c, '#ff3b30', AIRS.tx - 11, AIRS.ty - 3, 3, 0.7 * k); }
+  if (AIRS.tx2 > -30) { glowAt(c, '#fff4d6', AIRS.tx2 - 11, AIRS.ty2 - 3, 6, 0.8 * k); }
+  c.globalCompositeOperation = 'source-over';
+}
 let lastG = null;
 const TCC = new Map(); let TCCk = -1;
 function tintCol(col) { if (GQ <= 0 || !TINT) return col; const ek = GQ * 2 + LT.eve; if (ek !== TCCk) { TCC.clear(); TCCk = ek; } let v = TCC.get(col); if (!v) { const a = rgbOf(col), m = rgbOf(mix(gradeAt(GQ, LT.eve).mid, '#ffffff', 0.12)); v = 'rgb(' + Math.round(a[0] * m[0] / 255) + ',' + Math.round(a[1] * m[1] / 255) + ',' + Math.round(a[2] * m[2] / 255) + ')'; TCC.set(col, v); } return v; }
 const ACCPK = { kind: 'acc', id: '', i: -1, bk: 0, allow: 'kioskAccueil' };
 
 window.HTR = { mxVisible: () => !!MX.vis, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
-  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.7-postes', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
+  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.9-sans-salles', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
   // bandes d'écran (px CSS) où le décor reste calme : aucun texte canvas (gains, bulles, pastilles de mission) ; l'UI y écrit l'argent (haut) et y pose ses objets (bas)
   safeTop: SAFE.top, safeBottom: SAFE.bottom }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
 })();
