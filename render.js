@@ -1353,13 +1353,13 @@ function heliSprite(col, tier, s, gold, spin, ty, reg, liv, store) {
 function heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store) {
   ty = HT[ty] ? ty : 'l'; reg = reg || ''; store = store || spr;
   const L = gold ? null : livOf(liv);
-  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin ? 's' : '') + ty + reg + (L ? L.key : '') + (STG.on ? '|G' + STG.st + ',' + STG.it : '');
+  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin ? 's' : '') + ty + reg + (L ? L.key : '') + (STG.on ? '|G' + STG.st + ',' + STG.it + (STG.bd ? ',' + STG.bd : '') : '');
   let o = store.get(key); if (o) return o;
   const bx = HT[ty].box, ox = bx ? bx[0] : 36, oy = bx ? bx[1] : 19, w = bx ? bx[2] : 64, h = bx ? bx[3] : 36;
   o = mk(w * s, h * s); const c = o.c; c.scale(s, s); c.translate(ox, oy);
   if (gold) col = '#f5c518';
   o.ox = ox * s; o.oy = oy * s; o.s = s; o.g = HT[ty]; o.ty = ty;
-  heliBody(c, col, tier, gold, ty, spin, reg, L); if (STG.on) stageDress(c, HT[ty], STG.st, STG.it, spin); punch(o.cv, 1.12);
+  heliBody(c, col, tier, gold, ty, spin, reg, L); if (STG.on) { stageDress(c, HT[ty], STG.st, STG.it, spin); if (STG.bd) badges82(c, HT[ty], STG.bd); } punch(o.cv, 1.12);
   store.set(key, o); return o;
 }
 function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
@@ -1494,10 +1494,7 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
   // ---- feux de position fixes : vert (tribord, côté visible) et blanc en bout de queue
   c.fillStyle = '#7dff8a'; circ(c, g.gx, g.gy, 0.55); c.fill(); c.fillStyle = '#ffffff'; circ(c, g.sx, g.sy + 0.8, 0.45); c.fill();
   heliExtras(c, g, spin, L, col);
-  if (nick && g.win && g.win.length) { // surnom peint à la main sous les hublots
-    const wv = g.win[0]; c.font = 'italic 600 2.3px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = (L ? lum(L.a) > 0.62 : lum(up) > 0.62) ? 'rgba(30,36,42,.8)' : 'rgba(255,250,236,.9)'; c.fillText(nick, wv[0] + wv[2] / 2 - 1, wv[1] + wv[3] + 2.1, 22);
-  }
+  if (nick && g.fin) finNick82(c, g, nick, L && L.pat !== 'solid' ? L.b : col); // v8.2 : surnom peint sur la dérive
   // ---- contour fin
   g.body(c); c.strokeStyle = 'rgba(10,15,20,.38)'; c.lineWidth = 0.5; c.stroke();
   // ---- lumière de fin d'après-midi : rehaut doré côté soleil, ombre propre violine, liseré lumineux sur le dos
@@ -3845,12 +3842,15 @@ const SCHED = [null, { gr: 0.15, dp: 0.06, ap: 0.07 }, { gr: 0.32, dp: 0.12, ap:
 // v7.6 (D1) : profil de vitesse en trapèze (accélération, palier de croisière à vitesse constante, décélération)
 function trap(u, a) { u = clamp(u, 0, 1); const k = 1 / (2 * a * (1 - a)); return u < a ? u * u * k : u > 1 - a ? 1 - (1 - u) * (1 - u) * k : (u - a / 2) / (1 - a); }
 const schedC = [];
-function schedOf(m) {
-  let A = schedC[m]; if (A) return A;
-  const s = SCHED[m], free = m / 2 - s.gr - s.dp - s.ap, cr = Math.min(free, 0.6), ho = free - cr;
-  const d = [s.gr, s.dp, cr, ho, s.ap, s.gr, s.dp, cr, ho, s.ap];
+function schedOf(m, kf) { // v8.2 : kf = durée de croisière relative (appareil rapide < 1) ; la rotation garde sa durée (le temps gagné en vol va à l'escale)
+  kf = kf > 0 ? Math.round(clamp(kf, 0.6, 1.2) * 50) / 50 : 1; const key = m * 1000 + Math.round(kf * 100);
+  let A = schedC[key]; if (A) return A;
+  const s = SCHED[m], free = m / 2 - s.gr - s.dp - s.ap, cr0 = Math.min(free, 0.6), ho0 = free - cr0;
+  let cr = cr0 * kf, ho = ho0, gr = s.gr; const ex = cr0 - cr;
+  if (ex >= 0) gr += ex; else { const t = Math.min(ho, -ex); ho -= t; gr = Math.max(0.06, gr + ex + t); cr = m / 2 - gr - s.dp - s.ap - ho; }
+  const d = [gr, s.dp, cr, ho, s.ap, gr, s.dp, cr, ho, s.ap];
   A = new Float32Array(11); for (let k = 0; k < 10; k++) A[k + 1] = A[k] + d[k];
-  A[10] = m; schedC[m] = A; return A;
+  A[10] = m; schedC[key] = A; return A;
 }
 const HP = { ph: 0, u: 0, x: 0, y: 0, dir: 1, tilt: 0, air: 0 };
 const PILOT = { l: [10.2, -5.6], t: [11.2, -7], o: [13.8, -7.4], v: [11.6, -6], r: [11.2, -7], gyro: [7, -6], pis: [9, -6], grue: [16, -7], tan: [20, -7], eco: [8.4, -5.4], h19: [14.4, -7.4] };
@@ -3898,7 +3898,7 @@ function pose(tau, A, Q, clock, seed) {
   return HP;
 }
 // personnages différés (dessinés devant les appareils et le groupe)
-const FQ = []; for (let k = 0; k < 64; k++) FQ.push({ P: null, x: 0, y: 0, dir: 1, t: 0, a: 1, sc: 1, fl: 0, m: 'walk' });
+const FQ = []; for (let k = 0; k < 160; k++) FQ.push({ P: null, x: 0, y: 0, dir: 1, t: 0, a: 1, sc: 1, fl: 0, m: 'walk' });
 let fqN = 0;
 function qFig(P, x, y, dir, t, a, sc, fl, m) { if (fqN >= FQ.length || a <= 0.02) return; const f = FQ[fqN++]; f.P = P; f.x = x; f.y = y; f.dir = dir; f.t = t; f.a = a; f.sc = sc; f.fl = fl || 0; f.m = m || 'walk'; }
 // fl : 1 tête baissée sous le disque rotor (buste penché, genoux fléchis), 2 skis sur l'épaule, 4 valise cabine, 8 caisse portée
@@ -3933,21 +3933,22 @@ function groundOps(u, Q, y, i, base, nP, j, clock, pad) {
   const kind = GK; if (kind === 'cargo' || kind === 'fire' || kind === 'sar') return; // pas de passagers : fret, eau, treuil
   if (kind === 'med' && base) return; // à la base : brancard et équipe médicale (voir padDress)
   const fl0 = kind === 'ski' ? 2 : 0, A6 = ACCM && kind !== 'med', D6 = A6 && !base ? dlOf(i) : null, cat6 = D6 ? dCat((LMK[curTh] || LMK.sea)[i]) : '';
-  if (D6) nP = 2;
+  nP = clamp(nP | 0, 1, 19); if (D6) D6.nP = nP; // v8.2 : autant de passagers que de places
+  const sp6 = nP > 4 ? 3.2 : 5, dO = nP > 2 ? 0.3 : 0.36, stO = nP > 2 ? Math.min(0.12, 0.2 / (nP - 1)) : 0.12, dB = nP > 2 ? 0.3 : 0.3, stB = nP > 2 ? Math.min(0.12, 0.16 / (nP - 1)) : 0.12;
   if (A6 && base) { const R6 = WR[i], hid = GOJ & 3, pu = R6.lastB[hid]; if (u >= 0.52 && (pu < 0 || pu < 0.52)) boardEvent(i, nP); R6.lastB[hid] = u; }
   for (let k = 0; k < nP; k++) { // débarquement : du flanc de l'appareil vers le groupe / le bord de l'aire
-    const s = (u - 0.12 - k * 0.12) / 0.36; if (base && s > 0.82 && s < 1.8 && rowPaxK[i] < 6) xwSpawn(i, j, k);
+    const s = (u - 0.12 - k * stO) / dO; if (base && s > 0.82 && s < 1.8 && rowPaxK[i] < 6) xwSpawn(i, j, k);
     if (s <= 0 || s >= 1) continue;
     const pv = D6 ? destPax(cat6, kind, D6.as + k) : paxFor(kind, i * 5 + j * 3 + k * 7 + 2), t = (clock * 1.5 + k * 0.37) % 1;
-    if (base) { const x = lerp(Q.hx - 4, Q.hx - 30, s); qFig(pv, x, y + 85 + k * 1.5, -1, t, s < 0.82 ? fade(s) : clamp((0.98 - s) / 0.16, 0, 1), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
+    if (base) { const x = lerp(Q.hx - 4, Q.hx - 30 - (nP > 4 ? (k % 4) * 4 : 0), s); qFig(pv, x, y + 85 + (k % 3) * 1.5, -1, t, s < 0.82 ? fade(s) : clamp((0.98 - s) / 0.16, 0, 1), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
     else { const x = lerp(Q.dx - 2, pad.x - pad.r - 6 - k * 5, s); qFig(pv, x, y + pad.y + 1.5, -1, t, D6 ? Math.min(1, s / 0.16) : fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
   }
   if (D6) D6.bwait = 0;
   for (let k = 0; k < nP; k++) { // embarquement : les suivants montent à bord
-    const s = (u - 0.52 - k * 0.12) / 0.3; if (D6 && s <= 0) D6.bwait++; if (s <= 0 || s >= 1) continue;
+    const s = (u - 0.52 - k * stB) / dB; if (D6 && s <= 0) D6.bwait++; if (s <= 0 || s >= 1) continue;
     const pv = D6 ? destPax(cat6, kind, D6.bs + k) : A6 && base ? paxFor(kind, WR[i].bs + k) : paxFor(kind, i * 7 + j * 5 + k * 3 + 9), t = (clock * 1.5 + k * 0.41 + 0.2) % 1;
-    if (base) { const x = lerp(Q.hx - 30, Q.hx - 6, s); qFig(pv, x, y + 89 - k * 2, 1, t, fade(s), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
-    else { const x = lerp(pad.x - pad.r - 6 - (D6 ? k * 5 : 0), Q.dx - 3, s); qFig(pv, x, y + pad.y + 1.5, 1, t, D6 ? Math.min(1, (1 - s) / 0.16) : fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
+    if (base) { const x = lerp(Q.hx - 30 - (nP > 4 ? (k % 4) * 4 : 0), Q.hx - 6, s); qFig(pv, x, y + 89 - (k % 3) * 2, 1, t, fade(s), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
+    else { const x = lerp(pad.x - pad.r - 6 - (D6 ? k * sp6 : 0), Q.dx - 3, s); qFig(pv, x, y + pad.y + 1.5, 1, t, D6 ? Math.min(1, (1 - s) / 0.16) : fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
   }
 }
 // ---------- v7.1 (B13) : escale vivante sur l'aire de la base ----------
@@ -4073,12 +4074,13 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
   LRR[i] = rr ? 1 : 0;
   if (hold >= 2) return 0; // visite en cours sur l'aire : l'appareil y est en atelier, pas de trafic
   let nv = 0, homeDust = 0, dstDust = 0, wave = 0, spin = true;
+  const X82 = lineStats82(i), KF = kf82(X82), NS = X82.seats; // v8.2 : vitesse et places de l'appareil affecté
   const T = ROWT; // durée visuelle d'une rotation (route().T, déjà ralentie par le moteur), pour doser le nombre de passagers visibles
   if (ACCM) { for (let q = 0; q < 4; q++) V5[i * 4 + q] = 0; }
   if (hold) { // front météo : appareil au sol, rotor arrêté, en attente
     const V = VIS[nv++]; V.j = 0; V.ph = 0; V.x = Q.hx; V.y = Q.hy; V.dir = 1; V.tilt = 0; V.air = 0; V.u = 1; V.wu = -1; V.gs = 0; V.cyc = 0; V.rpm = 0; V.lb = ''; spin = false;
   } else if (managed) {
-    const m = Math.min(n, 4), A = schedOf(m), ph = LCYC[i] + rt, nP = A[1] * T > 1.2 ? 2 : 1;
+    const m = Math.min(n, 4), A = schedOf(m, KF), ph = LCYC[i] + rt, nP = NS;
     for (let j = 0; j < m; j++) {
       const tau = ((ph - j) % m + m) % m, H = pose(tau, A, Q, clock, i * 3 + j), V = VIS[nv++];
       V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.air = H.air; V.j = j; V.wu = -1; V.gs = (A[1] - A[0]) * ROWT; V.cyc = j + LCYC[i];
@@ -4089,19 +4091,19 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
       else if (H.ph === 5) groundOps(H.u, Q, y, i, 0, nP, j + LCYC[i] + 1, clock, pd);
     }
   } else {
-    const A = schedOf(1), V = VIS[nv++]; V.j = 0;
+    const A = schedOf(1, KF), V = VIS[nv++]; V.j = 0;
     if (rr) { // vol manuel : embarquement express puis la rotation complète, posé au retour
       const H = pose(rt, A, Q, clock, i * 3);
       V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.air = H.air; V.wu = -1; V.gs = A[1] * ROWT; V.cyc = LCYC[i];
       V.rpm = H.ph === 0 ? 0.06 + 0.94 * sstep(H.u * 1.08) : H.ph === 5 ? rpmGround(H.u) : 1; V.lb = H.ph === 0 ? (H.u < 0.45 ? 'start' : 'spool') : phLabel(H.ph, H.u, 0, 1);
       if (GHO && H.ph === 5) { V.air = 1; V.y = Q.dy - 20 * sc; V.tilt = 0.0005; V.wu = H.u; }
       GOJ = 0; V5[i * 4] = H.ph === 5 ? 1 : 0;
-      if (H.ph === 0) { V.u = 0.5 + 0.5 * H.u; groundOps(V.u, Q, y, i, 1, 1, LCYC[i], clock, pd); }
-      else if (H.ph === 5) groundOps(H.u, Q, y, i, 0, 1, LCYC[i] + 1, clock, pd);
+      if (H.ph === 0) { V.u = 0.5 + 0.5 * H.u; groundOps(V.u, Q, y, i, 1, NS, LCYC[i], clock, pd); }
+      else if (H.ph === 5) groundOps(H.u, Q, y, i, 0, NS, LCYC[i] + 1, clock, pd);
     } else { // garé : débarquement après le posé, rotor qui ralentit puis s'arrête
       const ts = since(LLAND[i]);
       V.ph = 0; V.x = Q.hx; V.y = Q.hy; V.dir = 1; V.tilt = 0; V.air = 0; V.u = clamp(ts / 3.2, 0, 0.5); V.wu = -1; V.gs = 1.4; V.cyc = LCYC[i];
-      if (ts < 2) groundOps(V.u, Q, y, i, 1, 2, LCYC[i] + 1, clock, pd);
+      if (ts < 2) groundOps(V.u, Q, y, i, 1, NS, LCYC[i] + 1, clock, pd);
       spin = ts < 5.5; V.u = ts < 2.6 ? V.u : 1; V.rpm = spin ? Math.pow(1 - ts / 5.5, 1.3) : 0; V.lb = spin && ts < 5 ? 'shutdown' : ''; // v7.5 : rotor qui ralentit jusqu'à l'arrêt
     }
   }
@@ -4224,11 +4226,12 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   const i = row.i, y = row.y, W = o.W;
   const L = b.rl[i], R = G.route(S, b, i, now);
   const n = 1, tier = L >= 400 ? 3 : L >= 100 ? 2 : L >= 25 ? 1 : 0, sc0 = Math.round((0.86 + i * 0.035) * (W < 360 ? 0.86 : 1) * 100) / 100;
-  const RM = rowModel(G, S, b, i), ty = RM.ty, reg = RM.reg, sc = Math.round(sc0 * RM.k * 100) / 100;
+  st8Read(G, S, b, i); const H82 = F81.on ? F81.line[i] : null;
+  const RM = rowModel(G, S, b, i), ty = growTy82(RM.ty, S8.st[i]), reg = RM.reg, sc = Math.round(sc0 * RM.k * (H82 ? gkOf82(H82) : grow82(S8.st[i])) * 100) / 100, bd82 = H82 ? H82.bd || '' : ''; // v8.2 : états 5–7 plus grands, d'une taille de plus
   const lv = RM.liv || livForRow(G, S, b, i);
   GK = missionKind(G, S, b, i, RM); GKR[i] = GK; GR = (HT[ty].R || 23) * sc + 2; ROWT = R.T > 0.3 ? +R.T : 3.5; RU[i].kind = GK;
-  st8Read(G, S, b, i); const st8 = S8.st[i], it8 = S8.it[i], aw8 = away8(i), tr8 = TR8[i].on; // v8 : état de l'appareil (épave -> légende) et équipements
-  const hc = hc81(i), sp = spr8(hc, sc, false, ty, reg, lv, st8, it8), spS = spr8(hc, sc, true, ty, reg, lv, st8, it8);
+  const st8 = S8.st[i], it8 = S8.it[i], aw8 = away8(i), tr8 = TR8[i].on; // v8 : état de l'appareil (épave -> légende) et équipements
+  const hc = hc81(i), sp = spr8(hc, sc, false, ty, reg, lv, st8, it8, null, bd82), spS = spr8(hc, sc, true, ty, reg, lv, st8, it8, null, bd82);
   const shP = heliShadow(ty, sc, false), shF = heliShadow(ty, sc, true);
   const running = !!(b.rr[i] || b.mr[i]);
   const padX = row.padX, padY = row.padY, dX = row.destX, dY = y + LY;
@@ -5792,13 +5795,14 @@ function drawInner(c, o) {
   if (!SNAP) trackState(G, b, Lo);
   mxRead(G, S, b, now, clock); wxRead(G, S, b, now, dt, th); nightRead(G, S, b, now); lqN = 0;
   if (AIRM) { pads8(Lo0, W); if (PADS8.list.length) AIRG.g.pads = []; } else PADS8.list = []; // v8 : plots de l'aéroport
-  if (!SNAP) { mxs8Read(G, S, b); fl81Read(G, S, b, Lo, clock); if (F81.on) ENG8 = null; else eng8Read(G, S, b); watch8(G, S, b, Lo, clock); if (F81.on) fl81Post(); } // v8.1 : flotte (avant watch8 : changement d'appareil sur une ligne)
+  if (!SNAP) { mxs8Read(G, S, b); fl81Read(G, S, b, Lo, clock); if (F81.on) ENG8 = null; else eng8Read(G, S, b); watch8(G, S, b, Lo, clock); if (F81.on) fl81Post(); v82Read(G, S, b, clock); } // v8.1 : flotte (avant watch8 : changement d'appareil sur une ligne)
 
   // \u00e9v\u00e9nements de la frame
   const ev = o.events;
   if (ev && ev.length) {
     for (let k = 0; k < ev.length; k++) {
       const e = ev[k];
+      if (e && fx82(e, clock)) continue; // v8.2 : baptême
       if (e && (e.type === 'stage' || e.type === 'item' || e.type === 'ferry' || e.type === 'assign' || e.type === 'buy')) { if (!fx81(e, clock) && e.type !== 'assign' && e.type !== 'buy') fx8(e, clock); continue; }
       if (e.type === 'mx') { const k = +e.k; if (k >= 0 && k < MXN && since(MX.done[k]) > 2 && !MX.on[k]) { MX.done[k] = clock; MX.told[k] = 0; } }
       else if (e.type === 'trip') {
@@ -8616,7 +8620,8 @@ function destDraw(c, row, G, b, P, th, lk, pd, Q, clock, kind, pax) {
   }
   if (!pax) return;
   // groupe qui embarque (attendait au bord de l'aire) : ceux qui ne sont pas encore montés
-  for (let q = 2 - (d.bwait | 0); q < 2; q++) qFig(destPax(cat, kind, d.bs + q), wx - q * 5, wy, 1, (clock / 3.4 + q * 0.4) % 1, 1, sc, fl, 'idle');
+  const n6 = d.nP > 0 ? d.nP : 2, sp6 = n6 > 4 ? 3.2 : 5; // v8.2 : toute la cabine attend au bord de l'aire
+  for (let q = Math.max(0, n6 - (d.bwait | 0)); q < n6; q++) qFig(destPax(cat, kind, d.bs + q), wx - q * sp6, wy, 1, (clock / 3.4 + q * 0.4) % 1, 1, sc, fl, 'idle');
   // groupe qui attend le vol suivant : range ses affaires, marche jusqu'au bord de l'aire, attend (un enfant fait coucou à l'approche)
   { const t = clock - d.wt, fromS = sp[d.wfrom == null ? 0 : Math.min(d.wfrom, sl.n - 1)], u = clamp((t - 2.6) / 3.2, 0, 1), appr = RU76[i] ? 1 : 0, old = d.wt < -50;
     for (let q = 0; q < 2; q++) { const pv = destPax(cat, kind, d.w + q), kid = pv.kid && appr && (old || u >= 1);
@@ -9030,7 +9035,7 @@ function airNight(c, W, y0, clock) {
 const ST8N = ['Épave', 'Rafistolé', 'Révisé', 'Repeint', 'Confort', 'Prestige', 'Élite', 'Légendaire'], ST8L = [0, 10, 25, 50, 100, 200, 400, 800];
 const IT8 = [['paint', /peint|paint/], ['cuir', /cuir|leather|seat|si[eè]ge/], ['tint', /teint|tint/], ['led', /\bled/], ['spot', /projec|spot|search/], ['float', /flott|float/],
   ['hook', /croch|hook|cargo/], ['winch', /treuil|winch|hoist/], ['glass', /glass|cockpit/], ['fair', /car[eé]n|fair/], ['cam', /cam[eé]ra|camera|gyro/], ['sig', /signat/]];
-const STG = { on: 0, st: 3, it: 0 };
+const STG = { on: 0, st: 3, it: 0, bd: '' };
 const S8 = { bk: -1, f: new Int32Array(10).fill(-99), st: new Int8Array(10).fill(-1), it: new Uint16Array(10), seen: new Int8Array(10).fill(-1), seenIt: new Int32Array(10).fill(-1),
   rl: new Float64Array(10).fill(-1), mdl: [], mx: new Int8Array(10).fill(-1), t0: 0 };
 const TR8 = []; for (let k = 0; k < 10; k++) TR8.push({ on: 0, t0: 0, from: 0, to: 0, it0: 0 });
@@ -9165,11 +9170,11 @@ function stageDress(c, g, st, it, spin) {
     if (g.fin) { const fx = (g.fin[0] + g.fin[2] + g.fin[4] + g.fin[6]) / 4, fy = (g.fin[1] + g.fin[3] + g.fin[5] + g.fin[7]) / 4; c.fillStyle = '#ffd84d'; star8(c, fx, fy + 1.2, 1.8); } }
 }
 // sprite de la ligne pour un état donné (st, it) : passe par le cache des sprites (clé étendue)
-function spr8(col, s, spin, ty, reg, liv, st, it, store) {
-  const o0 = STG.on, s0 = STG.st, i0 = STG.it; STG.on = 1; STG.st = st; STG.it = it;
+function spr8(col, s, spin, ty, reg, liv, st, it, store, bd) {
+  const o0 = STG.on, s0 = STG.st, i0 = STG.it, b0 = STG.bd; STG.on = 1; STG.st = st; STG.it = it; STG.bd = typeof bd === 'string' ? bd : '';
   const L = liv8(st, livOf(liv) || null, col);
   const o = heliSprite(col, TIER8[st], s, false, spin, ty, reg, L, store);
-  STG.on = o0; STG.st = s0; STG.it = i0; return o;
+  STG.on = o0; STG.st = s0; STG.it = i0; STG.bd = b0; return o;
 }
 // effets vivants de l'état autour de l'appareil (coordonnées monde)
 function star8(c, x, y, r) { star(c, x, y, r, r * 0.45, 0); c.fill(); }
@@ -9399,7 +9404,7 @@ function away8(i) { return PS8[i].at === 'apt' || PS8[i].at === 'ferry'; }
 // aperçu d'un état pour l'UI (feuille « Hangar de la ligne ») : HTR.stagePreview(canvas, {st, items:[ids]|masque, model, bk, i, t})
 function stagePreview(cv, o) {
   if (!cv || !cv.getContext) return false; o = o || {};
-  if (o.id != null && F81.byId.has(String(o.id))) { const H = F81.byId.get(String(o.id)); o = Object.assign({ st: H.st, items: H.it, model: H.model || H.ty, reg: H.reg.split('\n')[0], i: H.ci }, o); } // v8.1 : aperçu d'un hélico de la flotte
+  if (o.id != null && F81.byId.has(String(o.id))) { const H = F81.byId.get(String(o.id)); o = Object.assign({ st: H.st, items: H.it, model: H.model || H.ty, reg: H.reg.split('\n')[0], nick: H.nick || '', badges: H.bd || '', i: H.ci }, o); } // v8.1 : aperçu d'un hélico de la flotte
   const c = cv.getContext('2d'), W = cv.width, H = cv.height; if (!c || W < 4 || H < 4) return false;
   const d0 = DPR; depth = 0;
   try {
@@ -9408,14 +9413,17 @@ function stagePreview(cv, o) {
     if (o.model && MODEL[o.model]) kk = MODEL[o.model].k;
     if (G && S && o.bk != null && o.i != null && !o.model) { const b = S.bases && S.bases[o.bk]; if (b) { const RM = rowModel(G, S, b, +o.i); ty = RM.ty; liv = RM.liv || livForRow(G, S, b, +o.i); kk = RM.k; } }
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
-    const s = Math.max(0.4, Math.min(W / 78, (H * 0.8) / 42)) / kk, x = W / 2 + 4 * s, fy = H * 0.86, y = fy - 13 * s; DPR = 1;
+    const gk = o.grow === false ? 1 : grow82(st); if (o.grow !== false) ty = growTy82(ty, st); // v8.2 : états 5–7 plus grands
+    const bx0 = (HT[ty] && HT[ty].box) ? HT[ty].box[2] : 64, nk = typeof o.nick === 'string' ? o.nick.trim().slice(0, 18) : '', bd = bd82(o.badges);
+    const s = Math.max(0.4, Math.min(Math.min(W / 78, (H * 0.8) / 42) * gk / kk, W * 0.94 / (bx0 * kk))), x = W / 2 + 4 * s, fy = H * 0.86, y = fy - 13 * s; DPR = 1;
     if (prevSpr.size > 64) prevSpr.clear();
-    const sp = spr8(HELI_COL[(+o.i || 0) % 10], Math.round(s * 100) / 100, false, ty, o.reg || 'F-HLEG', liv, st, it, prevSpr);
+    const sp = spr8(HELI_COL[(+o.i || 0) % 10], Math.round(s * 100) / 100, false, ty, (o.reg || 'F-HLEG'), liv, st, it, prevSpr, bd); // surnom : écrit à l'échelle de l'écran (ci-dessous)
     c.fillStyle = 'rgba(4,10,18,.35)'; ell(c, x + 2 * s, fy + 0.5 * s, 22 * s, 2.6 * s); c.fill();
     const tt = o.t != null ? +o.t : performance.now() / 1000;
     if (st === 7) { const gr = c.createRadialGradient(x, fy, 0, x, fy, 34 * s); gr.addColorStop(0, 'rgba(255,214,110,.55)'); gr.addColorStop(1, 'rgba(255,214,110,0)'); c.fillStyle = gr; ell(c, x, fy, 34 * s, 9 * s); c.fill(); }
     drawHeli(c, sp, x, y, 1, 0, false, tt, 0);
     run8(c, sp, x, y, 1, 0, 0, st <= 1, st, it, tt, 0, 9);
+    if (nk) nickTag82(c, sp, x, y, 1, nk, Math.max(7, Math.min(11, 2.6 * s)), null); // surnom lisible sur la dérive
   } catch (e) { if (!errLogged) { errLogged = true; console.error('HTR.stagePreview', e); } }
   DPR = d0; while (depth > 0) { try { c.restore(); } catch (_) { /* rien */ } depth--; }
   return true;
@@ -9456,7 +9464,7 @@ function fl81Read(G, S, b, Lo, clock) {
     const md = String(h.model || h.shape || ''), ty = geoOf(md) || geoOf(h.shape) || heliType(curTh, p), k = MODEL[md] ? MODEL[md].k : RSCALE[md] || RSCALE[h.shape] || 1;
     const rg0 = typeof h.reg === 'string' ? h.reg : '', nm = typeof h.nick === 'string' ? h.nick : typeof h.name === 'string' && h.name !== rg0 && !/^F-H/.test(h.name) ? h.name : '';
     const H = { id, p, ci: p, lvl, st, it: itemsMask81(h.items), model: md, ty, k, reg: (typeof h.reg === 'string' && h.reg ? h.reg.slice(0, 8) : regOf(curTh, p)) + (nm ? '\n' + nm.slice(0, 18) : ''),
-      liv: livOf(h.livObj || h.liv) || ROWLIV[p % ROWLIV.length], line: -1, e: F81.padE[p] };
+      liv: livOf(h.livObj || h.liv) || ROWLIV[p % ROWLIV.length], line: -1, e: F81.padE[p], nick: nm ? nm.slice(0, 18) : '', raw: h, bd: '' };
     F81.list.push(H); F81.byId.set(id, H); F81.padH[p] = H;
   }
   // affectations : heliOn(i) > champ line de l'hélico > plot (at 'line')
@@ -9535,15 +9543,16 @@ function padsDraw81(c, G, S, b, Lo, W, th, clock) {
     if (!H) padPlus81(c, p, 0.8);
     else if (!home) { const tgt = an ? an.to : H.loc; if (tgt[0] === 'L') padTag81(c, p, 'L' + (+tgt.slice(1) + 1), 0.92); }
     if (home) {
-      const sp = spr8(HELI_COL[H.ci % 10], Math.round(pscale8(p) * H.k * 100) / 100, false, H.ty, H.reg, H.liv, H.st, H.it);
+      const sp = spr8(HELI_COL[H.ci % 10], Math.round(pscale8(p) * H.k * gkOf82(H) * 100) / 100, false, growTy82(H.ty, H.st), H.nick ? H.reg.split('\n')[0] : H.reg, H.liv, H.st, H.it, null, H.bd);
       const gy = p.y + 2, sh = heliShadow(sp.ty || H.ty, sp.s, false);
       if (SEL81.id === H.id) selRing81(c, p.x, gy, sp.s / 0.62, clock);
       c.globalAlpha = 0.5; c.drawImage(sh.cv, p.x + 3 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
       if (H.mx) mxScene(c, sp, p.x, gy, -1, MX.kind[H.line >= 0 ? H.line : 0] || '', clock, k * 7, 1);
-      else { drawHeli(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, false, clock, k); run8(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, 0, false, H.st, H.it, clock, k, k); }
+      else { drawHeli(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, false, clock, k); run8(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, 0, false, H.st, H.it, clock, k, k); if (H.nick) nickTag82(c, sp, p.x, gy - 12.5 * sp.s, -1, H.nick, 5.6, p); }
       const ub = since(F81.buy.get(H.id) != null ? F81.buy.get(H.id) : -99), uf = since(F81.fx.get(H.id) != null ? F81.fx.get(H.id) : -99), u = Math.min(ub, uf);
       if (u < 1.4) { mxSweep(c, sp, p.x, gy - 12.5 * sp.s, -1, u / 1.4, 1); for (let q = 0; q < 6; q++) { const aa = q * 1.05 + u * 2.6; c.fillStyle = 'rgba(255,226,140,' + (1 - u / 1.4).toFixed(3) + ')'; star8(c, p.x + Math.cos(aa) * (10 + u * 12), gy - 8 + Math.sin(aa) * (5 + u * 6), 1.8); } }
     }
+    if (H && V82.wk && H.id === V82.wk) flag82(c, p, clock); // v8.2 : fanion doré de l'hélico de la semaine (sur son plot, même s'il vole)
     const P0 = PPK8[k] || (PPK8[k] = { kind: 'pad', id: null, i: k, p: k, bk: 0 }); P0.bk = b.k; P0.i = k; P0.p = k; P0.id = H ? H.id : null;
     pkAdd(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2, P0);
   }
@@ -9600,7 +9609,7 @@ function ferryDraw81(c, G, S, b, Lo, clock) {
       P = path81(u, ra.padX, ra.padY, rb.padX, rb.padY, W); sNow = lerp(lineSc81(ra.i), lineSc81(rb.i), sstep(u)) * H.k; }
     else { const L = A[0] === 'L' ? A : B, row = Lo.rows[+L.slice(1)]; if (!row) continue; legOut = B[0] === 'L' ? 1 : -1;
       const w = legOut > 0 ? u : 1 - u; P = path8(w, pad.x, pad.y + 2, row.padX, row.padY, W); const sA = pscale8(pad) * H.k, sL = lineSc81(row.i) * H.k; sNow = lerp(sA, sL, sstep(w)); }
-    const sQ = Math.round(sNow * 20) / 20, sp = spr8(HELI_COL[H.ci % 10], sQ, true, H.ty, H.reg, H.liv, H.st, H.it); H.fpos = [Math.round(P.x), Math.round(P.gy - P.alt), +u.toFixed(2)];
+    const sQ = Math.round(sNow * gkOf82(H) * 20) / 20, sp = spr8(HELI_COL[H.ci % 10], sQ, true, growTy82(H.ty, H.st), H.reg, H.liv, H.st, H.it, null, H.bd); H.fpos = [Math.round(P.x), Math.round(P.gy - P.alt), +u.toFixed(2)];
     dir = P.vx >= 0 ? 1 : -1; if (legOut < 0) dir = -dir;
     const air = P.alt > 1 ? 1 : 0, tilt = air ? clamp(Math.abs(P.vx) * 0.0006, 0, 0.16) : 0, gy = P.gy, hy = gy - 12.5 * sQ - P.alt;
     const sh = heliShadow(H.ty, sQ, true); c.globalAlpha = 0.35 * clamp(1 - P.alt / 120, 0.2, 1); c.drawImage(sh.cv, P.x + 4 + P.alt * 0.4 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
@@ -9609,6 +9618,7 @@ function ferryDraw81(c, G, S, b, Lo, clock) {
     run8(c, sp, P.x, hy, dir, tilt, air, true, H.st, H.it, clock, H.p * 3, H.p);
     if (P.alt < 8) downwash(c, P.x, gy + 2, 0.7 * (1 - P.alt / 8), 1, 18 * sQ + 6, clock * 30, clock, H.p, mbMode(curTh), shade('#b0a080', 0.2), 3);
   }
+  bapDraw82(c, Lo, clock); // v8.2 : baptême (arche d'eau), sous l'interface
   rs(c);
 }
 // HTR.pick : cible « ligne » pendant une sélection (tout l'espace de la ligne ouverte, hors commandes de l'interface)
@@ -9627,13 +9637,183 @@ function fx81(e, clock) { if (!F81.on || !e) return false; const id = e.hid != n
   if (e.type === 'ferry' || e.type === 'assign' || e.type === 'buy') return true; // transferts : suivis par la position des appareils
   return false; }
 
+/* ===================== v8.2 : « une vraie évolution » — caractéristiques visibles, surnom, fanion, écussons, baptême =====================
+   Lu dans le moteur (tous facultatifs, repli local sans erreur) : G.heliStats(S, bk, id) -> {spd (km/h), seats, badges?, week?},
+   champs de fleetList : nick, week/hotw/weekly, badges/ecussons ; G.heliWeek|weekHeli|heliOfWeek(S, bk) -> id | {id} ;
+   FX 'bapteme' | 'baptism' | 'legend' (hid) ou 'stage' vers l'état 7 ; repli : passage local d'un appareil à l'état 7.
+   - Vitesse : la croisière à l'écran raccourcit avec spd (180 km/h = référence lente, 290 = ×1,6) ; la durée d'une rotation ne change pas.
+   - Places : autant de passagers qui débarquent / embarquent que de places.
+   - États 5–7 : silhouette ×1,06 / ×1,12 / ×1,16 et, dès Élite, un gabarit de plus (mono -> mono 7 places -> biturbine -> biturbine moyen). */
+const GROW82 = [1, 1, 1, 1, 1, 1.06, 1.1, 1.15];
+const UPTY82 = { l: 'm7', m7: 't', t: 'o', eco: 'l' };
+function grow82(st) { return GROW82[clamp(st | 0, 0, 7)]; }
+function growTy82(ty, st) { st = st | 0; if (st >= 6 && UPTY82[ty] && HT[UPTY82[ty]]) return UPTY82[ty]; if (st === 5 && ty === 'l' && HT.m7) return 'm7'; return ty; }
+function kf82(X) { if (X && X.spdF > 0) return clamp(1 / X.spdF, 0.6, 1.2); const spd = X ? +X.spd : 0; if (!(spd > 0)) return 1; return clamp(1 / (0.9 + 0.3 * (spd - 160) / 140), 0.8, 1.12); } // durée de croisière relative
+function gkOf82(H) { const e = H ? V82.st.get(H.id) : null; return e && e.scale > 0 ? e.scale : grow82(H ? H.st : 0); }
+const SEATS82 = { mono5: 5, mono7: 7, bi8: 8, ems: 4, bi12: 12, alt: 5, sar: 6, heavy19: 12, vip: 6 }, SEATTY82 = { l: 5, m7: 7, t: 8, o: 12, v: 6, r: 6, ems: 4, h19: 12, al: 5 };
+const SPD82 = { mono5: 215, mono7: 225, bi8: 240, ems: 240, bi12: 255, alt: 210, sar: 245, heavy19: 260, vip: 270 };
+function stats82Local(md, ty, st) { st = clamp(st | 0, 0, 7); const s0 = SEATS82[md] || SEATTY82[ty] || 5, v0 = SPD82[md] || 225;
+  return { spd: clamp(Math.round(v0 - 30 + st * 7), 180, 290), seats: clamp(Math.round(s0 * (0.6 + 0.4 * st / 7)), 3, 12) }; }
+const V82 = { st: new Map(), wk: '', wkF: -99, bk: -1, seen: new Map(), bap: { id: '', t0: -99, last: new Map() }, t0: 0 };
+function stats82(G, S, bk, H) {
+  let e = V82.st.get(H.id); if (e && e.stv === H.st && FRN - e.f < 30 && FRN >= e.f) return e;
+  if (!e) { if (V82.st.size > 120) V82.st.clear(); e = { f: 0, stv: -1, spd: 0, seats: 0, bd: '' }; V82.st.set(H.id, e); }
+  e.f = FRN; e.stv = H.st; const L = stats82Local(H.model, H.ty, H.st); let spd = L.spd, seats = L.seats, bd = '';
+  const r = gcall(G, 'heliStats', S, bk, H.id);
+  e.spdF = 0; e.scale = 0; e.week = 0;
+  if (r && typeof r === 'object') { const v = +r.spd, n = +r.seats; if (isFinite(v) && v > 0) spd = v; if (isFinite(n) && n > 0) seats = n;
+    const lk = r.look && typeof r.look === 'object' ? r.look : null; // api v8.2 : look {spdF, seats, scale, modern}
+    if (lk) { if (+lk.spdF > 0) e.spdF = clamp(+lk.spdF, 0.6, 1.6); if (+lk.seats > 0) seats = +lk.seats; if (+lk.scale > 0) e.scale = clamp(+lk.scale, 1, 1.3); }
+    bd = bd82(r.badges != null ? r.badges : r.lineBadges != null ? r.lineBadges : r.ecussons);
+    if (r.week === true || r.star === true) e.week = 1; }
+  e.spd = clamp(spd, 100, 400); e.seats = clamp(Math.round(seats), 1, 19); e.bd = bd; return e;
+}
+function lineStats82(i) {
+  const H = F81.on ? F81.line[i] : null;
+  if (H && lastG) return stats82(lastG, lastS, F81.bk, H);
+  const m = RMC[i]; return stats82Local(m ? m.id : '', m ? m.ty : 'l', S8.st[i]);
+}
+// écussons : liste -> chaîne de paliers (3 = 10 000 vols, 2 = 1 000, 1 = 100), au plus 3, du plus haut au plus bas
+function tier82(v) { if (v == null) return 0; if (typeof v === 'object') { const t = +(v.tier != null ? v.tier : v.t != null ? v.t : v.lvl != null ? v.lvl : v.rank); if (t >= 1 && t <= 3) return t | 0; v = v.n != null ? v.n : v.flights != null ? v.flights : v.count != null ? v.count : v.vols; }
+  v = +v; if (!isFinite(v) || v <= 0) return 0; if (v >= 10000) return 3; if (v >= 1000) return 2; if (v >= 100) return 1; return v <= 3 ? v | 0 : 0; }
+function bd82(L) {
+  if (L == null) return ''; if (typeof L === 'string') return /^[1-3]{1,3}$/.test(L) ? L : '';
+  const arr = Array.isArray(L) ? L : typeof L === 'object' ? Object.keys(L).map(k => L[k]) : []; const T = [];
+  for (const v of arr) { const t = tier82(v); if (t) T.push(t); } T.sort((a, b) => b - a); return T.slice(0, 3).join('');
+}
+const BDC82 = { 1: ['#e3a06a', '#a8622c', '#6e3a14'], 2: ['#ffffff', '#c3cad1', '#7d8790'], 3: ['#fff2a8', '#f2c84b', '#9c7412'] };
+function badges82(c, g, bd) { // écussons ronds sur la porte (coordonnées locales du gabarit)
+  const d = g.door && g.door[2] > 2 ? g.door : null, n = bd.length, r = 1.3, gap = 2.9;
+  const cx = d ? d[0] + d[2] / 2 : g.win && g.win[0] ? g.win[0][0] + g.win[0][2] / 2 : -3, cy = d ? d[1] + d[3] * 0.64 : g.win && g.win[0] ? g.win[0][1] + g.win[0][3] + 2.6 : 1;
+  for (let k = 0; k < n; k++) { const t = +bd[k], C = BDC82[t] || BDC82[1], x = cx + (k - (n - 1) / 2) * gap, y = cy;
+    c.fillStyle = 'rgba(20,16,12,.35)'; circ(c, x + 0.25, y + 0.35, r + 0.25); c.fill();
+    c.fillStyle = lgrad(c, x - r, y - r, x + r, y + r, C[0], C[2]); circ(c, x, y, r); c.fill();
+    c.fillStyle = C[1]; circ(c, x, y, r * 0.66); c.fill();
+    c.fillStyle = t === 3 ? '#fffbe0' : 'rgba(255,255,255,.9)'; star(c, x, y - 0.05, r * 0.52, r * 0.22, 0); c.fill();
+    c.strokeStyle = 'rgba(30,22,10,.55)'; c.lineWidth = 0.22; circ(c, x, y, r); c.stroke(); }
+}
+// surnom peint dans le gabarit (petit, le long de la dérive)
+function finGeo82(g) { const f = g.fin; const m0x = (f[0] + f[6]) / 2, m0y = (f[1] + f[7]) / 2, m1x = (f[2] + f[4]) / 2, m1y = (f[3] + f[5]) / 2;
+  return { cx: (m0x + m1x) / 2, cy: (m0y + m1y) / 2, len: Math.hypot(m1x - m0x, m1y - m0y), a: Math.atan2(m0y - m1y, m0x - m1x) }; }
+function finNick82(c, g, nick, fc) {
+  const F = finGeo82(g); sv(c); c.translate(F.cx, F.cy); c.rotate(F.a); c.font = 'italic 700 2.2px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = lum(fc) > 0.6 ? 'rgba(28,32,40,.88)' : 'rgba(255,248,230,.95)'; c.fillText(nick, 0, 0.1, F.len * 0.95); rs(c);
+}
+// surnom lisible à l'écran (plot, aperçu) : posé sur la dérive, écrit à plat, petit
+function nickTag82(c, sp, x, y, dir, nick, px, pad) {
+  const g = sp.g; if (!g || !g.fin) return; const F = finGeo82(g), s = sp.s; let X = x + F.cx * s * dir, Y = y + (F.cy - 0.6) * s;
+  c.font = 'italic 700 ' + px.toFixed(1) + 'px ' + SERIF; const w = c.measureText(nick).width;
+  if (pad) { const lo = pad.x - pad.r * 1.7 + w / 2, hi = pad.x + pad.r * 1.7 - w / 2; if (lo <= hi) X = clamp(X, lo, hi); }
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  c.strokeStyle = 'rgba(12,16,24,.62)'; c.lineWidth = Math.max(1.6, px * 0.32); c.strokeText(nick, X, Y);
+  c.fillStyle = '#fff4d6'; c.fillText(nick, X, Y);
+}
+// fanion doré « hélico de la semaine » : mât planté au bord du plot, flamme qui ondule
+function flag82(c, p, clock) {
+  const s = clamp(p.r / 18, 0.6, 1.1), x = p.x - p.r - 2 * s, gy = p.y + p.r * 0.22, h = 21 * s, w = 12 * s, top = gy - h;
+  c.fillStyle = 'rgba(30,22,40,.25)'; ell(c, x + 2, gy + 0.6, 3 * s, 1 * s); c.fill();
+  c.strokeStyle = '#6b5a3a'; c.lineWidth = 1.1 * s; c.beginPath(); c.moveTo(x, gy); c.lineTo(x, top); c.stroke();
+  c.strokeStyle = 'rgba(255,240,200,.7)'; c.lineWidth = 0.4 * s; c.beginPath(); c.moveTo(x - 0.3 * s, gy - 1); c.lineTo(x - 0.3 * s, top + 1); c.stroke();
+  c.fillStyle = '#ffe9a0'; circ(c, x, top - 0.6 * s, 1.1 * s); c.fill();
+  const N = 8, ph = clock * 4.2 + p.i; c.beginPath(); c.moveTo(x, top + 0.4 * s);
+  for (let q = 1; q <= N; q++) { const u = q / N; c.lineTo(x + w * u, top + 0.4 * s + 3.2 * s * u + Math.sin(ph - u * 3) * 1.2 * s * u); }
+  for (let q = N; q >= 0; q--) { const u = q / N; c.lineTo(x + w * u, top + 7 * s - 0.4 * s * u * 6 + Math.sin(ph - u * 3) * 1.2 * s * u); }
+  c.closePath(); const gr = c.createLinearGradient(x, top, x + w, top + 7 * s); gr.addColorStop(0, '#fff0a0'); gr.addColorStop(0.45, '#f2c230'); gr.addColorStop(1, '#b8860b'); c.fillStyle = gr; c.fill();
+  c.strokeStyle = 'rgba(120,80,10,.55)'; c.lineWidth = 0.4; c.stroke();
+  c.fillStyle = '#ffffff'; star(c, x + w * 0.32, top + 3.3 * s + Math.sin(ph - 1) * 0.4 * s, 1.5 * s, 0.65 * s, 0); c.fill();
+  if ((clock * 0.8 + p.i * 0.3) % 2.4 < 0.22) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#fff2b0', x + w * 0.5, top + 3 * s, 7 * s, 0.6); c.globalCompositeOperation = 'source-over'; }
+}
+// lecture par image : surnoms, écussons, hélico de la semaine, passage à Légendaire
+function v82Read(G, S, b, clock) {
+  if (!F81.on) { V82.wk = ''; return; }
+  if (V82.bk !== b.k) { V82.bk = b.k; V82.seen.clear(); V82.t0 = clock; V82.wkF = -99; V82.bap.id = ''; }
+  const warm = clock - V82.t0 > 1.2; let wk = '';
+  for (const H of F81.list) {
+    const raw = H.raw || {}, X = stats82(G, S, b.k, H);
+    let bd = bd82(raw.badges != null ? raw.badges : raw.ecussons != null ? raw.ecussons : raw.lineBadges); if (!bd && H.e && H.e.badges) bd = bd82(H.e.badges); if (!bd) bd = X.bd || ''; H.bd = bd;
+    if (raw.star === true || raw.week === true || raw.hotw === true || (H.e && H.e.star === true) || X.week) wk = H.id;
+    const bp = H.e && H.e.bapt && typeof H.e.bapt === 'object' ? H.e.bapt : null; // padState()[p].bapt {f, left} : cérémonie en cours côté moteur
+    if (bp && V82.bap.id !== H.id) { const f = clamp(fin81(bp.f, 0), 0, 1); if (f < 0.9 && bapStart82(H.id, clock)) V82.bap.t0 = clock - f * BAP_T; }
+    const p0 = V82.seen.get(H.id); V82.seen.set(H.id, H.st);
+    if (warm && p0 != null && p0 < 7 && H.st === 7) bapStart82(H.id, clock);
+  }
+  if (!wk) { if (FRN - V82.wkF >= 30 || FRN < V82.wkF) { V82.wkF = FRN; let r; for (const fn of ['heliWeek', 'weekHeli', 'heliOfWeek']) { r = gcall(G, fn, S, b.k); if (r != null) break; }
+      V82.wkE = r && typeof r === 'object' ? (r.id != null ? String(r.id) : r.hid != null ? String(r.hid) : '') : typeof r === 'string' || typeof r === 'number' ? String(r) : ''; }
+    wk = V82.wkE || ''; }
+  V82.wk = wk && F81.byId.has(wk) ? wk : '';
+}
+// ---------- baptême : deux camions de pompiers croisent leurs lances au-dessus de l'appareil (3 s) ----------
+const BAP_T = 3;
+function bapStart82(id, clock) { id = String(id || ''); if (!id) return false; const l = V82.bap.last.get(id); if (l != null && clock - l < 8 && clock >= l) return false;
+  V82.bap.last.set(id, clock); V82.bap.id = id; V82.bap.t0 = clock; return true; }
+function fx82(e, clock) {
+  if (!e || !F81.on) return false; const t = String(e.type || ''); const id = e.hid != null ? String(e.hid) : e.id != null ? String(e.id) : '';
+  if (/^(bapt|bapteme|baptême|baptism|christen|legend|legendary)$/.test(t)) { if (e.bk != null && lastB8 && +e.bk !== lastB8.k) return true; bapStart82(id, clock); return true; }
+  if (t === 'stage' && (+e.st === 7 || +e.to === 7) && e.hid != null) bapStart82(String(e.hid), clock);
+  return false;
+}
+function truck82(c, x, gy, s, dir, cl) { // camion de piste (pompiers d'aéroport) de profil, nez vers dir ; renvoie la position de la lance (canon de toit)
+  sv(c); c.translate(x, gy); c.scale(dir * s, s);
+  c.fillStyle = 'rgba(30,22,40,.3)'; ell(c, 0, 0.4, 17, 2.2); c.fill();
+  c.fillStyle = vgrad(c, -11, -2, ['#f0584a', '#d32f2f', '#9a1d1d']); rr(c, -15, -11, 22, 9, 1.2); c.fill(); // caisse
+  c.fillStyle = vgrad(c, -12, -2, ['#f46a5a', '#d63a32', '#a01f1c']); c.beginPath(); c.moveTo(7, -2); c.lineTo(7, -12); c.lineTo(12, -12); c.quadraticCurveTo(15.5, -11.5, 16, -6); c.lineTo(16, -2); c.closePath(); c.fill(); // cabine avancée
+  c.fillStyle = '#1d2c3c'; c.beginPath(); c.moveTo(8.4, -11); c.lineTo(11.8, -11); c.quadraticCurveTo(14.4, -10.6, 14.8, -7); c.lineTo(8.4, -7); c.closePath(); c.fill();
+  c.fillStyle = 'rgba(190,225,255,.45)'; c.fillRect(9, -10.6, 1.2, 3.2);
+  c.fillStyle = '#f6f2ea'; c.fillRect(-15, -5.4, 31, 1.1); c.fillStyle = '#f2c230'; c.fillRect(-15, -4.3, 31, 0.5); // bande blanche, filet jaune
+  c.fillStyle = 'rgba(0,0,0,.2)'; for (let k = 0; k < 3; k++) c.fillRect(-13 + k * 6.6, -10, 0.4, 4); // volets
+  c.fillStyle = '#2b2f36'; rr(c, -15, -3, 31, 1.4, 0.5); c.fill();
+  for (const wx of [-10.5, -3, 11]) { circ(c, wx, -0.6, 2.4); c.fillStyle = '#1b1d22'; c.fill(); circ(c, wx, -0.6, 1); c.fillStyle = '#b9bec4'; c.fill(); }
+  c.fillStyle = cl ? '#5fb4ff' : '#2f6db0'; rr(c, 8.6, -13.4, 4.4, 1.4, 0.6); c.fill(); // gyrophares
+  c.fillStyle = '#c9cdd2'; rr(c, -1, -13.6, 3.2, 2.6, 0.6); c.fill(); c.strokeStyle = '#c9cdd2'; c.lineWidth = 1.1; c.lineCap = 'round'; c.beginPath(); c.moveTo(0.6, -13); c.lineTo(4.4, -15.4); c.stroke(); // canon de toit
+  rs(c); return [x + dir * 4.6 * s, gy - 15.6 * s];
+}
+function bapDraw82(c, Lo, clock) {
+  const B = V82.bap; if (!B.id) return; const t = clock - B.t0; if (t < 0 || t > BAP_T) { if (t > BAP_T) B.id = ''; return; }
+  const H = F81.byId.get(B.id); if (!H) { B.id = ''; return; }
+  // lieu : son plot (parking) ; s'il vole sur sa ligne, l'aire de départ de la ligne
+  let x, gy, s, top; const an = F81.anim.get(H.id);
+  if (H.loc === 'A' && !an) { const p = padOf8(H.p); if (!p) return; s = pscale8(p) * H.k * gkOf82(H); x = p.x; gy = p.y + 2; top = gy - 30 * s; }
+  else if (H.line >= 0 && Lo.rows[H.line]) { const row = Lo.rows[H.line], LP = F81.LP[H.line]; s = lineSc81(H.line) * H.k * gkOf82(H); x = row.padX; gy = row.padY + 2; top = LP && LP.on ? Math.min(gy - 30 * s, LP.y - 20 * s) : gy - 30 * s; }
+  else return;
+  const fin = clamp((BAP_T - t) / 0.45, 0, 1), inn = sstep(t / 0.5), a = Math.min(fin, 1), ts = clamp(s * 1.35, 0.5, 0.95);
+  const off = 30 * s + 15 * ts / 0.5 + 6, slide = (1 - inn) * 16 * s, blink = (clock * 3) % 1 < 0.5;
+  c.globalAlpha = a;
+  // au bord de l'écran, le camion se gare devant le plot (plus bas), jamais hors champ
+  const hl = 17 * ts + 2, W0 = lastW; let xL = x - off - slide, yL = gy + 3 * s, xR = x + off + slide, yR = yL;
+  if (xL < hl) { xL = hl; yL += 16 * ts + 6; } if (xR > W0 - hl) { xR = W0 - hl; yR += 16 * ts + 6; }
+  const nL = truck82(c, xL, yL, ts, 1, blink), nR = truck82(c, xR, yR, ts, -1, !blink);
+  c.globalAlpha = 1;
+  if (NK > 0.1) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, blink ? '#5fb4ff' : '#9fd0ff', xL + 10.8 * ts, yL - 13 * ts, 7, 0.7 * a * NK); glowAt(c, blink ? '#9fd0ff' : '#5fb4ff', xR - 10.8 * ts, yR - 13 * ts, 7, 0.7 * a * NK); c.globalCompositeOperation = 'source-over'; }
+  // arche : deux jets paraboliques qui se rejoignent au-dessus de l'appareil
+  const w = sstep((t - 0.45) / 0.55) * fin; if (w <= 0.01) return;
+  const peakY = Math.max(top - 16 * s - 6, lastSY + 4), cxm = x;
+  for (const [N, sg] of [[nL, 1], [nR, -1]]) {
+    const x0 = N[0], y0 = N[1], x1 = cxm + sg * 3, y1 = peakY + 4, kx = lerp(x0, x1, 0.55), ky = peakY - 10 * s - 6; // contrôle (Bézier quadratique)
+    const qa = (u) => { const m = 1 - u; return [m * m * x0 + 2 * m * u * kx + u * u * x1, m * m * y0 + 2 * m * u * ky + u * u * y1]; };
+    const end = clamp(w * 1.05, 0, 1);
+    for (let L = 0; L < 3; L++) { c.beginPath(); for (let q = 0; q <= 18; q++) { const u = q / 18 * end, P = qa(u); if (q) c.lineTo(P[0], P[1] + L * 0.9); else c.moveTo(P[0], P[1] + L * 0.9); }
+      c.strokeStyle = L === 0 ? 'rgba(255,255,255,' + (0.85 * w).toFixed(3) + ')' : 'rgba(190,225,250,' + (0.45 * w).toFixed(3) + ')'; c.lineWidth = (L === 0 ? 1.5 : 2.6) * clamp(s / 0.5, 0.7, 1.4); c.lineCap = 'round'; c.stroke(); }
+    // gouttes qui filent le long du jet
+    c.fillStyle = 'rgba(255,255,255,' + (0.9 * w).toFixed(3) + ')';
+    for (let q = 0; q < 7; q++) { const u = ((clock * 1.3 + q / 7) % 1) * end, P = qa(u); circ(c, P[0] + Math.sin(q * 7.3) * 0.8, P[1] + Math.cos(q * 3.1) * 0.8, 0.7); c.fill(); }
+  }
+  // pluie fine qui retombe sur l'appareil, embrun lumineux et arc-en-ciel discret
+  if (w > 0.6) { const k = (w - 0.6) / 0.4; c.fillStyle = 'rgba(230,244,255,' + (0.75 * k).toFixed(3) + ')';
+    for (let q = 0; q < 22; q++) { const ph = (clock * 0.9 + q * 0.137) % 1, dx = (((q * 37) % 23) / 23 - 0.5) * 34 * s; c.fillRect(cxm + dx, peakY + 4 + ph * (gy - peakY - 4), 0.6, 1.8); }
+    c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#e8f6ff', cxm, peakY + 4, 18 * s + 8, 0.35 * k); c.globalCompositeOperation = 'source-over';
+    const RB = ['rgba(255,90,90,', 'rgba(255,200,80,', 'rgba(120,220,120,', 'rgba(90,160,255,'];
+    for (let q = 0; q < 4; q++) { c.beginPath(); c.ellipse(cxm, peakY + 10 + 6 * s, 24 * s + 10 - q * 1.3, 12 * s + 6 - q * 1.3, 0, PI * 1.08, PI * 1.92); c.strokeStyle = RB[q] + (0.22 * k).toFixed(3) + ')'; c.lineWidth = 1.2; c.stroke(); }
+    for (let q = 0; q < 4; q++) { const ph = (clock * 0.8 + q / 4) % 1; c.fillStyle = 'rgba(255,236,170,' + (1 - ph).toFixed(3) + ')'; star8(c, cxm + Math.cos(q * 1.7 + clock) * 20 * s, peakY + 8 + ph * 18 * s, 1.6); }
+  }
+}
+
 let lastG = null;
 const TCC = new Map(); let TCCk = -1;
 function tintCol(col) { if (GQ <= 0 || !TINT) return col; const ek = GQ * 2 + LT.eve; if (ek !== TCCk) { TCC.clear(); TCCk = ek; } let v = TCC.get(col); if (!v) { const a = rgbOf(col), m = rgbOf(mix(gradeAt(GQ, LT.eve).mid, '#ffffff', 0.12)); v = 'rgb(' + Math.round(a[0] * m[0] / 255) + ',' + Math.round(a[1] * m[1] / 255) + ',' + Math.round(a[2] * m[2] / 255) + ')'; TCC.set(col, v); } return v; }
 const ACCPK = { kind: 'acc', id: '', i: -1, bk: 0, allow: 'kioskAccueil' };
 
 window.HTR = { mxVisible: () => !!MX.vis, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
-  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v8.1-flotte', setSel: setSel81, sel: () => SEL81.id, fleetView: () => F81.on ? F81.list.map(H => ({ id: H.id, p: H.p, st: H.st, loc: H.loc, line: H.line, ferry: F81.anim.has(H.id), pos: F81.anim.has(H.id) ? H.fpos || null : null })) : null, stagePreview, stageNames: ST8N.slice(), pads: () => PADS8.list.map(p => ({ i: p.i, x: p.x, y: p.y, r: p.r })), stageOf: (i) => S8.st[i] | 0, miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
+  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v8.2-evolution', bapteme: (id) => bapStart82(id, nowClock), bapOn: () => !!(V82.bap.id && nowClock - V82.bap.t0 < BAP_T), heliWeek: () => V82.wk || null, lineStats: (i) => { const X = lineStats82(+i | 0); return { spd: X.spd, seats: X.seats }; }, setSel: setSel81, sel: () => SEL81.id, fleetView: () => F81.on ? F81.list.map(H => ({ id: H.id, p: H.p, st: H.st, loc: H.loc, line: H.line, ferry: F81.anim.has(H.id), pos: F81.anim.has(H.id) ? H.fpos || null : null })) : null, stagePreview, stageNames: ST8N.slice(), pads: () => PADS8.list.map(p => ({ i: p.i, x: p.x, y: p.y, r: p.r })), stageOf: (i) => S8.st[i] | 0, miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
   // bandes d'écran (px CSS) où le décor reste calme : aucun texte canvas (gains, bulles, pastilles de mission) ; l'UI y écrit l'argent (haut) et y pose ses objets (bas)
   safeTop: SAFE.top, safeBottom: SAFE.bottom }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
 })();

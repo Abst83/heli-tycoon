@@ -197,6 +197,7 @@ button{font-family:inherit;cursor:pointer}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast .lic{width:18px;height:18px;color:#f3c463}
 #toast .tx{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#toast.l3 .tx{-webkit-line-clamp:3}
 #sheetBg[style*=block]~#toast{top:calc(var(--st) + 68px)}
 #mapv.on~#toast,#mapv.out~#toast,#mapv.fly~#toast{display:none}
 
@@ -1797,6 +1798,28 @@ body.u72tuto.u76acc #tutoSkip{top:var(--u76sy,140px)!important}
 .u81-lv{display:block;margin:8px 0 0;font:500 12px/16px var(--pf);color:var(--mu)}
 .u81-b.g{font-weight:600;font-size:13px;background:rgba(29,36,51,.08);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(29,36,51,.22)}
 .u81-b.on,.u81-b:disabled{background:#fbf6ec;color:var(--ink);box-shadow:inset 0 0 0 2px #2f7a55;cursor:default}
+.u82-ch{display:flex;flex-wrap:wrap;gap:4px 6px;margin:8px 0 0}
+.u82-ch span{padding:2px 7px;border-radius:7px;background:rgba(29,36,51,.06);font:600 11.5px/1.4 var(--pf);color:var(--ink);white-space:nowrap}
+.u82-ch i,.u82-sl i{font-style:normal;opacity:.25}
+.u82-m .u82-mh{display:flex;gap:10px;align-items:flex-start}.u82-m .u82-mh svg.th{width:52px;height:27px;flex:none;margin-top:2px}.u82-m .f{flex:1;min-width:0}
+.u82-m b{display:block;font-size:14px;line-height:1.3}
+.u82-mb{display:flex;align-items:center;gap:8px;margin-top:8px}.u82-mb .f{flex:1;min-width:0}
+.u82-m.no{opacity:.8}
+.u82-sr{margin:7px 0}
+.u82-sl{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;font-size:12.5px;line-height:1.35}
+.u82-sl b{font-weight:600}.u82-sl span{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.u82-sl em{font-style:normal;color:#2f7a55}
+.u82-bar{position:relative;height:6px;border-radius:3px;background:rgba(29,36,51,.1);overflow:hidden;margin-top:3px}
+.u82-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,var(--honeyD),var(--honey))}
+.u82-bar i.nx{background:rgba(47,122,85,.35)}
+.u7-c small.u82-nx{margin-top:6px;color:#215a3e}
+.u82-kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:0}
+.u82-kv div{min-width:0}.u82-kv .w{grid-column:1/-1}
+.u82-kv dt{font-size:11px;line-height:1.3;color:#7a6e58}.u82-kv dd{margin:0;font:600 13px/1.35 var(--pf);overflow-wrap:anywhere}
+.u82-fr{display:flex;justify-content:space-between;align-items:center;margin:12px 2px 4px;position:relative}
+.u82-fr:before{content:'';position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;background:rgba(29,36,51,.14)}
+.u82-fr i{position:relative;width:10px;height:10px;border-radius:50%;background:#fbf6ec;box-shadow:inset 0 0 0 2px rgba(29,36,51,.25)}
+.u82-fr i.on{background:#e9b949;box-shadow:inset 0 0 0 2px #b98a25}.u82-fr i.cur{width:14px;height:14px;box-shadow:inset 0 0 0 2px #b98a25,0 0 0 3px rgba(233,185,73,.3)}
+.u7-c small.u82-fl{margin-top:4px}
 #u81sel{position:fixed;left:50%;bottom:calc(var(--sb) + 84px);transform:translate(-50%,6px);z-index:5;display:none;width:max-content;max-width:calc(100vw - 32px);min-height:30px;padding:6px 14px;border-radius:10px;
  background:linear-gradient(180deg,rgba(35,43,61,.92),rgba(22,28,43,.94));border:1px solid rgba(233,185,73,.25);color:#f3ead9;font:500 12.5px/18px var(--pf);text-align:center;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s}
 #u81sel.on{display:block;opacity:1;transform:translate(-50%,0)}
@@ -1814,7 +1837,7 @@ body.u81s #hint{display:none!important}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="6314805b1e01">
+<meta name="ht-build" content="206a9b96d36d">
 <script id="ht-pwa">
 /* PWA (ajouté par heli-tycoon-pwa/build.py) : service worker, stockage persistant, bandeau de mise à jour. */
 (function(){
@@ -2036,7 +2059,7 @@ function tMerge(q,it){if(!it.ing||!tIng(it.k))return false;const t=q.find(x=>x.i
 // retour de sauvegarde : le bandeau d'absence d'abord, puis une seule ligne pour les succès rattrapés
 let boot={on:false,until:0,n:0,ing:0,last:null};
 function bootEnd(){if(!boot.on)return;boot.on=false;if(!boot.n)return;if(boot.n===1&&boot.last)tPush(boot.last);else tPush({m:'+'+boot.n+' succès débloqués',ing:boot.ing,short:1,k:'ach',ic:'log',pri:2,t:performance.now()})}
-function toast(m,o={}){const it={m,ing:o.ing||0,k:o.k||'',ic:o.ic,pri:o.pri||(o.meta?2:1),base:o.base,lv:+o.lv||0,t:performance.now()};
+function toast(m,o={}){const it={m,l3:!!o.l3,ing:o.ing||0,k:o.k||'',ic:o.ic,pri:o.pri||(o.meta?2:1),base:o.base,lv:+o.lv||0,t:performance.now()};
  if(boot.on&&o.boot){boot.n++;boot.ing+=it.ing;boot.last=it;return}
  if(o.meta&&!metaOk()){if(!tMerge(tHold,it))tHold.push(it);if(tHold.length>4)tHold.splice(0,tHold.length-4);return}
  tPush(it)}
@@ -2047,7 +2070,7 @@ function tPush(it){const now=performance.now();
   if(now-tAt<(tCur.pri>=3&&it.pri<3?2000:900)&&tCur.pri>=it.pri){if(tPend&&tMerge([tPend],it))return;tPend=it;return}}
  tShow(it)}
 function tShow(it){tCur=it;tAt=performance.now();tEnd=tAt+2600;if(tPend===it)tPend=null;tDraw(it,true)}
-function tDraw(it,anim){const e=$('toast'),tx=it.m+(it.ing?' · +'+(it.short?it.ing:lg(it.ing)):'');e.innerHTML=LI(it.ic||toastIcon(tx))+'<span class="tx"></span>'+(it.short&&it.ing?'<svg class="ing" aria-label="lingots"><use href="#i-bar"/></svg>':'');e.querySelector('.tx').textContent=tx;e.classList.toggle('gr',(it.lv||0)>=3);if(anim){e.classList.remove('show');void e.offsetWidth}e.classList.add('show')}
+function tDraw(it,anim){const e=$('toast'),tx=it.m+(it.ing?' · +'+(it.short?it.ing:lg(it.ing)):'');e.innerHTML=LI(it.ic||toastIcon(tx))+'<span class="tx"></span>'+(it.short&&it.ing?'<svg class="ing" aria-label="lingots"><use href="#i-bar"/></svg>':'');e.querySelector('.tx').textContent=tx;e.classList.toggle('gr',(it.lv||0)>=3);e.classList.toggle('l3',!!it.l3);if(anim){e.classList.remove('show');void e.offsetWidth}e.classList.add('show')}
 function toastIcon(m){return /^Succès|succès/.test(m)?'log':/^Rang/.test(m)?'wings':/lingot|Record/.test(m)?'gift':/^Contrat|contrat/.test(m)?'clip':/Mission|Alerte|secours/i.test(m)?'alert':/livrée/i.test(m)?'star':/Direction|base|ligne/i.test(m)?'heli':/boost|×|Turbo|Rush/i.test(m)?'bolt':/€/.test(m)?'coin':'check'}
 function toastTick(){const now=performance.now(),e=$('toast');
  if(boot.on&&now>boot.until&&(!retRes||now>boot.until+12000))bootEnd();
@@ -2376,6 +2399,7 @@ function holdDone(k){const b=B();
  if(k.indexOf('liv:')===0){livBuyUI(k.slice(4));lastSheet='';renderSheet();return}
  if(k==='mech'){mechUI();lastSheet='';renderSheet();return}
  if(k.indexOf('itm:')===0){u80Buy(k.slice(4));lastSheet='';renderSheet();return}
+ if(k.indexOf('hb82:')===0){u82Buy(k.slice(5));lastSheet='';renderSheet();return}
  if(k.indexOf('hbuy:')===0){u81BuyHeli(+k.slice(5)||0);lastSheet='';renderSheet();return}
  if(k.indexOf('mkt:')===0){u75MktBuy(k.slice(4));lastSheet='';renderSheet();return}
  if(k.indexOf('ext:')===0){extChooseUI(k.slice(4));lastSheet='';renderSheet();return}
@@ -3382,10 +3406,10 @@ function evFx(e){const ph=e.ph||e.phase||'start',tone=e.tone==='ch'?'choice':e.t
 // ---------- tous les FX v6 : son + retour visuel gradué ; renvoie true si le FX est entièrement traité ici ----------
 function fxV6(e){const t=e.type,lv=+e.lvl||0;
  switch(t){
- case'mile':{if(e.bk!=null&&e.bk!==S.cur)return true;const p=padXY(e.kind,+e.i||0),nm=e.kind==='r'?routeN(S.cur,+e.i||0):e.kind==='s'?'Minibus':'Accueil',n=Math.max(1,+e.n||1);
+ case'mile':{if(e.bk!=null&&e.bk!==S.cur)return true;const p=padXY(e.kind,+e.i||0),nm=e.kind==='r'?(+e.i<0&&e.hid!=null&&typeof u81RegOf==='function'?u81RegOf(e.hid):routeN(S.cur,+e.i||0)):e.kind==='s'?'Minibus':'Accueil',n=Math.max(1,+e.n||1);
   if(A&&typeof A.milestone==='function')au('milestone',+e.L||0,{kind:kindA(e.kind)});else cue('tier');
   try{R.burst&&R.burst(p.x,p.y,'confetti')}catch(_){}pulse($('top'),'tier');toast('Palier ×'+fmt(2**Math.min(n,60))+' · '+nm,{ic:'star',lv:1});return true}
- case'bigMile':{const p=padXY(e.kind,+e.i||0),nm=e.kind==='r'?routeN(S.cur,+e.i||0):e.kind==='s'?'Minibus':'Accueil';
+ case'bigMile':{const p=padXY(e.kind,+e.i||0),nm=e.kind==='r'?(+e.i<0&&e.hid!=null&&typeof u81RegOf==='function'?u81RegOf(e.hid):routeN(S.cur,+e.i||0)):e.kind==='s'?'Minibus':'Accueil';
   au('milestone',+e.L||250,{kind:kindA(e.kind)});feel(3,{x:p.x,y:p.y});toast('Grand palier ×'+fmt(+e.mul||5)+' · '+nm,{ic:'star',lv:3,pri:3});return true}
  case'pres':{progSync(1);const s=Array.isArray(C.stages)?C.stages.find(x=>x.at===+e.stage):null;if(s)setTimeout(()=>toast('Nouveau décor : '+s.n,{ic:'hangar',lv:3,pri:2}),2200);feel(3);return true}
  case'base':{progSync(1);if(e.first)feel(4,{ban:'Nouvelle base · '+bName(+e.bk)});return true}
@@ -4384,13 +4408,13 @@ function u80Sheet(){if(u81On()&&u81H)return u81Sheet();const i=sel.i,b=B(),lv=u8
    (act==='start'?`<div class="u7-row u80-bt"><button class="u7-b h" data-u7mx="${i}">Lancer la visite</button></div>`:act==='speed'?`<div class="u7-row u80-bt"><button class="u7-b g" data-u7mx="${i}">Donner un coup de main</button></div>`:act==='wait'?'<small>Hangar occupé : une visite à la fois.</small>':'')+`</div>`}
  if(u7f('nameSet'))h+=`<div class="u7-row u80-bt"><button class="u7-b g" data-u7fleet-open="${i}">Immatriculation et surnom</button></div>`;
  return h}
-function u80Click(t,d){if(d.u81up!==undefined){if(u81H&&u81H.id&&u7f('heliUp')){let n=0;try{n=G.heliUp(S,S.cur,u81H.id,mode==='max'?'max':mode)}catch(e){n=0}if(n>0){if(A&&typeof A.buy==='function')au('buy',n,{kind:'rotor'});else snd('levelup');save()}else snd('error')}return true}if(d.u81as!==undefined){if(u81H&&u81H.id)u81Assign(u81H.id,+d.u81as);return true}if(d.u80open!==undefined){u80Open(+d.u80open);return'open'}if(d.u80occ){let r=false;try{r=G.occAssign(S,d.u80occ,S.cur,sel.i)}catch(e){}if(r){snd('upgrade');toast('Occasion en service sur '+routeN(S.cur,sel.i),{ic:'heli'});save()}else snd('error');return true}return false}
+function u80Click(t,d){if(u82Click(t,d))return true;if(d.u81up!==undefined){if(u81H&&u81H.id&&u7f('heliUp')){let n=0;try{n=G.heliUp(S,S.cur,u81H.id,mode==='max'?'max':mode)}catch(e){n=0}if(n>0){if(A&&typeof A.buy==='function')au('buy',n,{kind:'rotor'});else snd('levelup');save()}else snd('error')}return true}if(d.u81as!==undefined){if(u81H&&u81H.id)u81Assign(u81H.id,+d.u81as);return true}if(d.u80open!==undefined){u80Open(+d.u80open);return'open'}if(d.u80occ){let r=false;try{r=G.occAssign(S,d.u80occ,S.cur,sel.i)}catch(e){}if(r){snd('upgrade');toast('Occasion en service sur '+routeN(S.cur,sel.i),{ic:'heli'});save()}else snd('error');return true}return false}
 function u80Buy(id){if(!sel||sel.kind!=='hangar'||!u7f('buyItem'))return;let r=false;try{r=G.buyItem(S,S.cur,u81On()&&u81H&&u81H.id?u81H.id:sel.i,id)}catch(e){r=false}
  if(r&&r.ok!==false){snd('upgrade');save()}else snd('error')}
 // FX moteur : une ligne discrète, jamais de fenêtre
-function u80Fx(e){if(u81Fx(e))return true;const t=e&&e.type;if(t!=='stage'&&t!=='item')return false;if(e.bk!=null&&+e.bk!==S.cur){lastSheet='';return true}
+function u80Fx(e){if(u81Fx(e)||u82Fx(e))return true;const t=e&&e.type;if(t!=='stage'&&t!=='item')return false;if(e.bk!=null&&+e.bk!==S.cur){lastSheet='';return true}
  const i=+e.i||0;lastSheet='';
- if(t==='stage'){const s=u80Stage(i),n=u7txt(e.name)||(s&&s.name)||U80ST[Math.max(0,Math.min(7,+e.st||0))];toast((u81FxReg(e)||'Ligne '+(i+1))+' : '+n+' !',{ic:'star',lv:2,pri:2});return true}
+ if(t==='stage'){const s=u80Stage(i),n=u7txt(e.name)||(s&&s.name)||U80ST[Math.max(0,Math.min(7,+e.st||0))];const rc=u82Recap(e);toast((u81FxReg(e)||'Ligne '+(i+1))+' : '+n+' !'+(rc?' '+rc:''),{ic:'star',lv:2,pri:2,l3:!!rc});return true}
  const x=u81On()?null:u7arr(u7g('heliItems',S.cur,i)).find(q=>q&&q.id===e.id),n=u7txt(e.name||(x&&x.name)||'');toast((u81FxReg(e)||'Ligne '+(i+1))+' · '+(n||'équipement')+' · recettes +4'+NB+'%',{ic:'star',pri:1});return true}
 // v8.0 : bas des plots de l'aéroport à l'écran (la pile du haut qui glisse sous la cabine passe aussi sous les plots) ; 0 sans plots
 function u80PadB(L,st){const ps=L&&L.airport&&Array.isArray(L.airport.pads)?L.airport.pads:null;if(!ps||!ps.length)return 0;let m=0;for(const q of ps)m=Math.max(m,(+q.y||0)+(+q.r||0)+4);return WT+m-st}
@@ -4450,43 +4474,45 @@ function u81Sheet(){const hc0=u81H||{};if(!hc0.id)return u81FreeSheet(hc0.p);con
   h1+=`<div class="u7-c ink u80-st"><div class="u7-row"><div class="f"><small>État de l'appareil · niveau ${LV(fmt(lv))}</small><h4>${u7q(n)}</h4>${s.desc?`<small>${u7q(s.desc)}</small>`:''}</div><span class="u80-pips" aria-label="État ${st+1} sur 8">${[...Array(8).keys()].map(k=>`<i class="${k<=st?'on':''}"></i>`).join('')}</span></div>`+
   (nx?`${u7Bar('u80st',+s.prog||0)}<small>Prochain état : <b>${u7q(nx.name||U80ST[st+1]||'')}</b> au niveau ${fmt(+nx.lvl||0)}${+nx.lvl>lv?' · encore '+LV(fmt(+nx.lvl-lv))+' niveaux':''}</small>`:`<small>État ultime atteint : appareil légendaire.</small>`)+u81UpRow(h,i)+`</div>`}
  else h1+=`<div class="u7-c ink"><small>Niveau de l'appareil</small><h4>${LV(fmt(lv))}</h4></div>`;
+ h1+=u82StatsBlock(h,'01');
  // modèle : choix du modèle quand l'appareil est sur une ligne (flotte + occasions) ; garé : son modèle
  if(i>=0&&u7f('fleetModels')){const cur=u7g('fleetFor',S.cur,i)||{},cid=u7txt(cur.id),ms=u7arr(u7g('fleetModels',S.cur,i)),ok=ms.filter(m=>m.ok!==false);
-  h1+=DSEC('01','Modèle',cur.n?u7q(cur.n):'')+u7ModList(ok.filter(m=>!(m.unl===false||m.locked===true)),cid,'u7fleet')+(()=>{const lk=ok.filter(m=>m.unl===false||m.locked===true);return lk.length?`<p class="d-nt">Plus tard : ${lk.map(m=>u7q(m.n||m.id)+(m.lockTxt||m.why?' ('+u7q(u7txt(m.lockTxt||m.why).replace(/^Débloqué : /,''))+')':'')).join(' · ')}</p>`:''})();
+  h1+=DSEC('02','Modèle',cur.n?u7q(cur.n):'')+u7ModList(ok.filter(m=>!(m.unl===false||m.locked===true)),cid,'u7fleet')+(()=>{const lk=ok.filter(m=>m.unl===false||m.locked===true);return lk.length?`<p class="d-nt">Plus tard : ${lk.map(m=>u7q(m.n||m.id)+(m.lockTxt||m.why?' ('+u7q(u7txt(m.lockTxt||m.why).replace(/^Débloqué : /,''))+')':'')).join(' · ')}</p>`:''})();
   const okId=new Set(ok.map(m=>u7txt(m.id))),oc=u7arr(u7g('occList',S.cur)).filter(c=>c&&c.i!==i&&okId.has(u7txt(c.model)));
   if(oc.length&&u7f('occAssign'))h1+=`<p class="d-nt">Occasions au hangar de la base :</p>`+oc.map(c=>`<button class="u7-mod" data-u80occ="${u7q(c.uid)}">${u7Thumb(false)}<span class="f"><b>${u7q(c.n)} · ${u7q(c.reg)}</b><small>État ${u7q(c.stateN||c.state||'')} · recettes ${u7q(c.mulTxt||'')}${c.line?' · sur '+u7q(c.line):' · au hangar'}</small></span></button>`).join('')}
- else{const mn=u7txt(h.modelN||h.n||'')||(()=>{const m=u7arr(G.CFG&&G.CFG.fleet||[]).find(x=>x&&x.id===h.model);return m?u7txt(m.n):''})();
-  if(mn)h1+=DSEC('01','Modèle',u7q(mn))}
+ else{const mb=i<0?u82ModelBlock(h,'02'):'';if(mb)h1+=mb;else{const mn=u7txt(h.modelN||h.n||'')||(()=>{const m=u7arr(G.CFG&&G.CFG.fleet||[]).find(x=>x&&x.id===h.model);return m?u7txt(m.n):''})();
+  if(mn)h1+=DSEC('02','Modèle',u7q(mn))}}
  // équipements de CET appareil
  const it=u7arr(u7g('heliItems',S.cur,id));
  if(it.length){const nh=it.filter(x=>x&&x.have).length;
-  h1+=DSEC('02','Équipements',nh+' / '+it.length)+it.map(x=>{const xid=u7q(x.id),c=+x.cost||0,gold=x.cur==='gold';
+  h1+=DSEC('03','Équipements',nh+' / '+it.length)+it.map(x=>{const xid=u7q(x.id),c=+x.cost||0,gold=x.cur==='gold';
    const pr=u7txt(x.costTxt)||(gold?fmt(c)+NB+(c>1?'lingots':'lingot'):eur(c));
    const act=x.have?'<span class="u7-tag s">Posé</span>':x.ok?`<button class="l-hb" data-hold="itm:${xid}" aria-label="Maintenir : ${u7q(x.name)}, ${esc(pr)}">${HRS}${gold?ingH(c):esc(pr)}</button>`:'';
    return`<div class="u7-c u80-it${x.have?' on':''}"><div class="u7-row"><div class="f"><b>${u7q(x.name)}</b><small>${u7q(x.desc||'')}${x.have?'':' · recettes '+u7q(u7txt(x.mulTxt||'+4 %').replace(/ /g,NB))}</small>${!x.have&&!x.ok?`<small class="u80-why">${esc(pr)}${x.why?' · '+u7q(x.why):''}</small>`:''}</div>${act}</div></div>`}).join('')}
  // entretien : visite de la ligne où il vole (ou du plot où il est en visite)
  const m=i>=0?u80Mx(i):null,pm=q&&q.mx&&typeof q.mx==='object'?q.mx:h.mx&&typeof h.mx==='object'&&h.mx.busy?{name:h.mx.kindN,left:h.mx.left,f:0}:null;
  if(m){const act=u7txt(m.act),away=!!m.away||!!m.inProgress,left=+m.left||0;
-  h1+=DSEC('03','Entretien',u7q(mxKn(m.kind)));
+  h1+=DSEC('04','Entretien',u7q(mxKn(m.kind)));
   h1+=`<div class="u7-c">`+(away?`<b>En visite à l'aéroport · ${LV(mmss(left))}</b><small>La ligne reprend dès le retour de l'appareil.</small>`:`<b>${u7q(m.txt||'')}</b>${u7Bar('u80mx',+m.pct||0)}`)+
    `${m.bonusTxt?`<small>${u7q(m.bonusTxt)}</small>`:''}${!away&&m.benefit?`<small>${u7q(m.benefit)}</small>`:''}`+
    (act==='start'?`<div class="u7-row u80-bt"><button class="u7-b h" data-u7mx="${i}">Lancer la visite</button></div>`:act==='speed'?`<div class="u7-row u80-bt"><button class="u7-b g" data-u7mx="${i}">Donner un coup de main</button></div>`:act==='wait'?'<small>Hangar occupé : une visite à la fois.</small>':'')+`</div>`}
- else if(pm){h1+=DSEC('03','Entretien',u7q(pm.name||''))+`<div class="u7-c"><b>En visite au plot · ${LV(mmss(+pm.left||0))}</b>${u7Bar('u80mx',+pm.f||0)}</div>`}
- if(i>=0&&u7f('nameSet'))h1+=`<div class="u7-row u80-bt"><button class="u7-b g" data-u7fleet-open="${i}">Immatriculation et surnom</button></div>`;
+ else{const xb=i<0?u82MxBlock(h,'04'):null;if(xb)h1+=xb;else if(pm){h1+=DSEC('04','Entretien',u7q(pm.name||''))+`<div class="u7-c"><b>En visite au plot · ${LV(mmss(+pm.left||0))}</b>${u7Bar('u80mx',+pm.f||0)}</div>`}}
+ h1+=u82LogBlock(h,'05');
+ {const nb=u82NameBlock(h,'06');if(nb)h1+=nb;else if(i>=0&&u7f('nameSet'))h1+=`<div class="u7-row u80-bt"><button class="u7-b g" data-u7fleet-open="${i}">Immatriculation et surnom</button></div>`}
  return h1}
 // hélico garé : « Niv. » dans la feuille (sur une ligne, c'est la cabine de la ligne)
 function u81UpRow(h,i){if(i>=0||!u7f('heliUp')||!u7f('heliUpInfo'))return'';const q=mode==='max'?'max':mode;let f=null;try{f=G.heliUpInfo(S,S.cur,u81Id(h.id),q)}catch(e){f=null}if(!f||typeof f!=='object')return'';
  const n=Math.max(0,Math.floor(+f.n||0)),c=+f.cost||0,ok=!!f.ok&&n>0;
  return`<div class="u7-row u80-bt"><button class="u7-b ${ok?'h':'g'}" data-u81up="1" ${ok?'':'disabled'}>Niveau +${LV(fmt(Math.max(1,n)))} · ${LV(esc(eur(c)))}</button></div>`}
 // plot libre : achat d'un appareil Épave niv. 1 par appui long, prix et raison si impossible
-function u81FreeSheet(p){p=isFinite(+p)?+p:0;let h=DH('Plot P'+(p+1),esc(bName(S.cur)));
+function u81FreeSheet(p){if(u82On())return u82FreeSheet(p);p=isFinite(+p)?+p:0;let h=DH('Plot P'+(p+1),esc(bName(S.cur)));
  const inf=u7g('heliBuyInfo',S.cur);
  if(!inf||typeof inf!=='object')return h+`<p class="d-nt">Plot libre, balisé.</p>`;
  const c=+(inf.price!=null?inf.price:inf.cost)||0,pr=u7txt(inf.priceTxt||inf.costTxt)||eur(c),ok=inf.ok!==false&&inf.can!==false,n=+inf.n,mx=+inf.max||10,tp=inf.p!=null&&isFinite(+inf.p)?+inf.p:p;
  h+=`<p class="d-nt">Plot libre${isFinite(n)?' · flotte de la base : '+fmt(n)+' / '+fmt(mx)+' appareils':''}.</p>`;
  h+=`<div class="u7-c"><div class="u7-row"><div class="f"><b>Acheter un appareil</b><small>${u7q(inf.desc||'Épave niveau 1, garée '+(tp>=0&&tp!==p?'sur le plot P'+(tp+1):'sur ce plot'))}</small>${ok?'':`<small class="u80-why">${esc(pr)}${inf.why?' · '+u7q(inf.why):''}</small>`}</div>${ok?`<button class="l-hb" data-hold="hbuy:${p}" aria-label="Maintenir pour acheter un appareil, ${esc(pr)}">${HRS}${esc(pr)}</button>`:''}</div></div>`;
  return h}
-function u81BuyHeli(p){if(!u7f('heliBuy'))return;const before=new Set(u81Fleet().map(h=>u81Id(h.id)));let r=null;try{r=G.heliBuy(S,S.cur,p)}catch(e){r=null}
+function u81BuyHeli(p){if(!u7f('heliBuy'))return;const before=new Set(u81Fleet().map(h=>u81Id(h.id)));let r=null;try{r=G.heliBuy(S,S.cur)}catch(e){r=null}
  if(!r||r.ok===false){snd('error');return}
  snd('upgrade');save();const nid=u81Id(typeof r==='object'?(r.id!=null?r.id:r.heli&&r.heli.id):typeof r==='string'||typeof r==='number'?r:'')||u81Id((u81Fleet().find(h=>!before.has(u81Id(h.id)))||{}).id);
  const h=u81Get(nid),hp=h&&h.p!=null&&isFinite(+h.p)?+h.p:p;u81Pend={t:performance.now(),k:'buy',m:'Nouvel appareil'+(h?' '+u81Reg(h):'')+' · plot P'+(hp+1)};
@@ -4525,6 +4551,107 @@ function u81Fx(e){const t=e&&e.type;if(t!=='assign'&&t!=='buy')return false;last
 // nom de l'hélico pour les toasts d'état et d'équipement (FX v8.0 par ligne ou v8.1 par hélico)
 function u81FxReg(e){if(!u81On())return'';const hid=e.hid!=null?e.hid:e.heli!=null?e.heli:e.type==='stage'?e.id:null;let h=hid!=null?u81Get(hid):null;
  if(!h&&isFinite(+e.i))h=u81On_(+e.i);return u7txt(e.reg)||(h?u81Reg(h):'')}
+// =====================================================================================================
+// v8.2 · acheter un modèle plusieurs fois, vraie évolution : boutique de modèles (plot libre), caractéristiques (barres +
+// prochain état), carnet de vol, modèle / nom / visite d'un hélico garé, récap au changement d'état.
+// Tout appel nouveau est testé (typeof … === 'function') ; sans moteur v8.2 : comportement v8.1 inchangé.
+// =====================================================================================================
+let u82NmId='';
+const u82On=()=>u7f('heliShop')&&u7f('heliBuy');
+function u82Shop(){return u7arr(u7g('heliShop',S.cur)).filter(m=>m&&typeof m==='object'&&u7txt(m.model))}
+const u82N=x=>{x=+x;return isFinite(x)?x:0};
+const u82Pct=(v,a,b)=>Math.max(0,Math.min(100,(u82N(v)-a)/(b-a)*100));
+// petites stats d'un modèle (boutique) : « 235 km/h · 6 places · ★★ · 92 % »
+function u82Chips(st){if(!st||typeof st!=='object')return'';const c=Math.max(0,Math.min(5,Math.round(u82N(st.comfort)))),o=[];
+ if(u82N(st.spd)>0)o.push(`<span>${fmt(u82N(st.spd))+NB}km/h</span>`);
+ if(u82N(st.seats)>0)o.push(`<span>${fmt(u82N(st.seats))+NB}places</span>`);
+ if(c>0)o.push(`<span aria-label="Confort ${c} sur 5">${'★'.repeat(c)}<i>${'★'.repeat(5-c)}</i></span>`);
+ if(u82N(st.rel)>0)o.push(`<span aria-label="Fiabilité ${fmt(u82N(st.rel))} %">${fmt(u82N(st.rel))+NB}%</span>`);
+ return o.length?`<div class="u82-ch">${o.join('')}</div>`:''}
+// ---------- plot libre : boutique de modèles ----------
+function u82FreeSheet(p){p=isFinite(+p)?+p:0;const ms=u82Shop(),inf=u7g('heliBuyInfo',S.cur)||{};
+ const n=+inf.n,mx=+inf.max||10,tp=inf.p!=null&&isFinite(+inf.p)?+inf.p:p,full=isFinite(n)&&n>=mx;
+ let h=DH('Acheter un appareil',esc(bName(S.cur)));
+ h+=`<p class="d-nt">${isFinite(n)?'Flotte de la base : '+fmt(n)+' / '+fmt(mx)+' appareils. ':''}${full?'Flotte complète : 10 appareils au maximum par base.':'Chaque appareil arrive Épave niveau 1 et se gare '+(tp>=0&&tp!==p?'au plot P'+(tp+1):'sur ce plot')+'. Tu peux acheter plusieurs fois le même modèle.'}</p>`+u7Said('hb82');
+ const un=ms.filter(m=>m.unl!==false),lk=ms.filter(m=>m.unl===false);
+ h+=DSEC('01','Modèles','Maintenir pour acheter');
+ h+=un.map(m=>{const id=u7q(m.model),c=u82N(m.cost),pr=u7txt(m.costTxt)||eur(c),ok=m.ok!==false,ow=Math.max(0,Math.floor(u82N(m.owned))),gd=u7arr(m.good).map(u7txt).filter(Boolean);
+  const sub=[ow?'Déjà '+fmt(ow)+' dans la base':'',gd.length?'Excelle : '+gd.slice(0,3).join(', '):'',m.rare?'Copie d\'un appareil d\'exception, sans son bonus':''].filter(Boolean);
+  return`<div class="u7-c u82-m${ok?'':' no'}"><div class="u82-mh">${u7Thumb(false)}<div class="f"><b>${u7q(m.name||m.short||m.model)}</b>${m.desc?`<small>${u7q(m.desc)}</small>`:''}</div></div>${u82Chips(m.stats)}`+
+   `<div class="u82-mb"><div class="f">${sub.map(t=>`<small>${esc(t)}</small>`).join('')}${ok?'':`<small class="u80-why">${esc(pr)}${m.why?' · '+u7q(m.why):''}</small>`}</div>`+
+   (ok?`<button class="l-hb" data-hold="hb82:${id}" aria-label="Maintenir pour acheter : ${u7q(m.name||m.model)}, ${esc(pr)}">${HRS}${esc(pr)}</button>`:'')+`</div></div>`}).join('');
+ if(!un.length)h+=`<p class="d-nt">Aucun modèle disponible pour l'instant.</p>`;
+ if(lk.length)h+=`<p class="d-nt">Plus tard : ${lk.map(m=>u7q(m.short||m.name||m.model)+(m.lockTxt||m.why?' ('+u7q(u7txt(m.lockTxt||m.why).replace(/^Débloqué : /,''))+')':'')).join(' · ')}</p>`;
+ return h}
+function u82Buy(model){if(!u82On())return;const before=new Set(u81Fleet().map(h=>u81Id(h.id)));let r=null;try{r=G.heliBuy(S,S.cur,model)}catch(e){r=null}
+ if(!r||r.ok===false){snd('error');const m=u82Shop().find(x=>u7txt(x.model)===model);u7Say('hb82',m&&m.why?u7txt(m.why):'Achat impossible pour l\'instant');return}
+ snd('upgrade');save();const nid=u81Id(typeof r==='object'?r.id:r)||u81Id((u81Fleet().find(h=>!before.has(u81Id(h.id)))||{}).id),h=u81Get(nid);
+ const hp=h&&h.p!=null&&isFinite(+h.p)?+h.p:u81PadOf(nid);
+ // la boutique reste ouverte : on peut racheter le même modèle tout de suite
+ u7Say('hb82',(h?u81Reg(h)+' · ':'')+(h&&h.modelN?u7txt(h.modelN)+' · ':'')+'garé au plot P'+(Math.max(0,hp)+1));
+ u81Pend={t:performance.now(),k:'buy',m:'Nouvel appareil'+(h?' '+u81Reg(h):'')+(hp>=0?' · plot P'+(hp+1):'')}}
+// ---------- hangar : caractéristiques ----------
+const U82K=[['spd','Vitesse',v=>fmt(v)+NB+'km/h',160,300],['seats','Places',v=>fmt(v),0,12],['comfort','Confort',v=>fmt(v)+NB+'/'+NB+'5',0,5],['rel','Fiabilité',v=>fmt(v)+NB+'%',75,100]];
+function u82Stats(id){const s=u7g('heliStats',S.cur,id);return s&&typeof s==='object'&&u82N(s.spd)>0?s:null}
+function u82StatsBlock(h,num){const s=u82Stats(u81Id(h.id));if(!s)return'';const nx=s.next&&typeof s.next==='object'?s.next:null,bs=s.bars&&typeof s.bars==='object'?s.bars:{};
+ const rows=U82K.map(([k,l,f,a,b])=>{const v=u82N(s[k]),w=bs[k]!=null&&isFinite(+bs[k])?Math.max(0,Math.min(100,+bs[k]*100)):u82Pct(v,a,b),nv=nx&&isFinite(+nx[k])?+nx[k]:v,up=nx&&nv>v,wn=up?Math.max(w,u82Pct(nv,a,b)):w;
+  const val=k==='comfort'?`<span aria-label="${fmt(v)} sur 5">${'★'.repeat(Math.max(0,Math.min(5,Math.round(v))))}<i>${'★'.repeat(Math.max(0,5-Math.round(v)))}</i></span>`:f(v);
+  return`<div class="u82-sr"><div class="u82-sl"><b>${l}</b><span>${val}${up?`<em> → ${k==='comfort'?fmt(nv)+NB+'★':f(nv)}</em>`:''}</span></div><div class="u82-bar" aria-hidden="true"><i class="nx" style="width:${wn.toFixed(1)}%"></i><i style="width:${w.toFixed(1)}%"></i></div></div>`}).join('');
+ const hrs=u7txt(s.hoursTxt)||fmt(Math.floor(u82N(s.hours)))+NB+'h';
+ return DSEC(num,'Caractéristiques',u7q(s.stName||''))+`<div class="u7-c u82-st">${rows}<div class="u82-sr"><div class="u82-sl"><b>Heures de vol</b><span>${LV(esc(hrs))}</span></div></div>`+
+  (nx?`<small class="u82-nx">Au prochain état${nx.name?' ('+u7q(nx.name)+(u82N(nx.lvl)>0?', niveau '+fmt(u82N(nx.lvl)):'')+')':''} : ${u7q(nx.txt||'')||'caractéristiques en hausse'}</small>`:'<small class="u82-nx">État légendaire : caractéristiques au maximum.</small>')+`</div>`}
+// ---------- hangar : carnet de vol ----------
+function u82LogBlock(h,num){const g=u7g('heliLog',S.cur,u81Id(h.id));if(!g||typeof g!=='object')return'';
+ const bt=u82N(g.best&&g.best.n)>0?g.best:null,st=u7arr(g.stages),bd=u7arr(g.badges),wk=g.week&&g.week.star;
+ let x=`<dl class="u82-kv"><div><dt>Heures de vol</dt><dd>${LV(esc(u7txt(g.hoursTxt)||fmt(Math.floor(u82N(g.hours)))+NB+'h'))}</dd></div><div><dt>Vols</dt><dd>${LV(esc(u7txt(g.flightsTxt)||fmt(u82N(g.flights))))}</dd></div>`+
+  `<div><dt>Acheté le</dt><dd>${u7q(g.boughtTxt||'—')}</dd></div><div><dt>Hélico de la semaine</dt><dd>${wk?'Oui · fanion doré':'Non'}</dd></div>`+
+  `<div class="w"><dt>Meilleure ligne</dt><dd>${bt?'L'+fmt(u82N(bt.n))+' · '+u7q(bt.line||routeN(S.cur,u82N(bt.i)))+' · '+LV(fmt(u82N(bt.flights)))+NB+'vols':'Pas encore de vol'}</dd></div></dl>`;
+ if(st.length){const rc=st.filter(q=>q&&(q.reached||u82N(q.t)>0)),last=rc.length?Math.max(...rc.map(q=>u82N(q.st))):-1;
+  x+=`<div class="u82-fr" role="img" aria-label="États franchis : ${rc.length} sur ${st.length}">${st.map(q=>{const on=q&&(q.reached||u82N(q.t)>0);return`<i class="${on?'on':''}${on&&u82N(q.st)===last?' cur':''}"></i>`}).join('')}</div>`+
+   `<small class="u82-fl">${rc.map(q=>u7q(q.name||U80ST[u82N(q.st)]||'')+(q.tTxt?NB+'·'+NB+u7q(q.tTxt):'')).join(' · ')||'Aucun état franchi'}</small>`}
+ if(bd.length)x+=`<small class="u82-fl">Écussons : ${bd.map(b=>u7q(b.name||'')+' L'+fmt(u82N(b.i)+1)).join(' · ')}</small>`;
+ if(u82N(g.bapt)>0)x+=`<small class="u82-fl">Baptisé Légendaire sous l'arche d'eau.</small>`;
+ return DSEC(num,'Carnet de vol',u7q(g.reg||''))+`<div class="u7-c u82-log">${x}</div>`}
+// ---------- hangar : modèle d'un hélico garé ----------
+function u82ModelBlock(h,num){if(!u7f('fleetSetHeli')||!u82On())return'';const ms=u82Shop().filter(m=>m.unl!==false&&!m.rare),cur=u7txt(h.model);if(!ms.length)return'';
+ return DSEC(num,'Modèle',u7q(h.modelN||''))+ms.map(m=>{const id=u7txt(m.model),on=id===cur;return`<button class="u7-mod ${on?'on':''}" data-u82mdl="${u7q(id)}" ${on?'disabled':''} aria-pressed="${on}">${u7Thumb(false)}<span class="f"><b>${u7q(m.name||id)}</b>${m.desc?`<small>${u7q(m.desc)}</small>`:''}${on?'<small><b>Son modèle actuel</b></small>':''}</span></button>`}).join('')+
+  `<p class="d-nt">Changer de modèle est gratuit ; l'état et les équipements restent.</p>`}
+// ---------- hangar : immatriculation et surnom (par hélico) ----------
+function u82NameBlock(h,num){if(!u7f('nameSetHeli'))return'';const id=u81Id(h.id);if(u82NmId!==id){u82NmId=id;u7Reg=u7Nick=null}
+ return DSEC(num,'Immatriculation et surnom','Sur la dérive')+`<div class="u7-c"><input class="u7-in" data-u7in="reg" maxlength="6" autocapitalize="characters" placeholder="F-HABC" aria-label="Immatriculation" value="${u7q(u7Reg!=null?u7Reg:(h.reg||''))}"><input class="u7-in" data-u7in="nick" maxlength="18" placeholder="Surnom (facultatif)" aria-label="Surnom" value="${u7q(u7Nick!=null?u7Nick:(h.nick||''))}">`+
+  `<div class="u7-row"><button class="u7-b" data-u82name="${u7q(id)}">Baptiser</button>${u7f('regSuggest')?'<button class="u7-b g" data-u7="regsug">Au hasard</button>':''}</div>${u7Said('name')}</div>`}
+// ---------- hangar : visite d'un hélico garé ----------
+function u82MxBlock(h,num){if(!u7f('mxHeliInfo'))return null;const f=u7g('mxHeliInfo',S.cur,u81Id(h.id));if(!f||typeof f!=='object')return null;
+ let x=`<div class="u7-c">`;
+ if(f.busy)x+=`<b>En visite au plot · ${LV(esc(u7txt(f.leftTxt)||mmss(u82N(f.left))))}</b><small>${u7q(f.kindN||'')}</small>`;
+ else{x+=`<b>${f.due?u7q(f.kindN||'Visite')+' à faire':'Pas de visite due'}</b><small>${LV(fmt(Math.floor(u82N(f.fh))))+NB}h de vol${u82N(f.nextAt)>0?' · prochaine visite à '+fmt(u82N(f.nextAt))+NB+'h':''}</small>`;
+  x+=f.ok&&u7f('mxStartHeli')?`<div class="u7-row u80-bt"><button class="u7-b h" data-u82mx="${u7q(u81Id(h.id))}">Lancer la visite</button></div>`:f.why&&f.due?`<small class="u80-why">${u7q(f.why)}</small>`:''}
+ return DSEC(num,'Entretien',f.due||f.busy?u7q(f.kindN||''):'')+x+`</div>`}
+function u82Click(t,d){
+ if(d.u82mdl){const h=u81H&&u81Get(u81H.id);let r=false;try{r=h?G.fleetSetHeli(S,S.cur,u81Id(h.id),d.u82mdl):false}catch(e){r=false}
+  if(r&&r.ok!==false){if(u7A('fleetSwap'))u7au('fleetSwap',d.u82mdl);else snd('upgrade');const m=u82Shop().find(x=>u7txt(x.model)===d.u82mdl);toast(u81Reg(h)+' devient '+(m?u7txt(m.short||m.name):'un nouveau modèle'),{ic:'heli'});save()}else snd('error');return true}
+ if(d.u82name){let r=null;try{r=G.nameSetHeli(S,S.cur,d.u82name,u7Reg!=null?u7Reg:u7txt((u81Get(d.u82name)||{}).reg),u7Nick!=null?u7Nick:u7txt((u81Get(d.u82name)||{}).nick))}catch(e){r=null}
+  const ok=r===true||(r&&typeof r==='object'&&r.ok!==false);
+  if(ok){u7Reg=u7Nick=null;const h=u81Get(d.u82name);u7au('livery','pinceau');u7Say('name','Baptisé : '+u7txt(r&&r.reg||h&&h.reg)+((r&&r.nick)||(h&&h.nick)?' « '+u7txt(r&&r.nick||h.nick)+' »':''));save()}
+  else{snd('error');u7Say('name',r&&r.err==='prise'?'Cette immatriculation est déjà prise':'Immatriculation : F-H suivi de 3 lettres')}return true}
+ if(d.u82mx){let r=false;try{r=G.mxStartHeli(S,S.cur,d.u82mx)}catch(e){r=false}if(r){if(!u7A('mx'))snd('upgrade');save()}else snd('error');return true}
+ return false}
+// récap des caractéristiques au changement d'état : « Vitesse 210 → 235 km/h · Places 4 → 6 »
+function u82Recap(e){const s=e&&e.stats;if(s&&typeof s==='object'){if(s.from&&s.to)return u82Diff(s.from,s.to);if(s.txt)return u7txt(s.txt).split(' · ').slice(0,2).join(' · ')}
+ if(!u7f('heliStatsOf'))return'';const h=u81Get(e&&e.hid);if(!h)return'';const st=Math.floor(u82N(e.st));if(st<1)return'';
+ try{return u82Diff(G.heliStatsOf(h.model,st-1,h.items),G.heliStatsOf(h.model,st,h.items))}catch(x){return''}}
+function u82Diff(a,b){if(!a||!b)return'';const o=[];
+ for(const[k,l,f]of[['spd','Vitesse',v=>fmt(v)+NB+'km/h'],['seats','Places',v=>fmt(v)],['comfort','Confort',v=>fmt(v)+NB+'★'],['rel','Fiabilité',v=>fmt(v)+NB+'%']]){const x=u82N(a[k]),y=u82N(b[k]);if(y!==x&&o.length<2)o.push(l+' '+fmt(x)+NB+'→'+NB+f(y))}
+ return o.join(' · ')}
+// FX v8.2 : écusson, hélico de la semaine, fin de visite d'un hélico garé (toasts discrets)
+function u82Fx(e){const t=e&&e.type;if(t!=='badge'&&t!=='star'&&t!=='bapt'&&!((t==='mx'||t==='mxStart')&&+e.k===-1))return false;lastSheet='';if(e.bk!=null&&+e.bk!==S.cur)return true;
+ const h=u81Get(e.hid),reg=h?u81Reg(h):u7txt(e.name);
+ if(t==='badge')toast(reg+' · écusson '+u7txt(e.name||'')+' · ligne '+(u82N(e.i)+1),{ic:'star',lv:u82N(e.tier)>=3?2:1,pri:1});
+ else if(t==='star')toast('Hélico de la semaine : '+reg,{ic:'star',lv:1,pri:1});
+ else if(t==='bapt'){/* cérémonie visible sur le parking ; le toast d'état Légendaire suffit */}
+ else if(t==='mx'){sndOr('mx_done','milestone');toast((e.name||mxKn(e.kind))+' terminée · '+reg,{ic:'wrench',k:'mx',ing:+e.ing||0})}
+ else if(t==='mxStart'){if(u7A('mx'))u7au('mx','capots')}
+ return true}
 // cabine « Niv. » d'une ligne sans appareil : « Aucun appareil », sobre, sans action
 function u81NoHeliDraw(L){if(!u81On()||!L||!L.rows||(R&&R.caps&&R.caps.noHeli))return;const sy=world.scrollTop;let on=0;
  const ls=u7f('lineState')?u7arr(u7g('lineState',S.cur)):null;if(!ls&&!u7f('heliOn'))return;for(const r of L.rows){if(r.locked||!r.btn)continue;const y0=+r.btn.y-sy;if(y0<-60||y0>H+20)continue;const l=ls&&ls[r.i];if(l&&typeof l==='object'?!(l.open&&l.noHeli):!!u81On_(r.i))continue;
