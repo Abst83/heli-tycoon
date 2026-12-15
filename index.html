@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Heli Tycoon</title>
-<meta name="claude:search" content="Heli Tycoon est un jeu idle mobile de gestion d'une compagnie d'hélicoptères. Des lignes d'hélicos ramènent des passagers, un minibus de piste les conduit à l'accueil passagers qui les transforme en argent ; on améliore chaque étape par paliers, on embauche des chefs qui automatisent, on agrandit sa base et on ouvre de nouvelles bases de la Côte d'Azur à l'Himalaya. Jeu de gestion façon tycoon, clicker ou incremental, avec chaîne de production.">
+<meta name="claude:search" content="Heli Tycoon est un jeu idle mobile de gestion d'une compagnie d'hélicoptères. Des lignes d'hélicos ramènent des passagers, qui rejoignent à pied l'accueil passagers où ils se transforment en argent ; on améliore chaque étape par paliers, on embauche des chefs qui automatisent, on agrandit sa base et on ouvre de nouvelles bases de la Côte d'Azur à l'Himalaya. Jeu de gestion façon tycoon, clicker ou incremental, avec chaîne de production.">
 <style>
 /* Heli Tycoon : le monde animé occupe l'écran, l'interface flotte dessus.
    Interface : police système, bleu nuit, blanc cassé, accent orange aviation #e4580b réservé à l'actionnable. */
@@ -1351,6 +1351,268 @@ body{background:#121a2b}
 #goal small{font-size:9px;line-height:11px}
 #goal b{font-size:12px;line-height:15px}
 #goal .eta{font-size:11px}
+/* =====================================================================================================
+   v7.1 · HUD et barre du bas plus fins (A8, en attendant l'interface « dans le décor »), bouton ♪, réglages du son,
+   fil conducteur (Camille), Agrandir expliqué, contenus v7 (lettres, missions, fidèles, défi, hangar, photo, atelier…)
+   ===================================================================================================== */
+#hud{height:50px}
+#top{top:calc(var(--st) + 4px);height:44px;padding:3px 4px;gap:4px;border-radius:15px}
+#rk{width:38px;height:38px}
+#rk .ring{width:34px;height:34px}
+#rk .ring b{width:29px;height:29px;font-size:12.5px}
+.money b{font-size:16px}
+.money small{font-size:10px;margin-top:2px}
+#ctBar{height:36px;padding:0 8px;font-size:12px;gap:5px}
+#top #ctBar{padding:0 8px}
+#ctBar .lic{width:16px;height:16px}
+#ctStrip{bottom:4px}
+#muBtn{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none}
+#muBtn .lic{width:19px;height:19px;color:var(--ink)}
+#muBtn.off .lic{color:#9c917d}
+#muBtn.off::after{content:'';position:absolute;left:8px;right:8px;top:50%;height:2px;border-radius:1px;background:var(--coralD);transform:rotate(-38deg)}
+.bn{top:calc(var(--st) + 54px);min-height:42px}
+#toast{top:calc(var(--st) + 56px + var(--bnH,0px))}
+#sheetBg[style*=block]~#toast{top:calc(var(--st) + 56px)}
+#goal{top:calc(var(--st) + 52px);min-height:28px;max-width:calc(100vw - 20px);padding:2px 11px 2px 4px}
+#goal .rg{width:22px;height:22px;flex:none}
+#goal .tx{min-width:0}
+#goal b{white-space:normal!important;font-size:11.5px;line-height:14px;font-weight:600}
+#goal small{font-size:8.5px;line-height:10px;letter-spacing:.06em}
+#goal.tuto{border-color:rgba(238,123,91,.65)}
+#goal.tuto small{color:var(--coralD)}
+#goal .who{width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;background:linear-gradient(160deg,#f39274,#d4603f);color:#fff;font:700 11px/1 var(--pf)}
+#nav{bottom:calc(var(--sb) + 5px);padding:3px;gap:2px;border-radius:17px}
+#nav button{height:46px;gap:2px;font-size:11px;border-radius:12px}
+#nav .lic{width:19px;height:19px}
+#nav small{font-size:9.5px}
+#nav .dot{top:4px}
+#modeChip{flex:0 0 48px!important;gap:3px!important}
+#modeChip b{font-size:15px}
+#modeChip small{font-size:8.5px}
+/* halo d'objectif : met en valeur la cible du fil conducteur dans le décor (aucune interaction, aucun popup) */
+#u7Halo{position:absolute;left:0;top:0;width:60px;height:60px;border-radius:50%;pointer-events:none;display:none;z-index:1;
+ box-shadow:0 0 0 3px rgba(233,185,73,.95),0 0 18px 4px rgba(233,185,73,.55);animation:u7halo 1.6s ease-in-out infinite}
+#u7Halo.sq{border-radius:14px}
+@keyframes u7halo{0%,100%{transform:scale(1);opacity:.95}50%{transform:scale(1.12);opacity:.6}}
+.u7tg{animation:u7tg 1.6s ease-in-out infinite}
+@keyframes u7tg{50%{box-shadow:0 0 0 3px rgba(233,185,73,.9),0 0 16px rgba(233,185,73,.6)}}
+@media (prefers-reduced-motion:reduce){#u7Halo,.u7tg{animation:none}}
+/* réglages du son */
+.u7-mix{display:flex;flex-direction:column;gap:10px;margin:8px 0 12px}
+.u7-mix label{display:grid;grid-template-columns:78px 1fr 40px;align-items:center;gap:8px;font:600 13px/1.2 var(--pf);color:var(--ink)}
+.u7-mix input[type=range]{width:100%;height:32px;accent-color:#d4603f;margin:0}
+.u7-mix output{text-align:right;font-variant-numeric:tabular-nums;color:#7a6e58;font-size:12px}
+/* cartes v7 génériques (papier ivoire) */
+.u7-c{background:rgba(255,255,255,.55);border:1px solid rgba(185,138,37,.3);border-radius:14px;padding:10px 12px;margin:8px 0;color:var(--ink);overflow-wrap:anywhere}
+.u7-c.ink{background:linear-gradient(180deg,#26304a,#171d2d);color:#f6efe3;border-color:rgba(233,185,73,.45)}
+.u7-c h4{margin:0 0 4px;font:600 15px/1.25 ui-serif,'New York','Iowan Old Style',Georgia,serif}
+.u7-c p{margin:4px 0;font-size:13px;line-height:1.4}
+.u7-c small{display:block;font-size:11.5px;line-height:1.35;color:#7a6e58}
+.u7-c.ink small{color:#cdbf9f}
+.u7-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.u7-row>.f{flex:1;min-width:0}
+.u7-b{min-height:40px;min-width:44px;padding:6px 12px;border:0;border-radius:11px;font:600 13px/1.15 var(--pf);color:#fff;background:linear-gradient(180deg,#f39274,#e46a49);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 0 #b54c30;flex:none}
+.u7-b:active{transform:translateY(1px)}
+.u7-b.h{background:linear-gradient(180deg,#f3d27e,#d6a23a);color:#2a2110;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 0 #8f6a1c}
+.u7-b.g{background:rgba(29,36,51,.08);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(29,36,51,.18)}
+.u7-b[disabled]{opacity:.45}
+.u7-b small{display:block;font-size:10.5px;font-weight:500;opacity:.9;margin-top:1px}
+.u7-list{list-style:none;margin:4px 0;padding:0}
+.u7-list li{display:flex;gap:7px;align-items:flex-start;font-size:13px;line-height:1.35;margin:4px 0}
+.u7-list li .lic{width:16px;height:16px;flex:none;margin-top:1px;color:#2f7a55}
+.u7-list.z li .lic{color:var(--coralD)}
+.u7-list.k li .lic{color:#8f6a1c}
+.u7-bar{height:6px;border-radius:3px;background:rgba(29,36,51,.12);overflow:hidden;margin:6px 0 2px}
+.u7-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--honeyD),var(--honey))}
+.u7-tag{display:inline-block;padding:2px 7px;border-radius:8px;font:600 10.5px/1.3 var(--pf);background:rgba(233,185,73,.25);color:#6d5113;white-space:nowrap}
+.u7-tag.c{background:rgba(238,123,91,.2);color:#9c3f22}
+.u7-tag.s{background:rgba(47,122,85,.16);color:#215a3e}
+/* Agrandir expliqué */
+.u7-pres{background:linear-gradient(180deg,#26304a,#171d2d);color:#f6efe3;border:1px solid rgba(233,185,73,.45);border-radius:16px;padding:12px 14px;margin:8px 0}
+.u7-pres .big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.u7-pres .big b{font:700 34px/1 ui-serif,Georgia,serif;color:#f3d27e}
+.u7-pres .big span{font-size:13px;color:#cdbf9f}
+.u7-pres .tot{font-size:12px;color:#cdbf9f;margin-top:4px}
+.u7-when{display:flex;gap:9px;align-items:flex-start;border-radius:12px;padding:9px 11px;margin:8px 0;background:rgba(47,122,85,.12);color:#1f4d36;font-size:13px;line-height:1.4}
+.u7-when.no{background:rgba(233,185,73,.18);color:#5c4612}
+.u7-when .lic{width:18px;height:18px;flex:none;margin-top:1px}
+.u7-cols{display:grid;grid-template-columns:1fr;gap:6px}
+@media (min-width:400px){.u7-cols{grid-template-columns:1fr 1fr}}
+/* lettres */
+.u7-env{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid rgba(185,138,37,.35);background:#fbf6ec;border-radius:12px;padding:8px 10px;margin:6px 0;min-height:48px;color:var(--ink);font:600 13px/1.3 var(--pf)}
+.u7-env .lic{width:22px;height:22px;color:var(--coralD);flex:none}
+.u7-env.emo{border-color:rgba(238,123,91,.6)}
+.u7-letter{background:#fffaf0;border:1px solid rgba(185,138,37,.35);border-radius:6px;padding:12px 14px;margin:8px 0;font:15px/1.55 ui-serif,Georgia,serif;color:#2a2f3d;white-space:pre-line;box-shadow:0 2px 8px rgba(18,26,43,.08)}
+.u7-letter .u7-sg{display:block;text-align:right;font-style:italic;margin-top:8px}
+/* étapes de mission */
+.u7-steps{list-style:none;margin:6px 0;padding:0;counter-reset:s}
+.u7-steps li{display:flex;gap:8px;align-items:flex-start;margin:5px 0;font-size:13px;line-height:1.35}
+.u7-steps li::before{counter-increment:s;content:counter(s);width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 11px/1 var(--pf);background:rgba(29,36,51,.1);color:var(--ink)}
+.u7-steps li.d::before{content:'✓';background:#2f7a55;color:#fff}
+.u7-steps li.c::before{background:var(--coral);color:#fff}
+/* grilles (cartes postales, hangar, vignettes) */
+.u7-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px;margin:6px 0}
+.u7-tile{border:1px solid rgba(185,138,37,.3);border-radius:10px;padding:6px;background:#fbf6ec;font-size:11.5px;line-height:1.3;color:var(--ink);min-height:54px;overflow-wrap:anywhere}
+.u7-tile b{display:block;font-size:12px}
+.u7-tile.lk{opacity:.5}
+.u7-tile.pc{background:linear-gradient(160deg,#fdf3df,#f1e1c2)}
+/* sélecteur de modèle (flotte, bus) */
+.u7-mod{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid rgba(185,138,37,.32);background:#fbf6ec;border-radius:12px;padding:8px 10px;margin:6px 0;min-height:56px;color:var(--ink);font:13px/1.35 var(--pf)}
+.u7-mod.on{border-color:var(--coral);box-shadow:0 0 0 2px rgba(238,123,91,.35)}
+.u7-mod.lk{opacity:.55}
+.u7-mod svg.th{width:58px;height:30px;flex:none}
+.u7-mod .f{flex:1;min-width:0}
+.u7-mod b{display:block;font-size:13.5px}
+.u7-mod small{display:block;color:#7a6e58;font-size:11.5px}
+/* photo */
+.u7-ph img{display:block;width:100%;height:auto;border-radius:8px;margin:8px 0;box-shadow:0 4px 14px rgba(18,26,43,.2)}
+.u7-seg{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
+.u7-seg button{min-height:40px;min-width:44px;padding:5px 10px;border-radius:10px;border:1px solid rgba(29,36,51,.18);background:rgba(255,255,255,.6);font:600 12.5px/1.2 var(--pf);color:var(--ink)}
+.u7-seg button.act{background:#1d2433;color:#f6efe3;border-color:#1d2433}
+.u7-in{width:100%;min-height:40px;box-sizing:border-box;border-radius:10px;border:1px solid rgba(29,36,51,.25);background:#fffdf8;padding:8px 10px;font:15px/1.2 var(--pf);color:var(--ink);margin:4px 0}
+textarea.u7-in{min-height:60px;resize:vertical;font-size:14px}
+/* atelier : pastilles de couleur */
+.u7-sw{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.u7-sw button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(29,36,51,.18);padding:0}
+.u7-sw button.act{border-color:#1d2433;box-shadow:0 0 0 2px #f6efe3,0 0 0 4px var(--coral)}
+.u7-lbl{font:600 11px/1.3 var(--pf);letter-spacing:.08em;text-transform:uppercase;color:var(--coralD);margin:8px 0 2px}
+.u7-liv{display:block;width:100%;max-width:260px;height:auto;margin:4px auto}
+/* classement du défi */
+.u7-rank{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0}
+.u7-rank td{padding:5px 4px;border-bottom:1px solid rgba(29,36,51,.08)}
+.u7-rank tr.me td{font-weight:700;color:var(--coralD)}
+.u7-rank td.n{text-align:right;font-variant-numeric:tabular-nums}
+.u7-code{font:700 15px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.04em;overflow-wrap:anywhere;background:#fffdf8;border:1px dashed rgba(29,36,51,.3);border-radius:10px;padding:8px 10px;margin:6px 0;color:var(--ink)}
+/* fiche équipage / patron·ne */
+.u7-who{display:flex;gap:12px;align-items:center}
+.u7-who .c-med{width:64px;height:64px;flex:none}
+.u7-look{display:grid;grid-template-columns:74px 1fr;gap:6px;align-items:center;font-size:12.5px;margin:6px 0}
+.u7-look .u7-seg{margin:0}
+.u7-look .u7-seg button{min-width:40px;padding:4px 6px}
+/* =====================================================================================================
+   v7.2 · interface « dans le décor » (maquette, variante B) : l'argent est écrit dans le ciel, le rang est un médaillon,
+   plus de barre du bas (Achat, Carte, Agrandir, Carnet, Boutique sont des objets posés sur le décor), feuilles en verre
+   teinté de la couleur de la scène (par base, et la nuit). Tutoriel de Camille : carte de verre + « Passer » discret.
+   ===================================================================================================== */
+:root{--sky-ink:#fffaf0;--sky-sh:0 1px 1px rgba(18,26,43,.45),0 0 3px rgba(18,26,43,.22),0 2px 12px rgba(18,26,43,.32);
+ --scn:63,183,176;--scnD:31,111,139}
+body[data-base="1"]{--scn:142,186,214;--scnD:58,96,128}
+body[data-base="2"]{--scn:226,190,128;--scnD:150,112,52}
+body[data-base="3"]{--scn:128,148,160;--scnD:58,74,88}
+body[data-base="4"]{--scn:206,150,104;--scnD:104,78,122}
+body[data-base="5"]{--scn:206,214,228;--scnD:84,98,132}
+/* crépuscule puis nuit : la teinte de scène suit le ciel */
+body.mq.tw{--scn:214,160,128;--scnD:84,60,92}
+body.mq.nt{--scn:86,102,150;--scnD:14,21,42}
+
+/* ---------- HAUT : l'argent est écrit dans le ciel ---------- */
+body.mq #hud{height:52px}
+body.mq #top.glass{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;height:48px;top:calc(var(--st) + 4px);padding:0 4px;gap:8px;border-radius:0}
+body.mq #top::before,body.mq #top::after{display:none}
+body.mq #top button:active{background:none}
+body.mq #rk{width:36px;height:36px;border-radius:50%}
+body.mq #rk .ring{width:32px;height:32px;background:conic-gradient(var(--honey,#e9b949) calc(var(--p,0)*1%),rgba(255,250,240,.35) 0);box-shadow:0 2px 8px rgba(18,26,43,.28)}
+body.mq #rk .ring b{width:27px;height:27px;font:600 13px/1 var(--serif);background:radial-gradient(circle at 35% 30%,#2c3650,#161c2b 72%);color:#fbf5ea}
+body.mq .money{padding-left:0}
+body.mq .money b{font:600 25px/1 var(--serif);letter-spacing:.005em;color:var(--sky-ink);text-shadow:var(--sky-sh)}
+body.mq .money small{font:600 11.5px/1 var(--pf);letter-spacing:.04em;color:rgba(255,250,240,.94);text-shadow:var(--sky-sh);margin-top:5px}
+body.mq .money small .bt .lic{color:#fde7b0}
+body.mq #dn{color:#fde7b0;filter:drop-shadow(0 1px 1px rgba(18,26,43,.4))}
+body.mq #ctBar{background:rgba(var(--scnD),.32);border-radius:20px;box-shadow:inset 0 0 0 1px rgba(255,250,240,.3);backdrop-filter:blur(10px) saturate(140%);-webkit-backdrop-filter:blur(10px) saturate(140%);color:var(--sky-ink);text-shadow:0 1px 1px rgba(18,26,43,.35);height:34px;padding:0 11px!important;font:600 12.5px/1 var(--pf)}
+body.mq #ctBar .lic{color:var(--sky-ink);filter:drop-shadow(0 1px 1px rgba(18,26,43,.4))}
+body.mq #ctStrip{left:12px;right:12px;bottom:4px;height:2px;background:rgba(255,250,240,.35)}
+body.mq #ctBar.ready{background:var(--coral,#ee7b5b);text-shadow:none;box-shadow:0 3px 10px rgba(18,26,43,.25)}
+body.mq #muBtn{border-radius:50%;background:none;box-shadow:none}
+body.mq #muBtn .lic{width:20px;height:20px;color:var(--sky-ink);filter:drop-shadow(0 1px 1.5px rgba(18,26,43,.45))}
+body.mq #muBtn.off .lic{color:var(--sky-ink);opacity:.55}
+body.mq #muBtn.off::after{left:9px;right:9px;top:17px;height:1.6px;background:var(--sky-ink);transform:rotate(-40deg);box-shadow:var(--sky-sh)}
+body.mq #top.tier{animation:none}
+body.mq #top.tier .money b{animation:mqTier 1.1s ease-out}
+@keyframes mqTier{25%{text-shadow:0 0 18px rgba(253,231,176,.95),0 1px 1px rgba(18,26,43,.45)}}
+body.mq .bn{top:calc(var(--st) + 56px)}
+body.mq #toast{top:calc(var(--st) + 58px + var(--bnH,0px));background:rgba(var(--scnD),.55);color:var(--sky-ink);border:1px solid rgba(255,250,240,.3);text-shadow:0 1px 1px rgba(18,26,43,.35);backdrop-filter:blur(14px) saturate(150%);-webkit-backdrop-filter:blur(14px) saturate(150%);box-shadow:0 6px 18px rgba(18,26,43,.2)}
+body.mq #sheetBg[style*=block]~#toast{top:calc(var(--st) + 58px)}
+body.mq #toast .lic,body.mq #toast svg{color:#fde7b0}
+body.mq #toast small,body.mq #toast b{color:inherit}
+body.mq #hint{background:rgba(var(--scnD),.5);color:var(--sky-ink);border:1px solid rgba(255,250,240,.28);text-shadow:0 1px 1px rgba(18,26,43,.35);backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%);box-shadow:0 4px 14px rgba(18,26,43,.18);bottom:calc(var(--sb) + 96px)}
+body.mq #hint::before{background:#fde7b0}
+
+/* ---------- tutoriel : Camille parle sur une carte de verre teinté, « Passer » à droite ---------- */
+body.mq #goal.glass{top:calc(var(--st) + 56px);background:rgba(var(--scnD),.5);border:1px solid rgba(255,250,240,.34);color:var(--sky-ink);box-shadow:0 4px 14px rgba(18,26,43,.18);backdrop-filter:blur(12px) saturate(140%);-webkit-backdrop-filter:blur(12px) saturate(140%)}
+body.mq #goal b{color:var(--sky-ink);text-shadow:0 1px 1px rgba(18,26,43,.35)}
+body.mq #goal small,body.mq #goal.tuto small{color:#fde7b0}
+body.mq #goal .eta{color:#fde7b0}
+body.mq #goal.rdy .eta{color:var(--ink);background:#fde7b0;border-radius:10px;padding:4px 9px;font-weight:700;text-shadow:none}
+body.u72tuto #goal{left:calc(var(--sl) + 8px);right:calc(var(--sr) + 8px);width:auto;max-width:544px;margin:0 auto;transform:none;min-height:44px;padding:6px 12px 7px 7px;gap:9px;border-radius:18px;align-items:flex-start;animation:u72in .4s var(--ease,ease-out)}
+body.u72tuto #goal:active{transform:scale(.985)}
+body.u72tuto #goal .tx{flex:1}
+body.u72tuto #goal b{font-size:12.5px;line-height:16px}
+body.u72tuto #goal small{font-size:9.5px;line-height:18px;padding-right:44px}
+body.u72tuto #goal .eta{position:absolute;right:9px;top:5px;line-height:1}
+body.u72tuto #goal.rdy .eta{padding:3px 9px}
+@keyframes u72in{from{opacity:0;transform:translateY(-6px)}}
+#goal .who{position:relative;overflow:hidden}
+#goal .who.pt{width:34px;height:34px;color:transparent;background:#f3e7cf;box-shadow:0 0 0 1.5px #fde7b0,0 2px 6px rgba(18,26,43,.3)}
+#goal .who canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+#tutoSkip{position:fixed;left:calc(var(--sl) + 10px);top:calc(var(--st) + 120px);z-index:6;display:none;height:32px;min-width:64px;padding:0 12px;border:0;border-radius:16px;
+ background:rgba(var(--scnD),.3);color:rgba(255,250,240,.92);font:600 12px/1 var(--pf);letter-spacing:.02em;text-shadow:0 1px 1px rgba(18,26,43,.4);
+ box-shadow:inset 0 0 0 1px rgba(255,250,240,.3);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);cursor:pointer}
+body.u72tuto #tutoSkip{display:block}
+#tutoSkip:active{transform:scale(.96)}
+/* la cible du tutoriel : objet du décor qui luit (le halo du monde reste celui de v7.1) */
+body.mq #nav button.u7tg{animation:none}
+body.mq #nav button.u7tg .obj{animation:u72tg 1.6s ease-in-out infinite}
+@keyframes u72tg{50%{filter:drop-shadow(0 3px 3px rgba(18,26,43,.28)) drop-shadow(0 0 7px rgba(253,214,120,.95));transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){body.mq #nav button.u7tg .obj{animation:none;filter:drop-shadow(0 0 6px rgba(253,214,120,.95))}}
+
+/* ---------- BAS : plus de barre, des objets posés sur le décor ---------- */
+body.mq #nav.glass{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;gap:4px;justify-content:space-evenly;bottom:calc(var(--sb) + 2px);border-radius:0}
+body.mq #nav::before{content:'';position:fixed;left:0;right:0;bottom:0;height:calc(var(--sb) + 96px);pointer-events:none;z-index:-1;
+ background:linear-gradient(0deg,rgba(var(--scnD),.62),rgba(var(--scnD),.3) 50%,rgba(var(--scnD),0))}
+body.mq #nav button{flex:0 1 66px;background:none!important;box-shadow:none!important;color:var(--sky-ink)!important;height:72px;justify-content:flex-end;gap:2px;padding:0;border-radius:10px}
+body.mq #nav button:active{transform:none}
+body.mq #nav button>.lic{display:none}
+body.mq #nav small{display:none}
+body.mq #modeChip::after{display:none}
+body.mq #nav .dot{top:4px;right:calc(50% - 21px);box-shadow:0 0 0 1.5px rgba(255,250,240,.9),0 0 8px rgba(238,123,91,.6)}
+.obj{display:none}
+body.mqB .obj{display:block;width:46px;height:46px;flex:none;overflow:visible;filter:drop-shadow(0 3px 3px rgba(18,26,43,.28));transition:transform .12s}
+body.mqB #nav b{display:block;font:600 10.5px/1 var(--pf);letter-spacing:.04em;color:var(--ink,#1d2433);background:linear-gradient(180deg,#fbf6ec,#efe4d0);
+ padding:3.5px 7px 3px;border-radius:5px;border:1px solid rgba(185,138,37,.55);box-shadow:0 2px 5px rgba(18,26,43,.25),inset 0 1px 0 #fff;white-space:nowrap;text-shadow:none}
+body.mqB #modeChip{flex:0 1 66px!important;background:none!important;gap:2px!important;color:var(--ink)!important}
+body.mqB #modeChip small{display:block!important;order:2;font:600 10.5px/1 var(--pf);letter-spacing:.04em;text-transform:none;color:var(--ink,#1d2433);background:linear-gradient(180deg,#fbf6ec,#efe4d0);padding:3.5px 7px 3px;border-radius:5px;border:1px solid rgba(185,138,37,.55);box-shadow:0 2px 5px rgba(18,26,43,.25),inset 0 1px 0 #fff}
+body.mqB #modeChip .obj{order:0}
+body.mqB #modeChip b{position:absolute;left:50%;top:auto;bottom:31px;transform:translateX(-50%) rotate(-3deg);font:700 13px/1 var(--serif);color:#5a3b1c!important;text-shadow:0 1px 0 rgba(255,236,200,.5);background:none;border:0;box-shadow:none;padding:0;white-space:nowrap}
+body.mqB #nav button:active .obj{transform:translateY(1px) scale(.96)}
+/* lingots : petite étiquette sur l'auvent du kiosque */
+body.mqB #nav small.u72ing{display:flex!important;position:absolute;top:2px;left:calc(50% - 28px);height:15px;padding:0 4px 0 2px;gap:1px;align-items:center;border-radius:8px;
+ background:linear-gradient(180deg,#26304a,#161c2b);color:#fde7b0;font:700 9.5px/1 var(--pf);box-shadow:0 1px 3px rgba(18,26,43,.35),inset 0 0 0 1px rgba(233,185,73,.45);max-width:none;z-index:1}
+body.mqB #nav small.u72ing .ing{width:11px;height:11px}
+@media (max-width:374px){
+ body.mqB #nav b,body.mqB #modeChip small{font-size:9.5px;padding:3px 5px 2.5px;letter-spacing:.02em}
+ body.mqB .obj{width:40px;height:40px}
+ body.mqB #nav button{height:66px}
+ body.mqB #modeChip b{bottom:28px;font-size:12px}
+ body.mqB #nav small.u72ing{left:calc(50% - 26px)}
+ body.mq .money b{font-size:22px}
+ body.mq #ctBar{font-size:11.5px;gap:4px;padding:0 9px!important}
+ body.mq #top.glass{gap:6px}
+ #tutoSkip{min-width:58px;padding:0 9px}
+ #goal .who.pt{width:30px;height:30px}}
+
+/* ---------- feuilles : verre teinté de la couleur de la scène ---------- */
+body.mq #sheetBg{background:linear-gradient(180deg,rgba(var(--scnD),.10),rgba(var(--scnD),.30));backdrop-filter:blur(2px) saturate(120%);-webkit-backdrop-filter:blur(2px) saturate(120%)}
+body.mq #sheet,body.mq #sheet.doc,body.mq #sheet.doc.paper{--pap:rgba(250,246,238,.58);
+ background:linear-gradient(180deg,rgba(var(--scn),.40) 0,rgba(248,243,233,.76) 190px,rgba(248,243,233,.88));
+ backdrop-filter:blur(26px) saturate(165%);-webkit-backdrop-filter:blur(26px) saturate(165%);
+ border-top:1px solid rgba(255,255,255,.75);box-shadow:0 -10px 34px rgba(18,26,43,.22),inset 0 1px 0 rgba(255,255,255,.7)}
+body.mq.nt #sheet,body.mq.nt #sheet.doc,body.mq.nt #sheet.doc.paper{background:linear-gradient(180deg,rgba(var(--scn),.46) 0,rgba(246,240,228,.84) 190px,rgba(246,240,228,.92))}
+body.mq #sheet .d-h{background:linear-gradient(180deg,rgba(248,243,233,.5),rgba(248,243,233,.32))!important;backdrop-filter:blur(18px) saturate(160%)!important;-webkit-backdrop-filter:blur(18px) saturate(160%)!important;box-shadow:none!important;border-bottom-color:rgba(29,36,51,.2)!important}
+body.mq #sheet .d-h h2,body.mq #sheet h2{font-family:var(--serif)}
+body.mq #sheet .d-h{margin-left:-14px;margin-right:-14px;padding-left:14px;padding-right:14px}
+body.mq #mny,body.mq #rkN{font-family:var(--serif)}
+body.mq .money small{font-family:var(--pf)}
+#tutoSkip{font-size:11.5px}
 </style>
 <!-- PWA (heli-tycoon-pwa/build.py) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -1363,7 +1625,7 @@ body{background:#121a2b}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="5e6be5767e02">
+<meta name="ht-build" content="f20fde5768a4">
 <script id="ht-pwa">
 /* PWA (ajouté par heli-tycoon-pwa/build.py) : service worker, stockage persistant, bandeau de mise à jour. */
 (function(){
@@ -1390,7 +1652,7 @@ body{background:#121a2b}
 })();
 </script>
 </head>
-<body>
+<body class="mq mqB" data-base="0">
 <svg id="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
  <defs>
   <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe7b0"/><stop offset=".45" stop-color="#e9b949"/><stop offset="1" stop-color="#b98a25"/></linearGradient>
@@ -1487,11 +1749,11 @@ body{background:#121a2b}
 <div id="ev" class="glass bn" role="status" aria-live="polite"></div>
 <div id="wx" class="glass bn" role="status" aria-live="polite"></div>
 <nav id="nav" class="glass">
-  <button id="modeChip" aria-label="Quantité d'achat : ×1"><small>Achat</small><b id="modeV">×1</b></button>
-  <button data-nav="map"><svg class="lic" aria-hidden="true"><use href="#l-map"/></svg><b>Carte</b><small><span id="navMap">Côte d'Azur</span></small><span class="dot"></span></button>
-  <button data-nav="pres"><svg class="lic" aria-hidden="true"><use href="#l-expand"/></svg><b>Agrandir</b><small><span id="navPres">×1</span></small><span class="dot"></span></button>
-  <button data-nav="ach" aria-label="Carnet de bord : brief, équipe, journal, album, succès"><svg class="lic" aria-hidden="true"><use href="#l-log"/></svg><b>Carnet</b><small><span id="navAch">0</span></small><span class="dot"></span></button>
-  <button data-nav="shop"><svg class="lic" aria-hidden="true"><use href="#l-shop"/></svg><b>Boutique</b><small><svg class="ing" aria-hidden="true"><use href="#i-bar"/></svg><span id="navIng">0</span></small><span class="dot"></span></button>
+  <button id="modeChip" aria-label="Quantité d'achat : ×1"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="17" ry="2.6" fill="rgba(18,26,43,.25)"/><rect x="8" y="12" width="32" height="32" rx="2.5" fill="#b98352"/><rect x="8" y="12" width="32" height="32" rx="2.5" fill="none" stroke="#7a4f2a" stroke-width="1.4"/><path d="M8 19.5h32M8 36.5h32" stroke="#8c5d34" stroke-width="1.2"/><rect x="10.5" y="20.5" width="27" height="15" fill="#d6a86f"/><path d="M11 14.5h26" stroke="#e2bd8a" stroke-width="1" opacity=".7"/></svg><small>Achat</small><b id="modeV">×1</b></button>
+  <button data-nav="map" aria-label="Carte des bases"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="13" ry="2.4" fill="rgba(18,26,43,.25)"/><rect x="22.4" y="6" width="3.2" height="39" rx="1" fill="#7a4f2a"/><circle cx="24" cy="6" r="2.2" fill="#e9b949"/><path d="M9 11h24l5 4.5-5 4.5H9z" fill="#f6efe3" stroke="#b98a25" stroke-width="1.2" stroke-linejoin="round"/><path d="M13 15.5h14" stroke="#1d2433" stroke-width="1.4" stroke-linecap="round" opacity=".55"/><path d="M40 24H16l-5 4.5 5 4.5h24z" fill="#ee7b5b" stroke="#b5573a" stroke-width="1.2" stroke-linejoin="round"/><path d="M19 28.5h15" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".8"/></svg><svg class="lic" aria-hidden="true"><use href="#l-map"/></svg><b>Carte</b><small><span id="navMap">Côte d'Azur</span></small><span class="dot"></span></button>
+  <button data-nav="pres" aria-label="Agrandir la base"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="20" ry="2.6" fill="rgba(18,26,43,.25)"/><path d="M4 44V29C4 18 13 11 24 11s20 7 20 18v15z" fill="#cfc6b8"/><path d="M4 44V29C4 18 13 11 24 11s20 7 20 18v15" fill="none" stroke="#8d8477" stroke-width="1.3"/><path d="M11 17.5 14 44M24 11v33M37 17.5 34 44" stroke="#b3a998" stroke-width="1"/><rect x="13" y="27" width="22" height="17" rx="1" fill="#2a3245"/><path d="M13 31.5h22M13 36h22M13 40.5h22" stroke="#e9b949" stroke-width="1.1" opacity=".75"/><path d="M24 20.5v-6M21 17l3-3 3 3" stroke="#ee7b5b" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="lic" aria-hidden="true"><use href="#l-expand"/></svg><b>Agrandir</b><small><span id="navPres">×1</span></small><span class="dot"></span></button>
+  <button data-nav="ach" aria-label="Carnet de bord : brief, équipe, journal, album, succès"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="11" ry="2.4" fill="rgba(18,26,43,.25)"/><rect x="21.6" y="27" width="4.8" height="18" fill="#7a4f2a"/><path d="M10 29V18a8 8 0 0 1 8-8h14a7 7 0 0 1 7 7v12z" fill="#e9b949"/><path d="M10 29V18a8 8 0 0 1 8-8h14a7 7 0 0 1 7 7v12z" fill="none" stroke="#a87a1e" stroke-width="1.3"/><path d="M18 10a8 8 0 0 1 8 8v11" fill="none" stroke="#a87a1e" stroke-width="1.2"/><rect x="13" y="19" width="10" height="2.2" rx="1.1" fill="#1d2433" opacity=".6"/><path d="M36 22V8" stroke="#1d2433" stroke-width="1.6" stroke-linecap="round"/><path d="M36 8h7.5v5H36z" fill="#ee7b5b"/></svg><svg class="lic" aria-hidden="true"><use href="#l-log"/></svg><b>Carnet</b><small><span id="navAch">0</span></small><span class="dot"></span></button>
+  <button data-nav="shop" aria-label="Boutique"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="18" ry="2.6" fill="rgba(18,26,43,.25)"/><rect x="9" y="22" width="30" height="22" fill="#f6efe3" stroke="#b9ad97" stroke-width="1.1"/><rect x="13" y="26" width="13" height="9" fill="#fde7b0"/><path d="M13 30.5h13M19.5 26v9" stroke="#e9b949" stroke-width="1"/><rect x="29" y="28" width="7" height="16" fill="#3f6b55"/><path d="M5 13 24 5l19 8z" fill="#1d2433"/><path d="M6 13h36v6.5c-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0z" fill="#f6efe3"/><path d="M6 13h6v6.5c-1.5 2-4.5 2-6 0zM18 13h6v6.5c-1.5 2-4.5 2-6 0zM30 13h6v6.5c-1.5 2-4.5 2-6 0z" fill="#ee7b5b"/></svg><svg class="lic" aria-hidden="true"><use href="#l-shop"/></svg><b>Boutique</b><small class="u72ing"><svg class="ing" aria-hidden="true"><use href="#i-bar"/></svg><span id="navIng">0</span></small><span class="dot"></span></button>
 </nav>
 <div id="sheetBg"></div>
 <div id="sheet"></div>
@@ -1504,6 +1766,7 @@ body{background:#121a2b}
 </div>
 <div id="ret" class="glass bn" role="status" aria-live="polite"><svg class="lic" aria-hidden="true"><use href="#l-moon"/></svg><div class="tx" id="retT"><small id="retL">Pendant ton absence</small><b id="retV">0 €</b><small id="retD"></small></div><button id="retC" class="a">Encaisser</button><div id="retX" class="rx"></div></div>
 <button id="goal" class="glass" aria-live="polite"></button>
+<button id="tutoSkip" type="button" aria-label="Passer le tutoriel">Passer</button>
 <div id="toast" role="status"></div>
 <script id="ht-cap">window.HT_SRC=document.documentElement.outerHTML</script>
 <script src="game.js"></script>
@@ -1589,7 +1852,7 @@ function tPush(it){const now=performance.now();
  if(tCur&&now<tEnd){
   if(tCur.m===it.m&&!it.ing){tEnd=now+2600;return}                                     // doublon : on prolonge
   if(it.ing&&tCur.ing&&tIng(it.k)&&tIng(tCur.k)){tCur.ing+=it.ing;if(it.k==='rank'){tCur.k='rank';tCur.m=it.m}tDraw(tCur,false);tEnd=now+2600;return}
-  if(now-tAt<900&&tCur.pri>=it.pri){if(tPend&&tMerge([tPend],it))return;tPend=it;return}}
+  if(now-tAt<(tCur.pri>=3&&it.pri<3?2000:900)&&tCur.pri>=it.pri){if(tPend&&tMerge([tPend],it))return;tPend=it;return}}
  tShow(it)}
 function tShow(it){tCur=it;tAt=performance.now();tEnd=tAt+2600;if(tPend===it)tPend=null;tDraw(it,true)}
 function tDraw(it,anim){const e=$('toast'),tx=it.m+(it.ing?' · +'+(it.short?it.ing:lg(it.ing)):'');e.innerHTML=LI(it.ic||toastIcon(tx))+'<span class="tx"></span>'+(it.short&&it.ing?'<svg class="ing" aria-label="lingots"><use href="#i-bar"/></svg>':'');e.querySelector('.tx').textContent=tx;e.classList.toggle('gr',(it.lv||0)>=3);if(anim){e.classList.remove('show');void e.offsetWidth}e.classList.add('show')}
@@ -1600,7 +1863,7 @@ function toastTick(){const now=performance.now(),e=$('toast');
  if(tCur&&tCur.base!=null&&tCur.base!==S.cur)tEnd=0;                                    // « Direction X » périmé dès que la base change
  if(tPend&&((tPend.base!=null&&tPend.base!==S.cur)||now-tPend.t>4000))tPend=null;
  if(tCur&&now>=tEnd){tCur=null;e.classList.remove('show')}
- if(tPend&&(!tCur||now-tAt>=900))tShow(tPend)}
+ if(tPend&&(!tCur||now-tAt>=(tCur.pri>=3&&tPend.pri<3?2000:900)))tShow(tPend)}
 // jamais d'∞ : un montant reste toujours fini (sinon JSON l'écrirait null et la caisse serait perdue au rechargement)
 const MAXN=Number.MAX_VALUE,finN=x=>x<MAXN?(x>-MAXN?x:-MAXN):x===x?MAXN:0;
 function addCash(b,g){g=finN(+g||0);b.cash=finN(b.cash+g);b.earned=finN(b.earned+g);S.life=finN(S.life+g)}
@@ -1625,7 +1888,7 @@ function doBuy(kind,i,quiet){lastAct=performance.now();const b=B(),lv0=lvOf(kind
  if(hold)hold.tot=(hold.tot||0)+n;
  return n}
 function btnAt(x,y){const b=B(),L=G.layout(W,b);for(const r of L.rows){if(!r.locked&&inBtn(x,y,r.btn,r.mgr))return{kind:'r',i:r.i}}
- if(inBtn(x,y,L.shuttle.btn,L.shuttle.mgr))return{kind:'s',i:0};if(inBtn(x,y,L.term.btn,L.term.mgr))return{kind:'t',i:0};return null}
+ if(!(G.CFG&&G.CFG.noBus)&&inBtn(x,y,L.shuttle.btn,L.shuttle.mgr))return{kind:'s',i:0};if(inBtn(x,y,L.term.btn,L.term.mgr))return{kind:'t',i:0};return null}
 let hold=null,holdUsed=0,tapCb=0,tapCt=0; // tapCb : touchers « rush » enchaînés (son de collecte en chaîne)
 // achat maintenu : première répétition à 550 ms, annulé si le doigt bouge de plus de 8 px
 world.addEventListener('pointerdown',e=>{const x=e.clientX,y=e.clientY-WT+world.scrollTop,t=btnAt(x,y);if(!t)return;holdUsed=0;
@@ -1637,7 +1900,7 @@ function stopHold(){if(hold){clearTimeout(hold.tm);if(holdUsed&&hold.tot>1)au('b
 world.addEventListener('scroll',()=>{if(hold&&!holdUsed)stopHold()},{passive:true});
 // objets du décor liés aux événements (drone, débris, voyant…) : HTR.pick d'abord, puis HTG.evAct (tant qu'ils existent)
 // HTR.pick prend des coordonnées monde (y avec le défilement) ; l'objet renvoyé ({kind:'ev', id:uid, act, i}) part tel quel vers HTG.evAct
-function pickTap(x,y,sy){if(!R||typeof R.pick!=='function')return false;let p=null;try{p=R.pick(x,y)}catch(e){p=null}if(!p||!p.act)return false;
+function pickTap(x,y,sy){if(!R||typeof R.pick!=='function')return false;let p=null;try{p=R.pick(x,y)}catch(e){p=null}if(p&&p.kind&&p.kind!=='ev'&&u7Pick(p,x,sy))return true;if(!p||!p.act)return false;
  let r=false;try{r=fn('evAct')?(p.kind==='ev'?G.evAct(S,p,Date.now()):G.evAct(S,p.act,Date.now(),p.i)):false}catch(e){r=false}
  if(r&&r.ok!==false){try{R.burst&&R.burst(x,y,'sparkle')}catch(e){}fxUI();bnUpd();save()}
  return true}
@@ -1652,9 +1915,9 @@ world.addEventListener('click',e=>{const x=e.clientX,sy=e.clientY-WT,y=sy+world.
   // nom peint de la ligne : sa fiche (production, goulot, chef) dès que la ligne n'attend plus un tap pour décoller
   if(r.info&&inR(x,y,r.info,4)&&(b.mr[r.i]||S.pt>60)){openSheet('r',r.i);return}
   const tr=G.tapStage(S,'r',r.i);if(tr){if(tr==='rush'){const nw=performance.now();tapCb=nw-tapCt<1500?tapCb+1:1;tapCt=nw;if(tapCb>1&&A&&typeof A.combo==='function')au('combo',tapCb);else snd('tap')}else snd('takeoff');S.taps++;if(tr==='rush'&&R.text)R.text(x,y,'+8 %','#ffe066',false)}return}
- if(L.shuttle.mx&&inR(x,y,L.shuttle.mx,6)&&mxTapOk(MXK)){mxTap(MXK,L.shuttle.mx);return}
- if(inC(x,y,L.shuttle.mgr)){mgrTap('s');return}
- if(inBtn(x,y,L.shuttle.btn,L.shuttle.mgr)){if(!holdUsed)doBuy('s',0);holdUsed=0;return}
+ if(!(G.CFG&&G.CFG.noBus)){if(L.shuttle.mx&&inR(x,y,L.shuttle.mx,6)&&mxTapOk(MXK)){mxTap(MXK,L.shuttle.mx);return}
+ if(inC(x,y,L.shuttle.mgr)){mgrTap('s');return}}
+ if(!(G.CFG&&G.CFG.noBus)&&inBtn(x,y,L.shuttle.btn,L.shuttle.mgr)){if(!holdUsed)doBuy('s',0);holdUsed=0;return}
  if(inC(x,y,L.term.mgr)){mgrTap('t');return}
  if(inBtn(x,y,L.term.btn,L.term.mgr)){if(!holdUsed)doBuy('t',0);holdUsed=0;return}
  if(y<L.head&&x<W*.36){if(G.tapStage(S,'s')){sndOr('bus_go','tap');S.taps++}return}
@@ -1696,11 +1959,11 @@ function stageSheet(){const b=B(),{kind,i}=sel,lv=kind==='r'?b.rl[i]:kind==='s'?
  ${bott?'<div class="card bad"><b style="color:var(--red)">C\'est ton goulot d\'étranglement</b><div class="sub">C\'est l\'étape la plus lente de ta chaîne : l\'améliorer augmente directement tes revenus.</div></div>':''}
  <div class="card"><div class="grid">${stats}</div>${tier}</div>
  <div class="seg">${[1,10,50,'max'].map(m=>`<button data-mode="${m}" class="${mode==m?'act':''}">${m==='max'?'Max':'×'+m}</button>`).join('')}</div>
- <div class="btns"><button class="b ${nt&&lv+n>=nt?'gold':''}" data-lvl ${n<=0||b.cash<cost?'disabled':''}>${n<=0?'Niveau max':'Améliorer ×'+n}${n>0?`<small>${eur(cost)}</small>`:''}</button></div>${away}${mgr}`}
+ <div class="btns"><button class="b ${nt&&lv+n>=nt?'gold':''}" data-lvl ${n<=0||b.cash<cost?'disabled':''}>${n<=0?'Niveau max':'Améliorer ×'+n}${n>0?`<small>${eur(cost)}</small>`:''}</button></div>${away}${mgr}${u7StageExtra(kind,i)}`}
 // ---------- pages « dossier » (Agrandir, Succès, Boutique) : documents et équipements d'aérodrome ----------
 // LV : valeur vivante, mise à jour sur place (pas de reconstruction de la page à chaque seconde)
 const LV=t=>`<span data-l>${t}</span>`;
-const DOC=k=>k==='pres'||k==='ach'||k==='shop';
+const DOC=k=>k==='pres'||k==='ach'||k==='shop'||['snd','fleet','bus','crewc','boss'].includes(k);
 const p2=n=>String(n).padStart(2,'0');
 // en-tête : panneau d'aérodrome (emplacement noir/jaune + indication jaune/noir)
 const DH=(sign,loc,extra='')=>`<div class="d-h"><div class="d-sg"><b>${sign}</b>${loc?`<span>${loc}</span>`:''}</div>${extra}<button class="d-x" data-close aria-label="Fermer">${LI('close')}</button></div>`;
@@ -1714,9 +1977,9 @@ function presMulT(p,b=B()){
  const lg=p*Math.log10(C.pMul||5);return'×'+(lg<15?fmt(Math.round(10**lg)):fmtLog(lg))}
 // Agrandir : quatre onglets de classeur en tête de page (Extension, Carnet technique, Vol de nuit, Concession), plus rien d'enterré en bas
 let presTab='ext';
-function presTabs(b){const t=[['ext','Extension']];if(mxArr(b))t.push(['mx','Entretien']);if(nkOf(S.cur)!=null)t.push(['nuit','Nuit']);if(gCall('canConcede')||licOn())t.push(['cons','Concession']);return t}
+function presTabs(b){const t=[['ext','Extension']];if(gCall('canConcede')||licOn())t.push(['cons','Concession']);return t}
 function presDue(b){const a=mxArr(b);return!!(a&&!mxBusy(a)&&a.some(x=>x&&x.due))}
-function presPick(){const b=B(),t=presTabs(b).map(x=>x[0]);presTab=extPend()>0||b.cash>=G.presCost(b)?'ext':t.includes('cons')?'cons':t.includes('mx')&&presDue(b)?'mx':'ext'}
+function presPick(){const b=B(),t=presTabs(b).map(x=>x[0]);presTab=extPend()>0||b.cash>=G.presCost(b)?'ext':t.includes('cons')&&(!!gCall('canConcede')||licCanAny())?'cons':'ext'}
 function presSheet(){const b=B(),pc=G.presCost(b),ok=b.cash>=pc,mr=G.maxRoutes(b),nm=G.BASES[b.k].n,pct=Math.min(100,Math.floor(b.cash/pc*100)),tabs=presTabs(b);
  if(!tabs.some(x=>x[0]===presTab))presTab='ext';
  let h=DH('Agrandir',esc(nm));
@@ -1724,16 +1987,7 @@ function presSheet(){const b=B(),pc=G.presCost(b),ok=b.cash>=pc,mr=G.maxRoutes(b
  if(presTab==='mx')return h+mxSec(b);
  if(presTab==='nuit')return h+nightSec(b);
  if(presTab==='cons')return h+consSec();
- return h+extSec(b,'pick')+`<div class="d-brd">${RV}
-  <div class="r1"><span>Phase</span><b>${b.pres} → ${b.pres+1}</b></div>
-  <div class="r2"><span class="o">${presMulT(b.pres)}</span><span class="ar">→</span><b>${presMulT(b.pres+1)}</b></div>
-  <div class="r3"><div><span>Coût</span><b>${eur(pc)}</b></div><div><span>Caisse</span><b>${LV(eur(b.cash))}</b></div><div><span>Financé</span><b>${LV(pct<1&&b.cash>0?'&lt;'+NB+'1 %':pct+' %')}</b></div></div>
- </div>
- ${ok?HOLD('pre','Lancer l\'extension','Maintenir pour confirmer'):`<button class="cta" disabled>Encore un peu de patience<small>Reste ${LV(eur(pc-b.cash))}</small></button>`}
- <table class="d-t d-kv"><tbody>
- <tr><th>Lignes max.</th><td>${mr}${mr<10?' → '+(mr+1):''}</td></tr>
- <tr><th>Remis à zéro</th><td class="p">Niveaux et caisse</td></tr>
- <tr><th>Conservé</th><td class="p">Chefs du minibus, de l'accueil et de la ligne 1 · plans d'extension · autres bases · lingots · rang</td></tr></tbody></table>${extSec(b,'have')}${baseSec(b)}`}
+ return h+extSec(b,'pick')+u7Pres(b)+`${extSec(b,'have')}${baseSec(b)}`}
 const HOLD=(k,label,sub,cls='')=>`<button class="cta ${cls}" data-hold="${k}"><svg class="hr" viewBox="0 0 24 24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9"/><circle class="fg" cx="12" cy="12" r="9"/></svg><span class="lbl">${label}<small>${sub}</small></span></button>`;
 const fn=f=>typeof G[f]==='function';
 function gCall(f,...a){try{return fn(f)?G[f](S,...a):undefined}catch(e){return undefined}}
@@ -1754,14 +2008,14 @@ function mapSheet(){const nextK=S.bases.findIndex(x=>!x.open),rich=S.bases.filte
   return`<div class="card dim"><div class="base"><span class="bi lk">${I('lock')}</span><div style="flex:1"><b>${nm}</b><div class="sub">Ouvre d'abord la base précédente</div></div></div></div>`}).join('')}
 const ACH=[
  ['lv10','Ligne 1 au niveau 10',s=>s.bases[0].rl[0]>=10],['m1','Embaucher ton premier chef',s=>s.bases.some(b=>b.mr.some(x=>x))],['o2','Ouvrir une 2e ligne',s=>s.bases.some(b=>G.openRoutes(b)>=2)],
- ['auto','Minibus et accueil automatisés',s=>s.bases.some(b=>b.ms&&b.mt)],['lv25','Une ligne au niveau 25',s=>s.bases.some(b=>b.rl.some(x=>x>=25))],['g1','Attraper un client VIP doré',s=>s.gold>=1],
+ ['auto',(G.CFG&&G.CFG.noBus)?'Ligne et accueil automatisés':'Minibus et accueil automatisés',s=>s.bases.some(b=>(G.CFG&&G.CFG.noBus)?(b.mr[0]&&b.mt):(b.ms&&b.mt))],['lv25','Une ligne au niveau 25',s=>s.bases.some(b=>b.rl.some(x=>x>=25))],['g1','Attraper un client VIP doré',s=>s.gold>=1],
  ['o5','5 lignes ouvertes',s=>s.bases.some(b=>G.openRoutes(b)>=5)],['c1m','Gagner 1 M € au total',s=>s.life>=1e6],['full','Une base entièrement automatisée',s=>s.bases.some(b=>G.fullyManaged(b)&&G.openRoutes(b)>=3)],
  ['p1','Premier agrandissement',s=>s.bases.some(b=>b.pres>=1)],['lv100','Une ligne au niveau 100',s=>s.bases.some(b=>b.rl.some(x=>x>=100))],['c1b','Gagner 1 Md € au total',s=>s.life>=1e9],
  ['p3','Agrandir 3 fois une base',s=>s.bases.some(b=>b.pres>=3)],['b2','Ouvrir la base des Alpes',s=>s.bases[1].open],['g10','10 clients VIP dorés',s=>s.gold>=10],['o10','10 lignes dans une base',s=>s.bases.some(b=>G.openRoutes(b)>=10)],
  ['lv200','Une ligne au niveau 200',s=>s.bases.some(b=>b.rl.some(x=>x>=200))],['b3','Ouvrir Dubaï',s=>s.bases[2].open],['d7','Revenir 7 jours de suite',s=>s.streak>=7],['b4','Ouvrir la Mer du Nord',s=>s.bases[3].open],
  ['lv400','Une ligne au niveau 400',s=>s.bases.some(b=>b.rl.some(x=>x>=400))],['b5','Ouvrir la Patagonie',s=>s.bases[4].open],['b6','Ouvrir l\'Himalaya',s=>s.bases[5].open],['lv800','Une ligne au niveau 800',s=>s.bases.some(b=>b.rl.some(x=>x>=800))]];
 function achSec(){const n=Object.keys(S.ach).length;
- return`<table class="d-tot"><tbody><tr><td><span>Entrées visées</span><b>${n}<small> / ${ACH.length}</small></b></td><td><span>Bonus revenus</span><b>+${n*2} %</b></td><td><span>Par entrée</span><b>+2 % · ${ingH(C.ingAch)}</b></td></tr></tbody></table>
+ return u7ChalSec()+`<table class="d-tot"><tbody><tr><td><span>Entrées visées</span><b>${n}<small> / ${ACH.length}</small></b></td><td><span>Bonus revenus</span><b>+${n*2} %</b></td><td><span>Par entrée</span><b>+2 % · ${ingH(C.ingAch)}</b></td></tr></tbody></table>
  ${DSEC('01','Entrées',n+' / '+ACH.length)}
  <table class="d-t d-log"><thead><tr><th>N°</th><th>Entrée</th><th class="n">Visa</th></tr></thead><tbody>
  ${ACH.map((a,k)=>{const ok=S.ach[a[0]];return`<tr class="${ok?'ok':''}"><td class="no">${p2(k+1)}</td><td>${a[1]}</td><td class="n">${ok?`<span class="stp s${k%3}">Visé</span>`:'<span class="op">—</span>'}</td></tr>`}).join('')}
@@ -1770,10 +2024,7 @@ function achSec(){const n=Object.keys(S.ach).length;
  ${DSEC('03','Totaux')}
  <table class="d-t d-kv"><tbody>
  <tr><th>Total encaissé</th><td>${LV(eur(S.life))}</td></tr><tr><th>Clients VIP</th><td>${fmt(S.gold)}</td></tr><tr><th>Touches</th><td>${LV(fmt(S.taps))}</td></tr><tr><th>Série de jours</th><td>${S.streak}</td></tr></tbody></table>
- ${DSEC('04','Réglages')}
- <table class="d-t d-kv d-set"><tbody>
- <tr><th>Musique</th><td><button class="d-tg ${S.mus?'on':''}" data-mus aria-pressed="${!!S.mus}">${S.mus?'Activée':'Coupée'}</button></td></tr>
- <tr><th>Sons</th><td><button class="d-tg ${S.snd?'on':''}" data-snd aria-pressed="${!!S.snd}">${S.snd?'Activés':'Coupés'}</button></td></tr></tbody></table>
+ ${DSEC('04','Réglages')}${u7SndSec()}
  ${HOLD('reset','Réinitialiser la partie','Maintenir · efface tout, lingots et rang compris','ghost')}
  ${svSec()}`}
 // ---------- sauvegarde : marche à suivre par appareil, jeu en un fichier HTML, code de sauvegarde ----------
@@ -1867,16 +2118,17 @@ function tracksSec(){let st=gCall('achTrackState');if(!st)return'';const arr=Arr
   return`<tr><td><b>${esc(name)}</b>${ds?`<small>${esc(ds)}</small>`:''}</td><td class="n tr">${tier}</td><td class="n">${goal?`${LV(fv(cur))}<small>/ ${fv(goal)}</small>`:''}</td></tr>`}).join('');
  return DSEC('02','Objectifs illimités',(tt*tb*100>10000?pctB(tt*tb*100):'+'+pctB(tt*tb*100)))+
   `<table class="d-t d-trk"><thead><tr><th>Objectif</th><th class="n">Palier</th><th class="n">Suivant</th></tr></thead><tbody>${rows}</tbody></table>`}
-function renderSheet(){if(!sel||hc)return;const h=sel.kind==='pres'?presSheet():sel.kind==='map'?mapSheet():sel.kind==='ach'?carSheet():sel.kind==='shop'?shopSheet():stageSheet();const sh=$('sheet');
+function renderSheet(){if(!sel||hc)return;const h=u7Sheet()||(sel.kind==='pres'?presSheet():sel.kind==='map'?mapSheet():sel.kind==='ach'?carSheet():sel.kind==='shop'?shopSheet():stageSheet());const sh=$('sheet');
  sh.classList.toggle('doc',DOC(sel.kind));sh.classList.toggle('paper',sel.kind==='ach');
  const LVR=/<span data-l>([^<]*)<\/span>/g,key=h.replace(LVR,'<span data-l></span>');
- if(key!==lastSheet){const fa=document.activeElement;if(fa&&fa.tagName==='TEXTAREA'&&sh.contains(fa))return;const sc=sh.scrollTop;sh.innerHTML='<div class="grab"></div>'+h;sh.scrollTop=sc;lastSheet=key;if(sel.kind==='shop'&&shopTab==='liv')livDraw();if(sel.kind==='ach'||(sel.kind==='shop'&&shopTab==='deco'))ptDraw();if(sel.kind==='pres'){mxLive();const r2=sh.querySelector('.d-brd .r2');if(r2)fitBox(r2.querySelector('b'),r2,38,20)}
-  if(flashSel){try{sh.querySelectorAll(flashSel).forEach(x=>pulse(x,'ok-pop'))}catch(e){}flashSel=''}return}
+ if(key!==lastSheet){const fa=document.activeElement;if(fa&&(fa.tagName==='TEXTAREA'||(fa.tagName==='INPUT'&&fa.type!=='range'))&&sh.contains(fa))return;const sc=sh.scrollTop;sh.innerHTML='<div class="grab"></div>'+h;sh.scrollTop=sc;lastSheet=key;if(sel.kind==='shop'&&shopTab==='liv')livDraw();if(sel.kind==='ach'||(sel.kind==='shop'&&shopTab==='deco'))ptDraw();if(sel.kind==='pres'){mxLive();const r2=sh.querySelector('.d-brd .r2');if(r2)fitBox(r2.querySelector('b'),r2,38,20)}
+  u7Post();if(flashSel){try{sh.querySelectorAll(flashSel).forEach(x=>pulse(x,'ok-pop'))}catch(e){}flashSel=''}return}
  // même structure : seules les valeurs vivantes changent, sur place
  const els=sh.querySelectorAll('[data-l]');let i=0,m;LVR.lastIndex=0;
  while((m=LVR.exec(h))){const e=els[i++];if(e&&e._v!==m[1]){e._v=m[1];e.innerHTML=m[1]}}}
 $('sheet').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,b=B();if(t.dataset.hold&&d.extc===undefined)return;
  if('close'in d)return closeSheet();
+ {const u=u7Click(t,d);if(u==='closed')return;if(u){lastSheet='';renderSheet();return}}
  if(d.tab){if(sel&&sel.kind==='pres')presTab=d.tab;else if(sel&&sel.kind==='ach'){carTab=d.tab;carSeen()}else{if(shopTab==='liv'&&d.tab!=='liv')livMarkSeen();shopTab=d.tab}snd('tap');$('sheet').scrollTop=0;lastSheet='';renderSheet();return}
  if(d.claim){claimUI(+d.claim)}
  else if(d.rr){if(G.rerollContract(S,+d.rr)){snd('tap');toast('Contrat remplacé')}}
@@ -1905,8 +2157,8 @@ $('sheet').addEventListener('click',e=>{const t=e.target.closest('button');if(!t
  else if(d.liveq){livEquipUI(d.liveq)}
  else if(d.go){S.cur=+d.go;closeSheet();world.scrollTop=0;snd('takeoff');toast('Direction '+G.BASES[S.cur].n+' !',{base:S.cur,pri:2})}
  else if(d.open){const k=+d.open;if(G.openBase(S,k)){S.cur=k;cue('unlock',{theme:G.BASES[k].theme});closeSheet();world.scrollTop=0;toast('Nouvelle base : '+G.BASES[k].n+' !');save()}}
- else if('mus'in d){S.mus=S.mus?0:1;if(S.mus&&!S.snd)S.snd=1;audioState()}
- else if('snd'in d){S.snd=S.snd?0:1;audioState()}
+ else if('mus'in d){S.mus=S.mus?0:1;if(S.mus&&!S.snd)S.snd=1;audioState();u7MuSync()}
+ else if('snd'in d){S.snd=S.snd?0:1;audioState();u7MuSync()}
  else if(d.svd){svOpen[d.svd]=!svOpen[d.svd];snd('tap')}
  else if('svdl'in d){svDownload();return}
  else if('svsh'in d){svShareUI();return}
@@ -1961,7 +2213,7 @@ function shopSheet(){const now=Date.now(),tabs=[['ct','Contrats'],['shop','Catal
    ${p.done?`<button class="cta sm" data-claim="${k}">Encaisser · +${lg(c.rw)}</button>`:''}</div>`}).join('');
   for(let k=S.ct.length;k<(C.ctSlots||3);k++){const w=+gCall('ctRefillIn',k);if(w>0)h+=`<div class="d-wo wait"><div class="l1"><span class="ref">BT-${p2(k+1)}</span><span class="q">Nouveau bon dans ${LV(fmtT(w))}</span></div></div>`}
   h+=`<table class="d-t d-kv"><tbody><tr><th>Contrats remplis</th><td>${fmt(S.cnt.ct||0)}</td></tr><tr><th>Remplacement gratuit</th><td>toutes les ${C.ctReroll/60} min</td></tr></tbody></table>`}
- else if(shopTab==='liv'){h+=livSec()}
+ else if(shopTab==='liv'){h+=u7AtelierSec()+livSec()}
  else if(shopTab==='deco'){h+=decoSec()}
  else if(shopTab==='shop'){
   h+=DSEC('01','Améliorations','Toutes les bases');
@@ -1985,7 +2237,7 @@ function shopSheet(){const now=Date.now(),tabs=[['ct','Contrats'],['shop','Catal
 function claimUI(k){const r=G.claimContract(S,k);if(!r)return;cue('contract');flashSel='.d-tabs button.act,.d-bal';
  const y=world.scrollTop+Math.min(170,H*.25);R.burst&&R.burst(W/2,y,'confetti');R.burst&&R.burst(W/2,y,'ring');R.text&&R.text(W/2,y,'+'+lg(r.ing),'#ffe066',true);
  toast('Contrat rempli'+(r.boost?' · tout ×'+r.boost.mul+' pendant '+fmtT(r.boost.sec):''),{ing:r.ing,ic:'clip'});save()}
-function fxUI(){for(const e of G.drainFx()){if(fxV6(e))continue;
+function fxUI(){for(const e of G.drainFx()){if(fxV7(e))continue;if(fxV6(e))continue;
  if(e.type==='rank'){cue('rankup');pulse($('rk'),'pop');toast('Rang de pilote '+e.rank,{meta:1,k:'rank',ing:e.ing});R.burst&&R.burst(34,world.scrollTop+30,'sparkle')}
  else if(e.type==='ing'&&e.why==='tier'){toast('Record de palier',{k:'ing',ing:e.n})}
  else if(e.type==='achT'){toast('Objectif «'+NB+e.name+NB+'» : palier '+e.tier,{meta:1,ic:'log',boot:1})}
@@ -2045,7 +2297,7 @@ function livSec(){const all=livArr();if(!all.length)return'<p class="d-nt">Les l
  h+=`<div class="d-seg" role="tablist" aria-label="Type d'appareil">${LIVT.map(([k,n])=>`<button role="tab" aria-selected="${livType===k}" data-livt="${k}" class="${livType===k?'act':''}">${n}</button>`).join('')}</div>`;
  h+='<div class="d-lva">';
  if(own){const no=G.openRoutes(B());
-  h+=`<div class="d-seg" role="tablist" aria-label="Appliquer à">${[['b','Toute la base'],['r','Une ligne'],['s','Minibus']].map(([k,n])=>`<button role="tab" aria-selected="${livScope===k}" data-livsc="${k}" class="${livScope===k?'act':''}">${n}</button>`).join('')}</div>`;
+  h+=`<div class="d-seg" role="tablist" aria-label="Appliquer à">${[['b','Toute la base'],['r','Une ligne'],['s','Minibus']].filter(x=>x[0]!=='s'||!(G.CFG&&G.CFG.noBus)).map(([k,n])=>`<button role="tab" aria-selected="${livScope===k}" data-livsc="${k}" class="${livScope===k?'act':''}">${n}</button>`).join('')}</div>`;
   if(livScope==='r'){if(livLine>=no)livLine=0;h+=`<div class="d-lns" aria-label="Ligne">${Array.from({length:no},(_,i)=>`<button data-livln="${i}" class="${i===livLine?'act':''}" aria-label="Ligne ${i+1} : ${esc(G.BASES[B().k].routes[i])}">${i+1}</button>`).join('')}</div>`}
   const tgt=livScope==='b'?'toute la base':livScope==='s'?'le minibus':'la ligne '+(livLine+1);
   h+=here?`<button class="cta sm" disabled>Équipée sur ${tgt}</button>`:`<button class="cta sm" data-liveq="${esc(L.id)}">Équiper ${tgt}</button>`}
@@ -2455,7 +2707,7 @@ const kindN=k=>!k?'':typeof k==='object'?(k.n||k.name||k.id||''):String(k);
 // ----- carnet technique : visites d'entretien -----
 const MXK=10;
 const mxOn=()=>fn('mxState')&&fn('mxStart');
-function mxName(b,k){return k>=MXK?'Minibus de piste':(G.BASES[b.k].routes[k]||'Ligne '+(k+1))}
+function mxName(b,k){return k>=MXK?((G.CFG&&G.CFG.noBus)?'Accueil passagers':'Minibus de piste'):(G.BASES[b.k].routes[k]||'Ligne '+(k+1))}
 function mxArr(b){if(!mxOn()||!b)return null;const a=gTry('mxState',S,b);if(!a||typeof a!=='object')return null;if(Array.isArray(a))return a;const o=[];for(const k in a)if(!isNaN(+k))o[+k]=a[k];return o}
 function mxKd(x){const ks=(C.mx&&C.mx.kinds)||[];if(!x&&x!==0)return null;if(typeof x==='object')return x;return ks.find(q=>q.id===x)||(typeof x==='number'?ks[x]:null)||{n:String(x)}}
 const mxKn=x=>{const k=mxKd(x);return k&&k.n||'Visite'};
@@ -2484,14 +2736,14 @@ function mxAmb(b){if(!S.snd||sel||mOn||document.hidden)return;const now=performa
  if(vis)sndOr(Math.random()<.5?'ratchet':'airtool')}
 function mxHint(b){if(b.mech)return'';const a=mxArr(b);if(!a||mxBusy(a))return'';const n=G.openRoutes(b);
  for(let k=0;k<n;k++)if(a[k]&&a[k].due)return'Visite d\'entretien due · '+mxName(b,k);
- if(a[MXK]&&a[MXK].due)return'Visite d\'entretien due · minibus';return''}
+ if(!(G.CFG&&G.CFG.noBus)&&a[MXK]&&a[MXK].due)return'Visite d\'entretien due · minibus';return''}
 function mechCost(b){const c=gTry('mechCost',S,b);if(+c>0)return+c;return G.mgrCost('s',b,0,S)*((C.mx&&C.mx.mechK)||3)}
 function mxRing(f){const L=56.5;return`<svg class="rg" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="9"/><circle class="fg" cx="11" cy="11" r="9" stroke-dasharray="${L}" stroke-dashoffset="${(L*(1-Math.max(0,Math.min(1,f)))).toFixed(1)}"/></svg>`}
 const mxCode=x=>{const k=mxKd(x),id=String(k&&k.id||'');return id==='gv'?'GV':/^v\d+/.test(id)?'V'+id.slice(1):(k&&k.n||'Visite')};
 function mxSec(b){const a=mxArr(b);if(!a)return'';const busy=mxBusy(a),n=G.openRoutes(b),tot=+S.fhTot||a.reduce((s,x)=>s+(x&&+x.fh||0),0);
  let h=DSEC('01','Carnet technique',LV(fmt(Math.floor(tot))+NB+'h de vol'));
  h+='<table class="d-t d-mx"><thead><tr><th>Ligne</th><th class="n">Heures</th><th>Proch. visite</th><th class="n">État</th></tr></thead><tbody>';
- for(const k of[...Array(n).keys(),MXK]){const st=a[k];if(!st)continue;const fh=+st.fh||0,bo=+st.bonus||1,nx=+st.nextAt||0,cd=mxCode(st.kind),kn=esc(mxKn(st.kind));
+ for(const k of[...Array(n).keys(),MXK]){const st=a[k];if(!st||(k>=MXK&&(st.off||(G.CFG&&G.CFG.noBus))))continue;const fh=+st.fh||0,bo=+st.bonus||1,nx=+st.nextAt||0,cd=mxCode(st.kind),kn=esc(mxKn(st.kind));
   let nv,act;
   if(st.inProgress){nv=`${cd} <em>${st.auto?'chef méca.':'en cours'}</em>`;act=`<span class="mxs" data-mxl="${k}">${mxRing(0)}<span class="t"></span></span>`}
   else if(st.due){nv=`<span class="due">${cd} due</span>`;act=busy?`<span class="dim">Attente</span>`:`<button class="d-go" data-mx="${k}" aria-label="Lancer la ${kn} : ${esc(mxName(b,k))}">Lancer</button>`}
@@ -2604,7 +2856,7 @@ function bnUpd(){const w=bnWant();
  if(w==='sar')sarDraw();else if(w==='ev')evDraw();else if(w==='wx')wxDraw();
  const el=w?$(w):null;if(el){const k=el.textContent.length+':'+innerWidth;if(k!==bnFit){bnFit=k;el.querySelectorAll('.tx b,.tx small').forEach(x=>fitLine(x,x.tagName==='B'?11.5:10))}}
  const gOn=goalUpd(!w&&!sel&&!mOn),ge=gOn?$('goal'):null;
- const hh=el?Math.round(el.offsetHeight)+6+'px':ge?Math.round(ge.offsetHeight)+6+'px':'0px';if(document.documentElement.style.getPropertyValue('--bnH')!==hh)document.documentElement.style.setProperty('--bnH',hh)}
+ const hh=el?Math.round(el.offsetHeight)+6+'px':ge?Math.round(ge.offsetHeight)+6+(document.body.classList.contains('u72tuto')?38:0)+'px':'0px';if(document.documentElement.style.getPropertyValue('--bnH')!==hh)document.documentElement.style.setProperty('--bnH',hh)}
 // une ligne de texte : réduite jusqu'à min px pour tenir, puis autorisée à passer à la ligne (jamais rognée, jamais d'ellipsis)
 function fitLine(el,min){el.style.fontSize='';el.style.whiteSpace='nowrap';let fs=parseFloat(getComputedStyle(el).fontSize)||13;
  for(let g=0;g<12&&el.scrollWidth>el.clientWidth+.5&&fs>min;g++){fs=Math.max(min,fs-.5);el.style.fontSize=fs+'px'}
@@ -2752,7 +3004,8 @@ function jrnArr(){const a=gCall('journalList');return Array.isArray(a)?a:[]}
 function jrnN(){const n=+gCall('journalN');return isFinite(n)?n:jrnArr().filter(x=>x.seen).length}
 function jrnNew(){if(!fn('journalList'))return 0;if(S.uiJ==null){S.uiJ=jrnN();return 0}return Math.max(0,jrnN()-S.uiJ)}
 function carTabs(){const t=[['brief','Brief']];if(fn('progState'))t.push(['post','Courrier']);if(fn('crewList'))t.push(['crew','Équipe']);if(fn('journalList'))t.push(['jrn','Journal']);if(fn('albumState')||fn('recordsList'))t.push(['alb','Album']);t.push(['ach','Succès']);return t}
-function carDot(k){if(k==='brief'){const b=briefS();return!!((b&&b.chest===1)||(metaOk()&&S.dReady))}
+function carDot(k){return carDot0(k)||u7Dot(k)}
+function carDot0(k){if(k==='brief'){const b=briefS();return!!((b&&b.chest===1)||(metaOk()&&S.dReady))}
  if(k==='post')return postNew();if(k==='crew')return crewArr().some(c=>c.have&&!crewSeenOf(c.id));if(k==='jrn')return jrnNew()>0;return false}
 function carPick(){carTab=carDot('brief')?'brief':carDot('post')?'post':carDot('crew')?'crew':carDot('jrn')?'jrn':carTab||'brief'}
 function carSeen(){if(carTab==='jrn'&&fn('journalList'))S.uiJ=jrnN();if(carTab==='post'&&fn('progState'))S.uiP=uiP()}
@@ -2762,7 +3015,7 @@ function navAchTxt(){const b=briefS();if(b&&Array.isArray(b.goals)&&b.goals.leng
 function carSheet(){const tabs=carTabs();if(!tabs.some(x=>x[0]===carTab))carTab='brief';
  let h=DH('Carnet de bord',esc(bName(S.cur)))+`<div class="d-tabs${tabs.length===6?' t6':''}" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${carTab===k}" data-tab="${k}" class="${carTab===k?'act':''}">${l}${carDot(k)?'<span class="dt" aria-hidden="true"></span>':''}</button>`).join('')}</div>`;
  if(carTab==='jrn'||carTab==='post')carSeen();
- return h+(carTab==='post'?postSec():carTab==='crew'?crewSec():carTab==='jrn'?jrnSec():carTab==='alb'?albSec():carTab==='ach'?achSec():briefSec())}
+ return h+(carTab==='post'?u7PostTop()+postSec():carTab==='crew'?u7CrewTop()+crewSec():carTab==='jrn'?u7LogSec()+jrnSec():carTab==='alb'?u7AlbTop()+albSec():carTab==='ach'?achSec():u7BriefTop()+briefSec())}
 
 // ----- brief du jour : bulletin de la base, trois missions, coffre, série bienveillante, prime du jour, jalons -----
 function bulletin(){const idn=gCall('baseId',S.cur,Date.now());if(!idn||!idn.label)return'';
@@ -2896,7 +3149,7 @@ function ceilUI(){let r=false;try{r=G.buyCeil(S)}catch(e){r=false}if(!r){snd('er
 // ---------- objectif suivant : pilule sous la barre du haut (HTG.nextGoals), à la place libre du bandeau ----------
 let goalI=0,goalAt=0,goalHtml='',goalCur=null,goalL=[],goalT=0;
 function goalList(){const now=performance.now();if(now-goalT>1000){goalT=now;const g=gCall('nextGoals',3);goalL=Array.isArray(g)?g.filter(x=>x&&x.label):[];if(!goalL.some(x=>x.kind==='camp')){const cg=campGoal();if(cg)goalL.splice(Math.min(1,goalL.length),0,cg)}}return goalL}
-function goalUpd(show){const el=$('goal');if(!el)return false;const b0=B(),tut=!(b0.mr[0]||b0.k||b0.pres);const L=show&&!tut&&(S.pt||0)>45&&fn('nextGoals')?goalList():[];
+function goalUpd0(show){const el=$('goal');if(!el)return false;const b0=B(),tut=!(b0.mr[0]||b0.k||b0.pres);const L=show&&!tut&&(S.pt||0)>45&&fn('nextGoals')?goalList():[];
  if(!L.length){if(el.classList.contains('on'))el.classList.remove('on');goalCur=null;return false}
  const now=performance.now();if(now-goalAt>9000){goalAt=now;goalI=(goalI+1)%L.length}if(goalI>=L.length)goalI=0;
  const g=L[goalI],f=Math.max(0,Math.min(1,+g.f||0)),rdy=g.eta===0||f>=1,eta=+g.eta;goalCur=g;
@@ -2964,7 +3217,7 @@ function fxV6(e){const t=e.type,lv=+e.lvl||0;
   if(k==='crew')au('crew',e.id,{lvl:0});else if(k==='liv')cue('livery');else if(k==='deco')au('deco',decoKind(String(e.id||'')));else if(k==='ev')au('event',String(e.id||'nouveau'),'start',{tone:'pos',lvl:1});else cue('tier');
   feel(2,{el:nb});toast('Nouveauté · '+(e.n||e.kn||'')+(e.bk>=0&&e.bk!=null&&k!=='mech'?' · '+bShort(+e.bk):''),{ic:PROGI[k]||'mail',ing:+e.ing||0,lv:2,pri:2});return true}
  case'extPick':{lastSheet='';sndOr('notify');const nb=document.querySelector('#nav [data-nav=pres]');pulse(nb,'pop');toast('Plan d\'extension à choisir · '+bShort(e.bk!=null?+e.bk:S.cur),{ic:'expand',lv:1});return true}
- case'ext':{lastSheet='';snd('upgrade');feel(2);toast('Plan retenu · '+(e.n||'')+' niv. '+fmt(+e.lv||1)+(+e.left>0?' · encore '+fmt(+e.left)+' à choisir':''),{ic:'expand',lv:2});return true}
+ case'ext':{lastSheet='';snd('upgrade');feel(2);toast('Plan retenu · '+(e.n||'')+' niv. '+fmt(+e.lv||1)+(+e.left>0?' · encore '+fmt(+e.left)+' à choisir':''),{ic:'expand',lv:2,pri:3});return true}
  case'lic':{lastSheet='';const g=e.got||{},a=[];if(g.ev)a.push('nouvel événement');if(g.crew)a.push('nouvelle recrue');if(g.deco)a.push('nouvelle décoration');if(g.liv)a.push('nouvelle livrée');
   au('achievement',2);feel(3);toast('Licence · '+(e.n||'')+' niv. '+fmt(+e.lv||1)+(a.length?' · '+a.join(' · '):''),{ic:'seal',lv:3,pri:3});return true}
  case'licPts':{lastSheet='';cue('rankup');feel(3);toast(plur(+e.n||1,'point')+' de licence · à placer dans Agrandir › Concession',{ic:'seal',lv:3,pri:3});return true}
@@ -2998,7 +3251,7 @@ function extSec(b,part){const st=extS(S.cur);if(!st)return'';const pend=Math.max
   h+=c?HOLD('ext:'+c.id,'Retenir « '+esc(c.n)+' »','Maintenir pour confirmer'):`<p class="d-nt">${LI('star')}Les plans retenus restent à chaque agrandissement de la base.</p>`;return h}
  if(have.length){h+=DSEC('✦','Plans en place',fmt(have.length));
   h+='<div class="x-have">'+have.map(c=>`<div>${LI(EXTI[c.icon]||'expand')}<span><b>${esc(c.n)}</b><small>Niveau ${fmt(+c.lv||0)} / ${fmt(+c.max||0)}</small></span></div>`).join('')+'</div>'}
- else if(!(pend>0)&&(+b.pres||0)<(+st.from||5))h+=`<p class="d-nt">${LI('expand')}Dès le ${fmt(+st.from||5)}<sup>e</sup> agrandissement, chaque agrandissement offre un plan d'extension au choix.</p>`;
+ else if(!(pend>0)&&(+b.pres||0)<(+st.from||5))h+=`<p class="d-nt">${LI('expand')}<span>Dès le ${fmt(+st.from||5)}<sup>e</sup> agrandissement, chaque agrandissement offre un plan d'extension au choix.</span></p>`;
  return h}
 function extChooseUI(id){let r=false;try{r=fn('extChoose')?G.extChoose(S,S.cur,id):false}catch(e){r=false}if(!r){snd('error');return}extSel=null;flashSel='.x-card,.x-have>div:last-child';fxUI();save()}
 // ----- licences (points gagnés à chaque Concession ; 12 licences × 3 niveaux + Excellence) : onglet Concession d'Agrandir -----
@@ -3057,6 +3310,512 @@ function postSec(){let h='',n=1;const no=()=>p2(n++);
 function campGoal(){const cp=campS(),c=cp&&cp.cur;if(!c||!c.id||c.done||!Array.isArray(c.steps))return null;const s=c.steps[Math.max(0,+c.st||0)];if(!s||s.done)return null;
  return{kind:'camp',label:String(s.txt||''),f:+s.f||0,eta:-1,camp:c.n,st:(+c.st||0)+1,tot:c.steps.length}}
 
+// =====================================================================================================
+// v7.1 · bouton ♪ et réglages Musique / Ambiance / Effets, fil conducteur (Camille puis objectifs), Agrandir expliqué,
+// entretien et nuit dans le décor, contenus v7 (lettres, missions, fidèles, défi, hangar, photo, atelier, cartes postales,
+// chat, café, cadeau de retour), flotte / bus / équipage au toucher. Toute fonction nouvelle est testée avant l'appel.
+// =====================================================================================================
+const u7f=f=>typeof G[f]==='function';
+function u7g(f,...a){try{return u7f(f)?G[f](S,...a):undefined}catch(e){return undefined}}
+const u7A=f=>!!(A&&typeof A[f]==='function');
+function u7au(f,...a){if(!u7A(f)||!S.snd)return;try{A[f](...a)}catch(e){}}
+const u7arr=x=>Array.isArray(x)?x:[];
+const u7txt=x=>x==null?'':String(x);
+const u7q=x=>esc(u7txt(x));
+const u7W={};
+function u7Bar(k,f,st=''){u7W[k]=Math.max(0,Math.min(100,(+f||0)*100));return`<div class="u7-bar"${st?` style="${st}"`:''}><i data-u7w="${k}"></i></div>`}
+function u7Bars(){const sh=$('sheet');if(!sh)return;sh.querySelectorAll('[data-u7w]').forEach(e=>{const w=u7W[e.dataset.u7w];if(w==null)return;const v=w.toFixed(1)+'%';if(e.style.width!==v)e.style.width=v})}
+let u7Pend=null; // retour sous un bouton (« Code copié »…) : {k, m, t}
+function u7Say(k,m){u7Pend={k,m,t:performance.now()};lastSheet=''}
+function u7Said(k){return u7Pend&&u7Pend.k===k&&performance.now()-u7Pend.t<6000?`<small class="u7-say" role="status">${u7q(u7Pend.m)}</small>`:''}
+
+// ---------- A2 · son : ♪ toujours accessible, curseurs Musique / Ambiance / Effets ----------
+function u7Mix(){let m=null;try{if(u7A('getMix'))m=A.getMix();if((!m||typeof m!=='object')&&u7A('getVolume'))m=A.getVolume()}catch(e){m=null}m=m&&typeof m==='object'?m:{};
+ const v=(...ks)=>{for(const k of ks){const x=+m[k];if(m[k]!=null&&isFinite(x))return Math.max(0,Math.min(1,x))}return null};
+ const mu=v('music','musique'),am=v('amb','ambience','ambiance'),fx=v('sfx','effects','effets');
+ return{music:mu==null?.35:mu,amb:am==null?.8:am,sfx:fx==null?.8:fx}}
+function u7MixSet(k,v){v=Math.max(0,Math.min(1,+v||0));const o={};o[k]=v;
+ try{if(u7A('setMix'))A.setMix(o);else if(u7A('setVolume'))A.setVolume(o)}catch(e){}}
+function u7MuOn(){return!!(S.mus&&S.snd)}
+// source de vérité : l'interrupteur mémorisé par le module son (HTAudio.musicOn), sinon la sauvegarde
+(function(){if(u7A('musicOn')){try{S.mus=A.musicOn()?1:0}catch(e){}}})();
+function u7MuSync(){const b=$('muBtn');if(!b)return;const on=u7MuOn();b.classList.toggle('off',!on);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label','Musique '+(on?'activée':'coupée')+' · toucher pour '+(on?'couper':'rallumer')+', maintenir pour les réglages du son')}
+function u7MuToggle(){let on=!u7MuOn();
+ if(u7A('toggleMusic')&&(on||S.mus)){let r=on;try{r=A.toggleMusic()}catch(e){}if(typeof r==='boolean'&&r!==on){try{r=A.toggleMusic()}catch(e){}}on=typeof r==='boolean'?r:on}
+ S.mus=on?1:0;if(on&&!S.snd)S.snd=1;audioState();
+ u7MuSync();lastSheet='';save();toast(on?'Musique rallumée':'Musique coupée · maintiens ♪ pour régler le son',{ic:'note',k:'mu'})}
+(function(){const top=$('top');if(!top||$('muBtn'))return;const b=document.createElement('button');b.id='muBtn';b.type='button';b.innerHTML=LI('note');top.appendChild(b);
+ let lp=null,lpUsed=false;
+ b.addEventListener('pointerdown',e=>{lpUsed=false;clearTimeout(lp);lp=setTimeout(()=>{lpUsed=true;snd('tap');openSheet('snd')},650)});
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(lp)));
+ b.addEventListener('contextmenu',e=>e.preventDefault());
+ b.addEventListener('click',e=>{e.stopPropagation();if(lpUsed){lpUsed=false;return}u7MuToggle()});
+ u7MuSync()})();
+function u7SndSec(){const m=u7Mix(),row=(k,l)=>`<label><span>${l}</span><input type="range" min="0" max="100" step="5" data-mix="${k}" aria-label="Volume ${lc(l)}"><output data-mixo="${k}">${Math.round(m[k]*100)} %</output></label>`;
+ return`<div class="u7-mix">${row('music','Musique')}${row('amb','Ambiance')}${row('sfx','Effets')}</div>
+ <table class="d-t d-kv d-set"><tbody>
+ <tr><th>Musique</th><td><button class="d-tg ${S.mus?'on':''}" data-mus aria-pressed="${!!S.mus}">${S.mus?'Activée':'Coupée'}</button></td></tr>
+ <tr><th>Tous les sons</th><td><button class="d-tg ${S.snd?'on':''}" data-snd aria-pressed="${!!S.snd}">${S.snd?'Activés':'Coupés'}</button></td></tr></tbody></table>
+ <p class="d-nt">Le bouton ♪ en haut de l'écran coupe ou rallume la musique d'un toucher. Tes réglages sont gardés sur cet appareil.</p>`}
+function u7SndSheet(){let h=DH('Réglages','Son')+DSEC('01','Volumes')+u7SndSec();
+ const t=u7g('tutoState');if(t)h+=DSEC('02','Tutoriel')+`<div class="u7-c"><div class="u7-row"><div class="f"><b>Camille te guide · étape ${fmt(+t.n||1)} / ${fmt(+t.tot||24)}</b><small>Tu connais déjà le métier ? Tu peux passer le tutoriel.</small></div><button class="u7-b g" data-u7="tskip">Je connais déjà</button></div></div>`;
+ return h}
+// valeurs des curseurs : posées après rendu (jamais dans le HTML : la feuille ne se reconstruit pas pendant un glissé)
+function u7MixPaint(){const sh=$('sheet');if(!sh)return;const m=u7Mix();sh.querySelectorAll('input[data-mix]').forEach(el=>{if(document.activeElement===el&&el._drag)return;const v=Math.round(m[el.dataset.mix]*100);if(+el.value!==v)el.value=v;const o=sh.querySelector(`output[data-mixo="${el.dataset.mix}"]`);if(o)o.textContent=v+' %'})}
+
+// ---------- A4 · fil conducteur : une seule pilule (guide moteur, sinon Camille, sinon prochain objectif) ----------
+let u7G=null;
+function u7BossDone(){if(S.uiBoss)return true;const bs=u7g('boss');return!!(bs&&typeof bs==='object'&&(bs.set||bs.custom||bs.t))}
+let u7GC=null,u7GT=0;
+const U7SRC={quest:'Mission spéciale',mx:'Entretien',conc:'Concession',boss:'Ta compagnie',base:'Nouvelle base',pres:'Agrandir',goal:'Prochain objectif'};
+function u7Goal(){const z=u72Goal();if(z!==undefined)return z;
+ if(u7f('guide')){const now=performance.now();if(!u7GC||now-u7GT>1000){u7GT=now;u7GC=u7g('guide')||null}const g=u7GC;
+  if(g&&typeof g==='object'&&g.txt){const src=u7txt(g.src),tuto=src==='tuto';
+   return{kind:tuto?'tuto':src==='boss'?'boss':'guide',src,label:u7txt(g.txt),small:tuto?(u7txt(g.whoN||'Camille')+(+g.tot>0?' · '+fmt(+g.n||1)+'/'+fmt(+g.tot):'')):(U7SRC[src]||'Prochain objectif'),f:+g.f||0,eta:isFinite(+g.eta)?+g.eta:-1,ack:!!g.ack,tgt:u7txt(g.tgt),who:tuto?u7txt(g.whoN||g.who||''):''}}}
+ const t=u7g('tutoState');
+ if(t&&t.txt){if(u7f('bossSet')&&!u7BossDone()&&(+t.n||1)<=1)return{kind:'boss',label:'Qui dirige la compagnie ? Crée ton personnage (ou passe)',small:'Ta compagnie',f:0,eta:-1,tgt:'boss'};
+  return{kind:'tuto',label:u7txt(t.txt),small:(t.whoN||'Camille')+' · '+fmt(+t.n||1)+'/'+fmt(+t.tot||24),f:+t.f||0,eta:-1,ack:!!t.ack,tgt:u7txt(t.tgt),who:u7txt(t.whoN||'Camille')}}
+ if(u7f('bossSet')&&!u7BossDone()&&(S.pt||0)>30)return{kind:'boss',label:'Qui dirige la compagnie ? Crée ton personnage',small:'Ta compagnie',f:0,eta:-1,tgt:'boss'};
+ const L=fn('nextGoals')?goalList():[];if(L.length){const g=L[0];return Object.assign({},g,{small:g.kind==='camp'?'Saison · '+(g.camp||'Campagne'):'Prochain objectif'})}
+ return null}
+function goalUpd(show){const el=$('goal');if(!el)return false;const g=show?u7Goal():null;u7G=g;
+ if(!g){if(el.classList.contains('on'))el.classList.remove('on');goalCur=null;u7Halo(null);u72GoalPost(null);return false}
+ const own=g.kind==='tuto'||g.kind==='boss'||(g.kind==='guide'&&!!g.tgt);goalCur=own?null:g.kind==='guide'?(goalList()[0]||null):g;
+ const f=Math.max(0,Math.min(1,+g.f||0)),rdy=g.kind!=='tuto'&&g.kind!=='boss'&&(g.eta===0||f>=1),eta=+g.eta,Lc=62.8;
+ const lead=g.kind==='tuto'&&g.who?`<span class="who" aria-hidden="true">${u7q(g.who.charAt(0))}</span>`:`<svg class="rg" viewBox="0 0 24 24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="10"/><circle class="fg" cx="12" cy="12" r="10" stroke-dasharray="${Lc}" stroke-dashoffset="${(Lc*(1-f)).toFixed(1)}"/></svg>`;
+ const tail=g.ack?'OK':rdy?'Prêt':eta>0&&eta<360000&&g.kind!=='tuto'?'≈'+NB+fmtT(eta):'';
+ el.classList.toggle('camp',g.kind==='camp');el.classList.toggle('tuto',g.kind==='tuto'||g.kind==='boss');el.classList.toggle('rdy',rdy||!!g.ack);
+ const h=`${lead}<span class="tx"><small>${u7q(g.small)}</small><b>${u7q(g.label)}</b></span>${tail?`<span class="eta">${tail}</span>`:''}`;
+ if(h!==goalHtml){goalHtml=h;el.innerHTML=h;el.setAttribute('aria-label',g.small+' : '+g.label+(g.ack?' · toucher pour continuer':''))}
+ if(!el.classList.contains('on'))el.classList.add('on');u7Halo(g.tgt||'');u72GoalPost(g);return true}
+$('goal').addEventListener('click',()=>{const g=u7G;if(!g||goalCur)return;snd('tap');
+ if(g.kind==='boss'||g.tgt==='boss'){openSheet('boss');return}
+ if(g.ack&&g.kind==='tuto'){try{u7f('tutoAck')&&G.tutoAck(S)}catch(e){}u7au('tutorial');goalHtml='';u7GC=null;save();return}
+ u7Go(g.tgt)});
+// mène vers la cible : défile jusqu'à elle dans le décor ou ouvre la bonne feuille
+function u7Go(tgt){tgt=u7txt(tgt);if(!tgt)return;const[k,v]=tgt.split(':');
+ if(k==='sheet'||k==='pres'){presTab='ext';openSheet('pres');return}
+ if(k==='conc'){presTab='cons';openSheet('pres');return}
+ if(k==='map'||k==='base'){if(typeof openMap==='function')openMap();return}
+ if(k==='boss'){openSheet('boss');return}
+ if(k==='brief'){carTab='brief';openSheet('ach');return}
+ if(k==='hangar'){carTab='alb';openSheet('ach');return}
+ if(k==='crew'){carTab='crew';if(v&&v!=='boss')crewSel=v;openSheet('ach');return}
+ if(k==='ev'){pulse($('ev'),'pop');return}
+ const bx=u7Box(tgt);if(bx)world.scrollTo({top:Math.max(0,bx.y-H*.42),behavior:'smooth'})}
+function u7Box(tgt){let L;try{L=G.layout(W,B())}catch(e){return null}if(!L)return null;const[k,v]=u7txt(tgt).split(':'),i=parseInt(String(v||'').replace(/\D/g,''),10),row=isFinite(i)?L.rows[i]:null;
+ const C2=(c,pad=6)=>c?{x:c.cx,y:c.cy,r:(c.r||15)+pad,round:1}:null,RC=(r,pad=5)=>r?{x:r.x+r.w/2,y:r.y+r.h/2,w:r.w+pad*2,h:r.h+pad*2}:null,SH=()=>{const p=L.shPad;return p?{x:p.x,y:p.y,r:34,round:1}:null};
+ if((k==='heli'||k==='mx')&&i===MXK)return (G.CFG&&G.CFG.noBus)?null:SH();
+ if((k==='heli'||k==='mx')&&row)return{x:row.padX,y:row.padY,r:30,round:1};
+ if(k==='line'&&row)return RC(row.btn);
+ if(k==='open'&&row)return RC(row.open);
+ if(k==='chef'||k==='boost'){if(v==='s'||v==='bus')return (G.CFG&&G.CFG.noBus)?null:C2(L.shuttle&&L.shuttle.mgr);if(v==='t'||v==='terminal')return C2(L.term&&L.term.mgr);return C2(row&&row.mgr)}
+ if(k==='shuttle'||k==='bus')return (G.CFG&&G.CFG.noBus)?null:SH();
+ if(k==='terminal'){const t=L.terminal;if(t&&isFinite(+t.x)&&isFinite(+t.y))return isFinite(+t.w)?RC(t,4):{x:+t.x,y:+t.y,r:40,round:1};const b=L.term&&L.term.btn;return b?{x:b.x-70,y:b.y-10,r:40,round:1}:null}
+ return null}
+let u7HaloK='',u7TgEl=null;
+function u7Halo(tgt){let h=$('u7Halo');if(!h){h=document.createElement('div');h.id='u7Halo';h.setAttribute('aria-hidden','true');world.appendChild(h)}
+ const k=u7txt(tgt),[kk]=k.split(':');let el=null;
+ if(kk==='sheet'||kk==='pres'||kk==='conc')el=document.querySelector('#nav [data-nav=pres]');else if(kk==='brief'||(kk==='crew'&&!u72Box(k))||kk==='hangar')el=document.querySelector('#nav [data-nav=ach]');else if(kk==='map'||kk==='base')el=document.querySelector('#nav [data-nav=map]');else if(kk==='ev')el=$('ev');
+ if(u7TgEl!==el){if(u7TgEl)u7TgEl.classList.remove('u7tg');if(el)el.classList.add('u7tg');u7TgEl=el}
+ const bx=el||!k||sel?null:(u72Box(k)||u7Box(k));
+ if(!bx){if(h.style.display!=='none')h.style.display='none';u7HaloK='';return}
+ const w=bx.round?bx.r*2:bx.w,hh=bx.round?bx.r*2:bx.h,key=[Math.round(bx.x),Math.round(bx.y),Math.round(w),Math.round(hh)].join(',');
+ if(key!==u7HaloK){u7HaloK=key;h.classList.toggle('sq',!bx.round);h.style.width=w+'px';h.style.height=hh+'px';h.style.left=(bx.x-w/2)+'px';h.style.top=(bx.y-hh/2)+'px'}
+ if(h.style.display!=='block')h.style.display='block'}
+
+// ---------- A5 · Agrandir expliqué : ce que tu gagnes, ce qui repart à zéro, ce que tu gardes, bon moment ? ----------
+function u7Lst(a,ic,cls=''){a=u7arr(a).map(u7txt).filter(Boolean);return a.length?`<ul class="u7-list ${cls}">${a.map(t=>`<li>${LI(ic)}<span>${esc(t)}</span></li>`).join('')}</ul>`:''}
+function u7Pres(b){const pv=u7g('presPreview',S.cur)||{},ex=u7g('presExplain',S.cur),E=ex&&typeof ex==='object'?ex:{},pc=G.presCost(b),ok=b.cash>=pc,nm=G.BASES[b.k].n,pct=Math.min(100,Math.floor(b.cash/pc*100));
+ const mulT=u7txt(E.mulTxt||pv.mulTxt)||presMulT(b.pres+1),tot=E.mulTot!=null?E.mulTot:pv.mulTot;
+ const gain=u7arr(E.gain||E.win||E.perks).length?(E.gain||E.win||E.perks):u7arr(pv.perks).length?pv.perks:['Revenus de la base '+mulT,'Une base plus grande, visible sur la piste'];
+ const st=+pv.start||1,reset=u7arr(E.reset||E.lose).length?(E.reset||E.lose):[((G.CFG&&G.CFG.noBus)?'Niveaux des lignes et de l\'accueil de ':'Niveaux des lignes, du minibus et de l\'accueil de ')+nm,'Caisse de la base (elle repart à zéro)',st>1?st+' lignes rouvertes d\'office, au niveau 1':'Les lignes se rouvrent une à une, plus vite qu\'avant'];
+ const keep=u7arr(E.keep).length?E.keep:[(G.CFG&&G.CFG.noBus)?'Les chefs de l\'accueil et de la ligne 1':'Les chefs du minibus, de l\'accueil et de la ligne 1','Les plans d\'extension, l\'équipage et les livrées','Les autres bases, les lingots et ton rang'];
+ let when=E.when!=null?E.when:E.moment;let wOk=ok,wTxt='';
+ if(when&&typeof when==='object'){wOk=when.ok!=null?!!when.ok:ok;wTxt=u7txt(when.txt||when.n)}else if(when)wTxt=u7txt(when);
+ if(!wTxt){const inc=+pv.inc||0,left=pc-b.cash,eta=inc>0?left/inc:-1;
+  wTxt=ok?'Bon moment : la caisse couvre l\'agrandissement. Avec le ×'+String(mulT).replace(/^×/,'')+', ton revenu actuel revient en quelques secondes'+(+pv.prime>0?' (prime de relance : '+eur(+pv.prime)+')':'')+'.'
+   :'Pas encore : il manque '+eur(left)+(eta>0&&eta<864000?' (≈ '+fmtT(eta)+' au rythme actuel)':'')+'. Continue d\'améliorer tes lignes : le gain sera le même.'}
+ return`<div class="u7-pres"><small style="color:#cdbf9f;letter-spacing:.08em;text-transform:uppercase;font-size:10.5px">Agrandissement n°${fmt(b.pres+1)} · ${esc(nm)}</small>
+  <div class="big"><b>${esc(mulT)}</b><span>sur tous les revenus de la base</span></div>
+  ${tot!=null&&isFinite(+tot)&&+tot>1?`<div class="tot">Multiplicateur total après : ${fn('fmtX')?esc(G.fmtX(+tot)):'×'+fmt(+tot)}</div>`:''}
+  ${u7Bar('pres',b.cash/pc,'background:rgba(246,239,227,.15)')}<div class="tot">Financé : ${LV(pct<1&&b.cash>0?'&lt;'+NB+'1 %':pct+' %')} · coût ${eur(pc)}</div></div>
+ <div class="u7-when ${wOk?'':'no'}">${LI(wOk?'check':'chrono')}${LV(esc(wTxt))}</div>
+ ${ok?HOLD('pre','Agrandir la base','Maintenir pour confirmer'):`<button class="cta" disabled>Encore un peu de patience<small>Reste ${LV(eur(pc-b.cash))}</small></button>`}
+ <div class="u7-cols"><div class="u7-c"><h4>Ce que tu gagnes</h4>${u7Lst(gain,'check')}</div>
+ <div class="u7-c"><h4>Ce qui repart à zéro</h4>${u7Lst(reset,'refresh','z')}</div>
+ <div class="u7-c"><h4>Ce que tu gardes</h4>${u7Lst(keep,'lock','k')}</div></div>`}
+
+// ---------- A6 / A7 · entretien et vol de nuit : sur la fiche de l'appareil (et dans le décor), plus d'onglets ----------
+function u7MxDo(k,act,x,wy){let r=null;try{r=G.mxAct(S,S.cur,k,act||undefined)}catch(e){r=null}
+ const ok=!!(r&&r.ok!==false),a=r&&r.act;
+ if(ok){if(u7A('mx'))u7au('mx',a==='start'?'capots':Math.random()<.5?'cle':'cliquet');else sndOr(a==='start'?'airtool':'ratchet','tap');try{R.burst&&x!=null&&R.burst(x,wy,'sparkle')}catch(e){}}else snd('error');
+ if(r&&r.txt){if(x!=null&&R&&R.text)R.text(x,wy-24,u7txt(r.txt),ok?'#ffe0c2':'#ffb3b3',false);else toast(u7txt(r.txt),{ic:'wrench',k:'mx'})}
+ lastSheet='';save();return ok}
+function u7StageExtra(kind,i){const b=B();let h='';const a=mxArr(b),k=kind==='r'?i:kind==='s'?MXK:-1,st=a&&k>=0?a[k]:null;
+ if(st){const fh=Math.floor(+st.fh||0),nx=+st.nextAt||0,bo=+st.bonus||1,kn=mxKn(st.kind),busy=mxBusy(a),chk=u7arr(st.checks).slice(0,4),pct=Math.max(0,Math.min(1,+st.pct||(nx>0?fh/nx:0)));
+  const act=u7txt(st.act),can=u7f('mxAct')?(act==='start'||act==='speed'):(st.due&&!busy);
+  h+=`<div class="card"><b>${LI('wrench')} Entretien · ${esc(kn)}</b><div class="sub">${st.txt?LV(u7q(st.txt)):`Compteur : ${LV(fmt(fh)+NB+'h')} de vol · prochaine visite à ${fmt(nx)}${NB}h`}</div>
+  ${u7Bar('mx'+k,pct)}
+  ${st.bonusTxt?`<div class="sub"><b>${u7q(st.bonusTxt)}</b></div>`:bo>1.001?`<div class="sub"><b>Révisé : ×${dec(bo,2)}</b></div>`:''}
+  <div class="sub">${st.benefit?u7q(st.benefit):'Une visite faite à l\'heure rend l\'appareil plus fiable et plus rapide.'}${st.late?' '+u7q(st.late):''}</div>
+  ${chk.length?`<div class="sub">Au programme : ${chk.map(esc).join(', ')}.</div>`:st.why?`<div class="sub">${u7q(st.why)}</div>`:''}
+  <div class="sub">Dans le décor : quand la visite est due, touche l'appareil pour l'envoyer au hangar, puis touche-le encore pour aider la mécanicienne.</div>
+  ${can?`<div class="btns"><button class="b gold" data-u7mx="${k}">${act==='speed'||st.inProgress?'Donner un coup de main':'Envoyer au hangar'}</button></div>`:st.inProgress?`<div class="sub"><b>Au hangar, capots ouverts${st.auto?' (chef mécanicien)':''}</b></div>`:act==='wait'||(st.due&&busy)?'<div class="sub">Hangar occupé : une visite à la fois.</div>':''}</div>`;
+  if(fn('hireMech')&&!b.mech){const mc=mechCost(b);h+=`<div class="card"><b>Chef mécanicien</b><div class="sub">Lance seul les visites dues (un peu plus lentement).</div></div>`+(b.cash>=mc?HOLD('mech','Embaucher le mécanicien · '+eur(mc),'Maintenir pour confirmer','sm'):`<button class="cta sm" disabled>Chef mécanicien<small>Reste ${LV(eur(mc-b.cash))}</small></button>`)}}
+ if(kind==='r'){const ns=u7g('nightState',S.cur);
+  if(ns&&typeof ns==='object'){h+=`<div class="card"><b>${LI('moon')} Vol de nuit · ${LV(u7q(ns.hhmm||locT(S.cur)))}</b><div class="sub">${u7q(ns.primeTxt||'')}${ns.night?' · active maintenant':' · la nuit venue'}</div>${ns.qual?'':`<div class="sub">${u7q(ns.hint||'')}</div>`}</div>`}
+  else{const nk=nkOf(S.cur);if(nk!=null){const bon=Math.round((C.nightBonus||.3)*100),cost=nvgCost(b);
+   h+=`<div class="card"><b>${LI('moon')} Vol de nuit</b><div class="sub">${b.nvg?'Équipage qualifié : prime de nuit +'+bon+' %'+(nk>.5?' · active maintenant':''):'Qualifie l\'équipage au vol de nuit : +'+bon+' % sur chaque vol de nuit.'} Heure locale : ${LV(locT(S.cur))}.</div></div>`;
+   if(!b.nvg&&fn('buyNight'))h+=S.ing>=cost?HOLD('nvg','Qualifier · '+cost+' lingots','Maintenir pour confirmer','sm'):`<button class="cta sm" disabled>Qualification vol de nuit<small>${cost} lingots · il en manque ${cost-S.ing}</small></button>`}}
+  if(u7f('fleetModels')||u7f('rareFor')||u7f('nameSet'))h+=`<div class="btns"><button class="b" data-u7fleet-open="${i}">${I('heli')} Appareil, immatriculation, surnom</button></div>`}
+ if(kind==='s'&&!(G.CFG&&G.CFG.noBus)&&u7f('busModels'))h+=`<div class="btns"><button class="b" data-u7bus-open="1">${I('bus')} Changer de véhicule</button></div>`;
+ return h}
+
+// ---------- décor : objets touchés (HTR.pick) ----------
+// les commandes du canvas (Niv., chef, Ouvrir, nom de ligne) gardent la priorité sur les objets mobiles du décor
+function u7OnCtl(x,wy){let L;try{L=G.layout(W,B())}catch(e){return false}if(!L)return false;const C2=(c)=>c&&Math.hypot(x-c.cx,wy-c.cy)<=(c.r||15)+6;
+ for(const r of L.rows){if(wy<r.y-10||wy>r.y+r.h+10)continue;if((r.btn&&inR(x,wy,r.btn,6))||C2(r.mgr)||(r.locked&&r.open&&inR(x,wy,r.open,4))||(r.info&&inR(x,wy,r.info,4))||(r.mx&&inR(x,wy,r.mx,4)))return true}
+ const sh=L.shuttle||{},tm=L.term||{};return!!((sh.btn&&inR(x,wy,sh.btn,6))||C2(sh.mgr)||(tm.btn&&inR(x,wy,tm.btn,6))||C2(tm.mgr))}
+function u7Pick(p,x,sy){const k=u7txt(p.kind),b=B(),i=+p.i,wy=sy+world.scrollTop;
+ if((k==='fleet'||k==='heli'||k==='bus'||k==='crew'||k==='cat'||k==='reg'||k==='regular')&&u7OnCtl(x,wy))return false;
+ switch(k){
+ case'mx':{const kk=isFinite(i)&&i>=0?i:MXK;if(u7f('mxAct')){const a0=mxArr(b),st=a0&&a0[kk];if(kk>=MXK&&(G.CFG&&G.CFG.noBus))return false;if(st&&st.act===''&&!st.due&&!st.inProgress){openSheet(kk>=MXK?'s':'r',kk>=MXK?0:kk);return true}u7MxDo(kk,'',x,wy);return true}
+  const a=mxArr(b);if(a&&a[kk]){if(a[kk].due||a[kk].inProgress)mxTap(kk,{x:x-1,y:wy-1,w:2,h:2});else openSheet(kk>=MXK?'s':'r',kk>=MXK?0:kk);return true}return false}
+ case'fleet':case'heli':{if(!isFinite(i)||i<0||i>=MXK)return false;if(!b.mr[i])return false;
+
+  const lw=u7g('loadWin',S.cur,i);if(lw&&lw.on&&!(+lw.cd>0)&&u7f('perfectLoad')){let r=null;try{r=G.perfectLoad(S,S.cur,i,Date.now())}catch(e){r=null}
+   if(r&&r.ok){u7au('load',r.perfect?'perfect':'porte');try{R.text&&R.text(x,wy-22,r.perfect?'Chargement parfait ×'+dec(+r.mul||1.5,2):'Bien chargé ×'+dec(+r.mul||1.15,2),r.perfect?'#fff3c4':'#e7f5ea',false)}catch(_){}return true}}
+  u7FleetI=i;openSheet('fleet',i);return true}
+ case'bus':{if((G.CFG&&G.CFG.noBus)||!b.ms||!u7f('busModels'))return false;openSheet('bus',0);return true}
+ case'pres':presTab='ext';openSheet('pres');return true;
+ case'crew':case'boss':{if(k==='boss'||p.id==='boss'){openSheet('boss');return true}if(!p.id)return false;openSheet('crewc',String(p.id));return true}
+ case'load':{if(!u7f('perfectLoad'))return false;let r=null;try{r=G.perfectLoad(S,S.cur,isFinite(i)?i:0,Date.now())}catch(e){r=null}if(r&&r.ok){u7au('load',r.perfect?'perfect':'porte');try{R.text&&R.text(x,wy-20,r.perfect?'Chargement parfait !':'Bien chargé','#fff3c4',false)}catch(_){}}return true}
+ case'cat':u7Cat();return true;
+ case'cafe':u7Cafe();return true;
+ case'reg':case'regular':{const id=p.id||((u7g('regCur')||{}).id);if(id)u7RegAct(id);return true}
+ case'ret':case'gift':u7Ret();return true;
+ case'hangar':carTab='alb';openSheet('ach');au('hangar',true);return true;
+ case'mail':case'story':case'post':carTab='post';openSheet('ach');return true;
+ case'quest':{let r=false;try{r=u7f('questAct')?G.questAct(S):false}catch(e){}if(r){u7au('mission','step');save()}else{carTab='post';openSheet('ach')}return true}
+ }
+ return false}
+function u7Cat(){let r=null;try{r=u7f('catPet')?G.catPet(S):null}catch(e){}u7au('cat');if(r&&typeof r==='object'&&(r.txt||r.line))toast(u7txt(r.txt||r.line),{ic:'star'});lastSheet='';save()}
+function u7Cafe(){let r=null;try{r=u7f('cafeTake')?G.cafeTake(S):null}catch(e){}if(r&&r.ok){u7au('coffee');feel(2);toast(u7txt(r.txt)||'Café du matin',{ic:'gift',ing:+r.ing||0,lv:2})}lastSheet='';save()}
+function u7Ret(){let r=null;try{r=u7f('retClaim')?G.retClaim(S):null}catch(e){}lastSheet='';save();return r}
+function u7RegAct(id){let r=null;try{r=u7f('regAct')?G.regAct(S,id):null}catch(e){}if(r&&r.ok){u7au('regular',id,{lvl:1});toast('Bienvenue ! · '+u7txt(r.moodN||'Contente'),{ic:'star'})}else snd('error');lastSheet='';save()}
+
+// ---------- Carnet › Brief : cadeau de retour, café, chat, saison et météo ----------
+function u7BriefTop(){let h='';
+ const rs=u7g('retState');if(rs&&typeof rs==='object'){const it=u7arr(rs.items).map(x=>u7txt(x.n)+(x.k==='xp'?' XP':'')).filter(Boolean);
+  h+=`<div class="u7-c ink"><div class="u7-row"><div class="f"><h4>${LI('gift')} Un colis t'attend</h4><small>${u7q(rs.txt)}</small><small>${+rs.ing>0?fmt(+rs.ing)+' lingots':''}${+rs.x2>0?' · revenus ×2 '+fmtT(+rs.x2):''}${it.length?' · '+esc(it.join(' · ')):''}</small></div><button class="u7-b" data-u7="ret">Ouvrir</button></div></div>`}
+ const cf=u7g('cafeState');if(cf&&cf.on&&cf.ready){const w=u7arr(cf.whoN).join(', ');
+  h+=`<div class="u7-c"><div class="u7-row"><div class="f"><h4>${u7q(cf.title||'Le café du matin')}</h4><p>${u7q(cf.txt)}</p><small>${esc(w)}${cf.rw?' · +'+fmt(+cf.rw.ing||0)+' lingot · revenus ×2 '+fmtT(+cf.rw.x2||0):''}</small></div><button class="u7-b" data-u7="cafe">Prendre le café</button></div></div>`}
+ const ct=u7g('catState');if(ct&&ct.on)h+=`<div class="u7-c"><div class="u7-row"><div class="f"><b>${u7q(ct.name||'Biscotte')}</b><small>${u7q(ct.act||'')} · ${u7q(ct.spot||'')}${+ct.pets>0?' · '+plur(+ct.pets,'caresse'):''}${+ct.until>Date.now()?' · base ×'+dec(+ct.bonus||1,2):''}</small></div>${ct.canPet?'<button class="u7-b h" data-u7="cat">Caresser</button>':''}</div></div>`;
+ const se=u7g('season',S.cur),wx=u7g('wxReal',S.cur);const ln=[];
+ if(se&&se.on)ln.push(esc(u7txt(se.sub||se.n))+(se.fete&&se.fete.n?' · '+u7q(se.fete.n):'')+(se.effects&&se.effects.txt?' · '+u7q(se.effects.txt):''));
+ if(wx&&wx.on)ln.push(u7q(wx.txt||wx.n)+(wx.eff?' · '+u7q(wx.eff):''));
+ const ns=u7g('nightState',S.cur);if(ns&&typeof ns==='object'&&(ns.txt||ns.on))ln.push(u7q(ns.txt||('Vol de nuit'+(+ns.prime>0?' · prime +'+Math.round(+ns.prime<=1?+ns.prime*100:+ns.prime<=3?(+ns.prime-1)*100:+ns.prime)+' %':''))));
+ if(ln.length)h+=`<div class="u7-c"><b>${LI('sun')} ${esc(bName(S.cur))}</b>${ln.map(t=>`<small>${t}</small>`).join('')}</div>`;
+ const t=u7g('tutoState');if(t)h+=`<div class="u7-c"><div class="u7-row"><div class="f"><b>Camille te guide · ${fmt(+t.n||1)} / ${fmt(+t.tot||24)}</b><small>Suis la pilule en haut de l'écran.</small></div><button class="u7-b g" data-u7="tskip">Je connais déjà</button></div></div>`;
+ return h}
+
+// ---------- Carnet › Courrier : lettres de l'équipage, missions à histoire, fidèles ----------
+let u7Open='';
+function u7PostTop(){let h='';const ss=u7g('storyState');
+ if(ss&&ss.on){const un=u7arr(ss.unread);h+=DSEC('L','Lettres de l\'équipage',fmt(+ss.n||0)+' / '+fmt(+ss.tot||33));
+  if(u7Open){const ch=u7arr(ss.arcs).flatMap(a=>u7arr(a.ch)).find(c=>c.id===u7Open);if(ch&&ch.txt)h+=`<div class="u7-letter"><b>${u7q(ch.n)}</b>\n${u7q(ch.txt)}${ch.sign?`<span class="u7-sg">${u7q(ch.sign)}</span>`:''}</div><div class="btns"><button class="u7-b g" data-u7="lclose">Ranger la lettre</button></div>`}
+  h+=un.map(u=>`<button class="u7-env ${u.emo?'emo':''}" data-u7story="${u7q(u.id)}">${LI('mail')}<span>${u.kind==='scene'?'Une scène t\'attend':'Une lettre t\'attend'}${u.arc?' · '+u7q(u7arr(ss.arcs).find(a=>a.id===u.arc)?.n||u.arc):''}</span></button>`).join('');
+  const got=u7arr(ss.arcs).map(a=>{const c=u7arr(a.ch),n=c.filter(x=>x.got).length;return n?{a,c,n}:null}).filter(Boolean);
+  if(got.length)h+=`<div class="u7-grid">${got.map(({a,c,n})=>`<div class="u7-tile"><b>${u7q(String(a.n||a.who).split(',')[0])}</b>${fmt(n)} / ${fmt(c.length)}${c.filter(x=>x.got&&x.read).slice(-1).map(x=>`<br><button class="u7-b g" style="margin-top:4px;min-height:40px" data-u7story="${u7q(x.id)}">Relire</button>`).join('')}</div>`).join('')}</div>`;
+  else if(!un.length)h+=`<p class="d-nt">${ss.next&&+ss.next.inDays>=0?'Prochaine lettre dans '+plur(Math.max(1,+ss.next.inDays),'jour')+'.':'Les premières lettres arrivent bientôt.'}</p>`}
+ const qs=u7g('questState');
+ if(qs&&qs.on){h+=DSEC('M','Missions spéciales',fmt(u7arr(qs.done).length)+' / '+fmt(+qs.tot||12));const c=qs.cur;
+  if(c&&c.id){const steps=u7arr(c.steps),cs=steps.find(s=>s.cur);
+   h+=`<div class="u7-c ink"><h4>${u7q(c.n)}</h4><small>${u7q(c.whoN||c.who||'')}${c.base?' · '+u7q(c.base):''}</small><p>${u7q(c.intro)}</p></div><ol class="u7-steps">${steps.map(s=>`<li class="${s.done?'d':s.cur?'c':''}"><span>${u7q(s.txt)}${s.cur&&+s.goal>1?` · ${LV(fmt(Math.floor(+s.val||0)))} / ${fmt(+s.goal)}`:''}</span></li>`).join('')}</ol>`;
+   if(cs&&cs.k==='tap')h+=c.here===false?`<p class="d-nt">Rends-toi à ${u7q(c.base||'la bonne base')} pour cette étape.</p>`:`<div class="btns"><button class="u7-b" data-u7="qact">${u7q(cs.txt||'Y aller')}</button></div>`;
+   if(c.rw)h+=`<p class="d-nt">À la clé : ${u7q(c.rw)}</p>`}
+  else{const av=u7arr(qs.avail);h+=av.map(q=>`<div class="u7-c"><h4>${u7q(q.n)}</h4><small>${u7q(q.whoN||q.who||'')}${q.base?' · '+u7q(q.base):''}</small><p>${u7q(q.intro)}</p>${q.rw?`<small>À la clé : ${u7q(q.rw)}</small>`:''}<div class="btns"><button class="u7-b" data-u7quest="${u7q(q.id)}">Accepter la mission</button></div></div>`).join('');
+   if(!av.length)h+=`<p class="d-nt">${qs.next&&qs.next.n?'Prochaine mission : « '+u7q(qs.next.n)+' »'+(+qs.next.inDays>0?' dans '+plur(+qs.next.inDays,'jour'):'')+'.':'Pas de mission pour l\'instant.'}</p>`}}
+ const rg=u7g('regState');
+ if(Array.isArray(rg)&&rg.some(r=>r.have)){const cur=u7g('regCur'),hv=rg.filter(r=>r.have);h+=DSEC('F','Clientes et clients fidèles',fmt(hv.length)+' / '+fmt(rg.length));
+  if(cur&&cur.id){const r=rg.find(x=>x.id===cur.id)||cur;h+=`<div class="u7-c ink"><div class="u7-row"><div class="f"><b>${u7q(r.n)} attend à l'accueil</b><small>Vol vers ${u7q(cur.dest||r.dest||'')}${+cur.left>0?' · encore '+LV(fmtT(+cur.left)):''}</small></div><button class="u7-b" data-u7reg="${u7q(cur.id)}">Accueillir</button></div></div>`}
+  h+=hv.map(r=>`<div class="u7-c"><div class="u7-row"><div class="f"><b>${u7q(r.n)}</b><small>${u7q(r.dest)} · ${u7q(r.moodN)}${+r.visits>0?' · '+plur(+r.visits,'visite'):''}</small></div></div>${u7Bar('reg'+r.id,(+r.mood||0)/100)}${u7arr(r.revs).slice(-1).map(t=>`<small>« ${u7q(t)} »</small>`).join('')}</div>`).join('')}
+ return h}
+
+// ---------- Carnet › Journal : carnet de vol ----------
+function u7LogSec(){const lg=u7g('logState');if(!lg||!lg.on)return'';const ms=u7arr(lg.moments).slice(-10).reverse(),rc=u7arr(lg.records).slice(0,6);
+ return DSEC('V','Carnet de vol') +`<table class="d-t d-kv"><tbody><tr><th>Heures de vol</th><td>${LV(u7q(lg.hoursTxt||fmt(+lg.hours||0)+' h'))}</td></tr><tr><th>Vols</th><td>${LV(fmt(+lg.flights||0))}</td></tr><tr><th>Jours de vol</th><td>${fmt(+lg.days||0)}</td></tr></tbody></table>
+ ${rc.length?`<table class="d-t d-kv"><tbody>${rc.map(r=>`<tr><th>${u7q(r.n)}</th><td>${u7q(typeof r.v==='number'?fmt(r.v):r.v)}${r.base?' · '+u7q(r.base):''}</td></tr>`).join('')}</tbody></table>`:''}
+ ${ms.length?`<ul class="u7-list k">${ms.map(m=>`<li>${LI('flag')}<span>${u7q(m.txt)}${m.d?` <small style="display:inline">· ${u7q(m.d)}</small>`:''}</span></li>`).join('')}</ul>`:'<p class="d-nt">Les beaux moments s\'écrivent ici tout seuls.</p>'}`}
+
+// ---------- Carnet › Album : mode photo, hangar et musée, cartes postales ----------
+let u7Ph={hour:'now',filter:'naturel',frame:'polaroid',cap:'',url:'',blob:null,busy:false},u7RareSel='';
+const U7H={now:['Maintenant',null],gold:['Coucher',18.5],blue:['Heure bleue',19.6],night:['Nuit',22],dawn:['Aube',6.4]},U7F={naturel:'Naturel',chaud:'Chaud',argentique:'Argentique','noir-blanc':'Noir et blanc'},U7C={aucun:'Sans cadre',polaroid:'Polaroid',carnet:'Carnet'};
+function u7PhotoSec(){if(!R||typeof R.snapshot!=='function')return'';const seg=(o,cur,k)=>`<div class="u7-seg">${Object.keys(o).map(x=>`<button data-u7ph="${k}:${x}" class="${cur===x?'act':''}">${Array.isArray(o[x])?o[x][0]:o[x]}</button>`).join('')}</div>`;
+ return DSEC('P','Mode photo',esc(bName(S.cur)))+`<div class="u7-c u7-ph"><div class="u7-lbl">Heure</div>${seg(U7H,u7Ph.hour,'hour')}<div class="u7-lbl">Filtre</div>${seg(U7F,u7Ph.filter,'filter')}<div class="u7-lbl">Cadre</div>${seg(U7C,u7Ph.frame,'frame')}
+ <input class="u7-in" data-u7in="cap" maxlength="80" placeholder="Légende (facultatif)" aria-label="Légende de la photo" value="${u7q(u7Ph.cap)}">
+ <div class="btns"><button class="u7-b" data-u7="snap" ${u7Ph.busy?'disabled':''}>${u7Ph.busy?'Développement…':'Prendre la photo'}</button></div>
+ ${u7Ph.url?`<img src="${u7Ph.url}" alt="Photo de la base ${u7q(bName(S.cur))}"><div class="u7-row"><button class="u7-b" data-u7="share">${typeof navigator.share==='function'?'Partager':'Enregistrer'}</button><button class="u7-b g" data-u7="save">Télécharger</button></div>${u7Said('ph')}`:''}</div>`}
+async function u7Snap(){if(u7Ph.busy||!R||typeof R.snapshot!=='function')return;u7Ph.busy=true;lastSheet='';renderSheet();u7au('shutter');
+ try{const o={bk:S.cur,view:'base',filter:u7Ph.filter,frame:u7Ph.frame,caption:u7Ph.cap.slice(0,80)};const hh=U7H[u7Ph.hour];if(hh&&hh[1]!=null)o.hour=hh[1];
+  const cv=R.snapshot(o);if(cv&&typeof cv.toBlob==='function'){const bl=await new Promise(r=>cv.toBlob(r,'image/png'));if(bl){if(u7Ph.url)URL.revokeObjectURL(u7Ph.url);u7Ph.blob=bl;u7Ph.url=URL.createObjectURL(bl)}}
+  else if(cv&&typeof cv.then==='function'){const bl=await cv;if(bl){if(u7Ph.url)URL.revokeObjectURL(u7Ph.url);u7Ph.blob=bl;u7Ph.url=URL.createObjectURL(bl)}}
+  else u7Say('ph','La photo n\'a pas pu être prise : réessaie dans un instant.')}catch(e){u7Say('ph','La photo n\'a pas pu être prise.')}
+ u7Ph.busy=false;lastSheet='';renderSheet()}
+function u7PhFile(){return u7Ph.blob?new File([u7Ph.blob],'heli-tycoon-'+(bShort(S.cur)||'base').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png',{type:'image/png'}):null}
+function u7PhDl(){const f=u7PhFile();if(!f)return;const a=document.createElement('a');a.href=u7Ph.url;a.download=f.name;document.body.appendChild(a);a.click();a.remove();u7Say('ph','Photo enregistrée dans tes téléchargements')}
+async function u7PhShare(){const f=u7PhFile();if(!f)return;try{if(typeof navigator.share==='function'&&(!navigator.canShare||navigator.canShare({files:[f]}))){await navigator.share({files:[f],title:'Heli Tycoon',text:u7Ph.cap||'Ma base '+bName(S.cur)});return}}catch(e){if(e&&e.name==='AbortError')return}u7PhDl()}
+function u7HangarSec(){const hs=u7g('hangarState');if(!hs||!hs.on)return'';const rl=u7arr(u7g('rareList')).filter(r=>r.have),ms=u7arr(u7g('musList')).filter(m=>m.have);
+ let h=DSEC('H','Hangar des appareils d\'exception',fmt(+hs.nRare||rl.length)+' / '+fmt(+hs.totRare||17));
+ if(!rl.length)h+='<p class="d-nt">Missions, jalons, lettres et grands exploits t\'en apporteront : chaque appareil d\'exception a son histoire.</p>';
+ else{h+=`<div class="u7-grid">${rl.map(r=>`<button class="u7-tile ${u7RareSel===r.id?'pc':''}" style="text-align:left" data-u7rare="${u7q(r.id)}"><b>${u7q(r.n)}</b>${u7q(r.rarN||'')}<br><small>${r.bk>=0?'En ligne · '+u7q(r.dest||''):'Au hangar'}</small></button>`).join('')}</div>`;
+  const r=rl.find(x=>x.id===u7RareSel);if(r){const b=B(),n=G.openRoutes(b);
+   h+=`<div class="u7-c ink"><h4>${u7q(r.n)}</h4><small>${u7q(r.role)} · ${u7q(r.rarN)} · ${u7q(r.bonus)}</small><p>${u7q(r.d)}</p><small>${u7q(r.how)}</small></div><div class="u7-lbl">Affecter à une ligne de ${esc(bName(S.cur))}</div><div class="u7-seg">${[...Array(n).keys()].map(i=>`<button data-u7ra="${i}" class="${r.bk===S.cur&&r.i===i?'act':''}">${esc(routeN(S.cur,i))}</button>`).join('')}<button data-u7ra="-1" class="${r.bk<0?'act':''}">Au hangar</button></div>`}}
+ if(ms.length)h+=`<div class="u7-lbl">Musée · ${fmt(ms.length)} / ${fmt(+hs.totMus||20)}</div><div class="u7-grid">${ms.map(m=>`<div class="u7-tile pc"><b>${u7q(m.n)}</b>${u7q(m.d)}</div>`).join('')}</div>`;
+ return h}
+function u7PostcardSec(){if(!u7f('postList'))return'';const pl=u7arr(u7g('postList')),hv=pl.filter(p=>p.have);if(!pl.length)return'';
+ return DSEC('C','Cartes postales',fmt(hv.length)+' / '+fmt(pl.length))+(hv.length?`<div class="u7-grid">${hv.slice(-24).reverse().map(p=>`<div class="u7-tile pc"><b>${u7q(p.n)}</b>${u7q(p.txt)}</div>`).join('')}</div>`:'<p class="d-nt">Chaque destination bien desservie t\'enverra sa carte.</p>')}
+function u7AlbTop(){return u7PhotoSec()+u7HangarSec()+u7PostcardSec()}
+
+// ---------- Carnet › Succès : défi de la semaine (code à partager, codes d'amis, classement local) ----------
+let u7Fr='',u7Nm=null;
+function u7ChalSec(){const cs=u7g('challengeState');if(!cs||!cs.on)return'';const tiers=u7arr(cs.tiers),top=tiers.length?+tiers[tiers.length-1].goal||1:1,sc=+cs.score||0,brd=u7arr(cs.board).slice(0,10);
+ return DSEC('D','Défi de la semaine',u7q(cs.key||''))+`<div class="u7-c ink"><h4>${u7q(cs.n)}</h4><small>${u7q(cs.d)}</small>
+ ${u7Bar('chal',sc/top,'background:rgba(246,239,227,.15)')}<small>${LV(fmt(sc))} ${u7q(cs.unit||'')} · ${tiers.map(t=>(t.got?'✓ ':'')+u7q(t.n)+' '+fmt(+t.goal)).join(' · ')}${+cs.left>0?' · nouveau défi dans '+LV(u7Dur(+cs.left)):''}</small></div>
+ <div class="u7-lbl">Ton code de la semaine</div><div class="u7-code">${LV(u7q(cs.code))}</div>
+ <div class="u7-row"><button class="u7-b" data-u7="ccopy">Copier le code</button>${typeof navigator.share==='function'?'<button class="u7-b g" data-u7="cshare">Partager</button>':''}</div>${u7Said('code')}
+ <div class="u7-lbl">Ton nom de pilote</div><div class="u7-row"><input class="u7-in f" data-u7in="nm" maxlength="10" autocapitalize="characters" aria-label="Nom de pilote" value="${u7q(u7Nm!=null?u7Nm:(cs.name||''))}"><button class="u7-b g" data-u7="nm">Valider</button></div>
+ <div class="u7-lbl">Code d'une amie ou d'un ami</div><textarea class="u7-in" data-u7in="fr" rows="2" placeholder="HT-2651-NOM-42-AB" aria-label="Code d'un ami" autocomplete="off" autocorrect="off" spellcheck="false">${u7q(u7Fr)}</textarea>
+ <div class="u7-row"><button class="u7-b" data-u7="fadd">Ajouter au classement</button></div>${u7Said('fr')}
+ ${brd.length?`<table class="u7-rank"><tbody>${brd.map(r=>`<tr class="${r.me?'me':''}"><td>${fmt(+r.rank||0)}.</td><td>${u7q(r.n)}</td><td class="n">${fmt(+r.score||0)}</td></tr>`).join('')}</tbody></table>`:''}`}
+async function u7Copy(t){t=u7txt(t);try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(t);return true}}catch(e){}
+ try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}}
+const u7Dur=s=>s>=172800?Math.floor(s/86400)+' jours':s>=86400?'1 jour':fmtT(s);
+const U7ERR={format:'Ce code n\'est pas au bon format (HT-AASS-NOM-score-CC).',somme:'Ce code contient une faute de frappe (somme de contrôle).',semaine:'Ce code date d\'une autre semaine.',moi:'C\'est ton propre code !'};
+
+// ---------- Boutique › Livrées : atelier (couleurs, bandes, motif, nom) ----------
+let u7At={slot:1,tgt:'a',n:'',a:'',b:'',c:'',pat:'',init:0};
+function u7AtInit(){const L=u7arr(u7g('myLivList')),s=L.find(x=>x.slot===u7At.slot),l=s&&s.liv,P=u7arr(C.palette);
+ u7At.n=l?u7txt(l.n):'Ma livrée '+u7At.slot;u7At.a=l&&l.pal?l.pal.a:(P[7]||{}).id||'';u7At.b=l&&l.pal?l.pal.b:(P[0]||{}).id||'';u7At.c=l&&l.pal?l.pal.c:(P[14]||{}).id||'';u7At.pat=l?u7txt(l.pat):(u7arr(C.livPats)[1]||{}).id||'solid';u7At.init=u7At.slot}
+const u7Col=id=>{const p=u7arr(C.palette).find(x=>x.id===id||x.c===id);return p?p.c:(/^#/.test(id)?id:'#888')};
+function u7AtelierSec(){if(!u7f('myLivSave')||!Array.isArray(C.palette))return'';const L=u7arr(u7g('myLivList'));if(!L.length||!L.some(x=>x.open))return'';if(u7At.init!==u7At.slot)u7AtInit();
+ const P=u7arr(C.palette),cur=u7At[u7At.tgt];
+ return DSEC('A','Atelier de livrée','Ta peinture')+`<div class="u7-c"><div class="u7-seg">${L.map(s=>`<button data-u7slot="${s.slot}" class="${u7At.slot===s.slot?'act':''}" ${s.open?'':'disabled'} aria-label="Emplacement ${s.slot}${s.open?'':' · '+u7q(s.why)}">${s.open?(s.liv?u7q(String(s.liv.n).slice(0,10)):'Libre'):LI('lock')}</button>`).join('')}</div>
+ <canvas class="u7-liv" width="520" height="220" data-u7liv aria-label="Aperçu de la livrée"></canvas>
+ <input class="u7-in" data-u7in="ln" maxlength="18" aria-label="Nom de la livrée" value="${u7q(u7At.n)}">
+ <div class="u7-seg">${[['a','Fuselage'],['b','Bande'],['c','Liseré']].map(([k,l])=>`<button data-u7tgt="${k}" class="${u7At.tgt===k?'act':''}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${u7Col(u7At[k])};vertical-align:-1px;margin-right:4px;box-shadow:0 0 0 1px rgba(0,0,0,.2)"></span>${l}</button>`).join('')}</div>
+ <div class="u7-sw">${P.map(p=>`<button data-u7col="${u7q(p.id)}" class="${cur===p.id?'act':''}" style="background:${u7q(p.c)}" aria-label="${u7q(p.n)}"></button>`).join('')}</div>
+ <div class="u7-lbl">Motif</div><div class="u7-seg">${u7arr(C.livPats).map(p=>`<button data-u7pat="${u7q(p.id)}" class="${u7At.pat===p.id?'act':''}">${u7q(p.n)}</button>`).join('')}</div>
+ <div class="u7-row"><button class="u7-b" data-u7="atsave">Enregistrer la livrée</button>${L.find(x=>x.slot===u7At.slot&&x.liv)&&fn('livEquip')?`<button class="u7-b h" data-u7="atpaint">Peindre (${esc(livScope==='b'?'cette base':livScope==='a'||livScope==='all'?'toute la flotte':'la ligne choisie')})</button>`:''}</div>${u7Said('at')}</div>`}
+function u7AtDraw(){const cv=$('sheet').querySelector('canvas[data-u7liv]');if(!cv||typeof livPaint!=='function')return;const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);try{livPaint(c,{pal:{a:u7Col(u7At.a),b:u7Col(u7At.b),c:u7Col(u7At.c)},pat:u7At.pat},cv.width,cv.height,0)}catch(e){}}
+
+// ---------- B12 · flotte et véhicule : sélecteur léger, immatriculation et surnom ----------
+let u7FleetI=0,u7Reg=null,u7Nick=null;
+function u7Eff(m){const e=m.eff||m.effects||m.fx||m.txt||m.d;return Array.isArray(e)?e.map(u7txt).join(' · '):typeof e==='object'&&e?Object.keys(e).map(k=>k+' '+u7txt(e[k])).join(' · '):u7txt(e)}
+function u7Thumb(bus){return bus?`<svg class="th" viewBox="0 0 58 30" aria-hidden="true"><rect x="3" y="8" width="48" height="14" rx="4" fill="#2f6db5"/><rect x="8" y="11" width="30" height="5" rx="1.5" fill="#cfe3f5"/><circle cx="14" cy="24" r="4" fill="#1d2433"/><circle cx="42" cy="24" r="4" fill="#1d2433"/></svg>`
+ :`<svg class="th" viewBox="0 0 58 30" aria-hidden="true"><path d="M8 18c0-6 6-9 14-9h7c7 0 11 4 11 9v3H12c-3 0-4-1-4-3z" fill="#ee7b5b"/><path d="M38 14l15-2 1 3-15 4z" fill="#ee7b5b"/><path d="M4 6h46" stroke="#1d2433" stroke-width="1.6" stroke-linecap="round"/><path d="M27 6v4" stroke="#1d2433" stroke-width="1.6"/><path d="M12 25h26" stroke="#1d2433" stroke-width="1.6" stroke-linecap="round"/></svg>`}
+function u7ModList(ms,curId,attr){return u7arr(ms).map(m=>{const id=u7txt(m.id),lk=m.unl===false||m.locked===true,inc=m.ok===false,on=m.cur===true||id===curId;
+ const sub=[m.seats?m.seats+' places':'',m.eng?(+m.eng>1?'biturbine':'monoturbine'):'',m.rare?'appareil d\'exception':''].filter(Boolean).join(' · ');
+ return`<button class="u7-mod ${on?'on':''} ${lk||inc?'lk':''}" data-${attr}="${u7q(id)}" ${lk||inc||on?'disabled':''} aria-pressed="${!!on}">${u7Thumb(attr==='u7bus')}<span class="f"><b>${u7q(m.n||id)}</b>${sub?`<small>${esc(sub)}</small>`:''}<small>${u7q(u7Eff(m))}</small>${lk?`<small>${LI('lock')} ${u7q(m.lockTxt||m.why||'Bientôt')}</small>`:on?'<small><b>En service</b></small>':m.good?'<span class="u7-tag s">Excelle ici</span>':''}</span></button>`}).join('')}
+function u7FleetSheet(){const i=sel.i,nm=routeN(S.cur,i);let h=DH('Appareil',esc(nm));
+ if(u7f('fleetModels')){const cur=u7g('fleetFor',S.cur,i)||{},cid=u7txt(cur.id),ms=u7arr(u7g('fleetModels',S.cur,i)),mi=cur.mission||u7g('missionFor',S.cur,i)||null;
+  if(mi)h+=`<div class="u7-c ink"><b>Mission : ${u7q(mi.typeN||mi.type||'')}</b><small>${u7q(mi.name||nm)}${+mi.dist>0?' · '+fmt(+mi.dist)+' km':''}${mi.load&&mi.load.extra?' · '+u7q(mi.load.extra):''}</small><small>En service : ${u7q(cur.n||'')}${+cur.count>1?' · '+fmt(+cur.count)+' appareils':''}${cur.mulTxt?' · recettes '+u7q(cur.mulTxt):''}</small></div>`;
+  const ok=ms.filter(m=>m.ok!==false),no=ms.filter(m=>m.ok===false);
+  h+=DSEC('01','Choisir le modèle')+u7ModList(ok,cid,'u7fleet');
+  if(no.length)h+=`<p class="d-nt">Pas adaptés à cette mission : ${no.map(m=>u7q(m.short||m.n)).join(', ')}.</p>`}
+ const rf=u7g('rareFor',S.cur,i);if(rf&&rf.id)h+=`<div class="u7-c ink"><h4>${u7q(rf.n)}</h4><small>Appareil d'exception affecté · ${u7q(rf.role||'')}</small><div class="btns"><button class="u7-b g" data-u7ra-x="${u7q(rf.id)}">Ranger au hangar</button></div></div>`;
+ if(u7f('nameSet')){const key='b'+S.cur+'r'+i,reg=u7g('regFor',S.cur,i),nick=u7g('nickFor',S.cur,i);
+  h+=DSEC('02','Immatriculation et surnom','F-H + 3 lettres')+`<div class="u7-c"><input class="u7-in" data-u7in="reg" maxlength="6" autocapitalize="characters" placeholder="F-HABC" aria-label="Immatriculation" value="${u7q(u7Reg!=null?u7Reg:(reg||''))}"><input class="u7-in" data-u7in="nick" maxlength="18" placeholder="Surnom (facultatif)" aria-label="Surnom" value="${u7q(u7Nick!=null?u7Nick:(nick||''))}">
+  <div class="u7-row"><button class="u7-b" data-u7name="${u7q(key)}">Baptiser</button>${u7f('regSuggest')?'<button class="u7-b g" data-u7="regsug">Au hasard</button>':''}</div>${u7Said('name')}</div>`}
+ return h}
+function u7BusSheet(){let h=DH('Véhicule de piste',esc(bName(S.cur)));const cur=u7g('busFor',S.cur)||{},ms=u7arr(u7g('busModels',S.cur));
+ h+=`<p class="d-nt">En service : ${u7q(cur.n||'Minibus')}${cur.mulTxt?' · '+u7q(cur.mulTxt):''}</p>`+DSEC('01','Choisir le véhicule')+u7ModList(ms.filter(m=>m.ok!==false),u7txt(cur.id),'u7bus');return h}
+
+// ---------- B11 · équipage : fiche courte, qualifications, personnalisation ; patron·ne ----------
+const U7SW={skin:['#f6d7c3','#eac0a0','#d39b74','#b07650','#8a5636','#5e3a24'],hairColor:['#1c1a19','#4a2f1f','#7a4a28','#b4532a','#d9b46a','#9a9a9a','#e8e2d6','#8c3b22']};
+const U7LOOK=[['skin','Peau'],['hair','Coiffure'],['hairColor','Cheveux'],['outfit','Tenue'],['acc','Accessoire']];
+let u7Lk=null,u7LkFor='',u7LkName=null,u7LkTitle='';
+function u7LookOf(id){const l=id==='boss'?((u7g('boss')||{}).look):u7g('crewLook',id);const o={skin:0,hair:0,hairColor:0,outfit:0,acc:0};if(l&&typeof l==='object')for(const k in o)if(isFinite(+l[k]))o[k]=+l[k];return o}
+function u7LookEd(id){if(u7LkFor!==id){u7LkFor=id;u7Lk=u7LookOf(id);u7LkName=null;u7LkTitle=''}const LN=C.lookN||{},LM=C.lookMax||{};
+ return U7LOOK.map(([k,l])=>{const nm=u7arr(LN[k]),n=Math.max(1,Math.min(12,+LM[k]||nm.length||6)),sw=U7SW[k];
+  return`<div class="u7-look"><span>${l}</span><div class="u7-seg">${[...Array(n).keys()].map(v=>`<button data-u7lk="${k}:${v}" class="${u7Lk[k]===v?'act':''}" aria-label="${l} : ${u7q(nm[v]||v+1)}"${sw?` style="background:${sw[v%sw.length]};min-width:40px"`:''}>${sw?'':u7q(nm[v]||v+1)}</button>`).join('')}</div></div>`}).join('')}
+function u7Pv(id){return R&&typeof R.portrait==='function'?`<canvas class="u7-pv" width="160" height="160" data-u7pv="${u7q(id)}" aria-hidden="true" style="width:80px;height:80px;flex:none;border-radius:50%;background:#efe4d0"></canvas>`:''}
+function u7PvDraw(){const cv=$('sheet').querySelector('canvas[data-u7pv]');if(!cv||!u7Lk)return;try{const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);R.portrait(cv,cv.dataset.u7pv,{size:80,dpr:2,look:Object.assign({},u7Lk)})}catch(e){}}
+function u7CrewCard(){const id=String(sel.i),cc=u7g('crewCard',id),c=Object.assign({id,n:id},crewArr().find(x=>x.id===id)||{},cc&&typeof cc==='object'?cc:{});let h=DH('Équipage',u7q(c.grade||c.jobN||c.job||''));
+ const lv=+c.lv||1,xp=+c.xp||0,nx=+c.need||+c.xpNext||0;
+ h+=`<div class="u7-c"><div class="u7-who"><span class="c-med" data-pt="${u7q(id)}"><i>${u7q(String(c.n||id).slice(0,2))}</i></span><div class="f"><h4>${u7q(c.n)}</h4><small>${u7q(c.jobN||c.job||'')} · niveau ${fmt(lv)}${c.base?' · '+u7q(c.base):''}</small>${nx>0?`${u7Bar('xp',xp/nx)}<small>${LV(fmt(Math.floor(xp)))} / ${LV(fmt(Math.ceil(nx)))} XP</small>`:xp?`<small>${LV(fmt(Math.floor(xp)))} XP</small>`:''}${c.nextGrade?`<small>Prochain grade : ${u7q(c.nextGrade)}${+c.nextAt>0?' (niveau '+fmt(+c.nextAt)+')':''}</small>`:''}</div></div>${c.bio?`<p>${u7q(c.bio)}</p>`:''}${c.bonus?`<small>Talent : ${u7q(c.bonus)}</small>`:''}</div>`;
+ const pr=u7arr(c.pairs);if(pr.length)h+=pr.map(p=>`<div class="u7-c"><b>${u7q(p.n)}</b><small>${u7q(p.an)} & ${u7q(p.bn)}${p.on?' · ensemble ici : '+u7q(p.txt||''):''}</small></div>`).join('');
+ const ql=u7g('qualList',id);if(Array.isArray(ql)&&ql.length){const ns=u7g('nightState',S.cur);
+  h+=DSEC('01','Qualifications','En lingots')+(c.job==='pilote'&&ns&&ns.hint&&!ns.qual?`<p class="d-nt">${u7q(ns.hint)}</p>`:'')+ql.map(q=>{const cost=+q.c||+q.cost||0;return`<div class="u7-c"><div class="u7-row"><div class="f"><b>${u7q(q.n)}</b><small>${u7q(q.eff||q.d||'')}</small></div>${q.have?'<span class="u7-tag s">Obtenue</span>':q.lvOk===false?`<span class="u7-tag">${u7q(q.why||'Plus tard')}</span>`:`<button class="u7-b h" data-u7qual="${u7q(q.id)}" ${q.can===false||S.ing<cost?'disabled':''}>${fmt(cost)} lingots</button>`}</div></div>`}).join('')}
+ const st=u7arr(c.stories);if(st.length)h+=DSEC('02','Son histoire',fmt(st.length))+st.map(x=>`<button class="u7-env" data-u7story="${u7q(x.id)}">${LI('mail')}<span>${u7q(x.n||'Chapitre')}${x.read?'':' · à lire'}</span></button>`).join('');
+ if(u7f('crewSetLook')){h+=DSEC('03','Personnaliser','Prénom et allure')+`<div class="u7-c"><div class="u7-row">${u7Pv(id)}<input class="u7-in f" data-u7in="lkn" maxlength="16" aria-label="Prénom" value="${u7q(u7LkName!=null&&u7LkFor===id?u7LkName:(c.n||''))}"></div>${u7LookEd(id)}<div class="btns"><button class="u7-b" data-u7="lksave">Enregistrer</button></div>${u7Said('lk')}</div>`}
+ return h}
+function u7BossSheet(){const bs=u7g('boss')||{};let h=DH('Ta compagnie','Patronne ou patron');const ed=u7LookEd('boss');
+ const tl=u7arr(bs.titles).length?bs.titles:u7arr(C.bossTitles).length?C.bossTitles:['Patronne','Patron','Directrice','Directeur'];if(!u7LkTitle)u7LkTitle=u7txt(bs.title)||tl[0];
+ h+=`<p class="d-nt">C'est toi qui diriges la base. Choisis ton allure : on te verra au bureau, sur la base. Tout reste modifiable plus tard (Carnet › Équipe).</p>`;
+ h+=`<div class="u7-c"><div class="u7-row">${u7Pv('boss')}<input class="u7-in f" data-u7in="lkn" maxlength="16" placeholder="Ton prénom" aria-label="Ton prénom" value="${u7q(u7LkName!=null&&u7LkFor==='boss'?u7LkName:(bs.set?bs.n:''))}"></div>
+ <div class="u7-seg">${tl.map(t=>`<button data-u7ttl="${u7q(t)}" class="${u7LkTitle===t?'act':''}">${u7q(t)}</button>`).join('')}</div>${ed}
+ <div class="u7-row"><button class="u7-b" data-u7="bsave">C'est moi !</button><button class="u7-b g" data-u7="bskip">Plus tard</button></div></div>`;return h}
+function u7CrewTop(){let h='';if(u7f('bossSet')){const bs=u7g('boss')||{};h+=`<div class="u7-c"><div class="u7-row"><div class="f"><b>${u7q(bs.n||'Toi')}</b><small>${u7q(bs.title||'Patronne ou patron')} de la compagnie</small></div><button class="u7-b g" data-u7="bopen">Personnaliser</button></div></div>`}
+ const rl=u7g('recruitList');if(Array.isArray(rl)&&rl.length)h+=DSEC('R','Candidatures',fmt(rl.length))+rl.slice(0,3).map(c=>`<div class="u7-c"><div class="u7-row"><div class="f"><b>${u7q(c.n)} · ${u7q(c.grade||c.jobN||'')}</b><small>${u7q(c.bio||'')}${c.qualsN&&u7arr(c.qualsN).length?' · '+esc(u7arr(c.qualsN).join(', ')):''}</small></div><button class="u7-b" data-u7rec="${u7q(c.cid)}" ${c.can===false?'disabled':''}>Recruter${c.costTxt?`<small>${LV(u7q(c.costTxt))}</small>`:+c.cost>0?`<small>${LV(eur(+c.cost))}</small>`:''}</button></div></div>`).join('');
+ const sel0=crewSel;if(sel0&&(u7f('crewCard')||u7f('crewSetLook'))&&crewArr().some(c=>c.id===sel0&&c.have))h+=`<div class="btns"><button class="u7-b g" data-u7crew="${u7q(sel0)}">Fiche, qualifications et personnalisation</button></div>`;
+ return h}
+
+// ---------- feuilles v7.1 ----------
+const U7K=['snd','fleet','bus','crewc','boss'];
+function u7Sheet(){if(!sel||!U7K.includes(sel.kind))return'';if(sel.kind==='bus'&&(G.CFG&&G.CFG.noBus)){closeSheet();return''}try{return sel.kind==='snd'?u7SndSheet():sel.kind==='fleet'?u7FleetSheet():sel.kind==='bus'?u7BusSheet():sel.kind==='crewc'?u7CrewCard():u7BossSheet()}catch(e){return DH('Heli Tycoon','')+'<p class="d-nt">Cette page se prépare.</p>'}}
+function u7Post(){if(!sel)return;u7MixPaint();u7Bars();if(U7K.includes(sel.kind)&&typeof ptDraw==='function')ptDraw();if(sel.kind==='crewc'||sel.kind==='boss')u7PvDraw();if(sel.kind==='shop'&&shopTab==='liv')u7AtDraw()}
+// boutons des écrans v7.1 (renvoie true si traité ; la feuille est reconstruite ensuite)
+function u7Click(t,d){
+ if(d.u7==='tskip'){try{u7f('tutoSkip')&&G.tutoSkip(S)}catch(e){}snd('tap');toast('Tutoriel terminé · Camille reste au bureau si besoin',{ic:'check'});save();return true}
+ if(d.u7==='ret'){const r=u7Ret();if(!r)snd('error');return true}
+ if(d.u7==='cafe'){u7Cafe();return true}
+ if(d.u7==='cat'){u7Cat();return true}
+ if(d.u7story){let r=null;try{r=u7f('storyRead')?G.storyRead(S,d.u7story):null}catch(e){}if(r){u7Open=d.u7story;if(r.first)u7au('story',r.emo?'tender':r.kind==='scene'?'chapter':'letter');else snd('tap');save()}if(sel&&sel.kind!=='ach'){carTab='post';sel={kind:'ach',i:0}}$('sheet').scrollTo({top:0,behavior:'smooth'});return true}
+ if(d.u7==='lclose'){u7Open='';snd('tap');return true}
+ if(d.u7quest){let r=false;try{r=u7f('questStart')?G.questStart(S,d.u7quest):false}catch(e){}if(r){u7au('mission','start');save()}else snd('error');return true}
+ if(d.u7==='qact'){let r=false;try{r=u7f('questAct')?G.questAct(S):false}catch(e){}if(r){u7au('mission','step');save()}else snd('error');return true}
+ if(d.u7reg){u7RegAct(d.u7reg);return true}
+ if(d.u7ph){const[k,v]=d.u7ph.split(':');u7Ph[k]=v;snd('tap');return true}
+ if(d.u7==='snap'){u7Snap();return true}
+ if(d.u7==='share'){u7PhShare();return true}
+ if(d.u7==='save'){u7PhDl();return true}
+ if(d.u7rare){u7RareSel=u7RareSel===d.u7rare?'':d.u7rare;snd('tap');return true}
+ if(d.u7ra!==undefined){const i=+d.u7ra;let r=false;try{r=u7f('rareAssign')?G.rareAssign(S,u7RareSel,i<0?-1:S.cur,i):false}catch(e){}if(r){snd('upgrade');save()}else snd('error');return true}
+ if(d.u7raX){let r=false;try{r=G.rareAssign(S,d.u7raX,-1,-1)}catch(e){}if(r){snd('tap');save()}return true}
+ if(d.u7==='ccopy'||d.u7==='cshare'){const cs=u7g('challengeState')||{},code=u7txt(cs.code);
+  if(d.u7==='cshare'&&typeof navigator.share==='function'){navigator.share({title:'Heli Tycoon · défi de la semaine',text:'Mon score au défi Heli Tycoon : '+code}).catch(()=>{});return true}
+  u7Copy(code).then(ok=>{u7Say('code',ok?'Code copié : colle-le dans un message à tes amis':'Copie impossible : recopie le code à la main');renderSheet()});return true}
+ if(d.u7==='nm'){let r='';try{r=u7f('setName')?G.setName(S,u7Nm!=null?u7Nm:''):''}catch(e){}u7Nm=null;snd('tap');save();return true}
+ if(d.u7==='fadd'){let r=null;try{r=u7f('challengeAdd')?G.challengeAdd(S,u7Fr):null}catch(e){}if(r&&r.ok){u7Say('fr',(r.entry&&r.entry.n?r.entry.n:'Ton amie')+' ajouté·e au classement');u7Fr='';u7au('challenge','rank',{rank:1});save()}else{snd('error');u7Say('fr',U7ERR[r&&r.err]||'Code illisible')}return true}
+ if(d.u7slot){u7At.slot=+d.u7slot;snd('tap');return true}
+ if(d.u7tgt){u7At.tgt=d.u7tgt;snd('tap');return true}
+ if(d.u7col){u7At[u7At.tgt]=d.u7col;u7au('livery');return true}
+ if(d.u7pat){u7At.pat=d.u7pat;u7au('livery','pinceau');return true}
+ if(d.u7==='atsave'){let r=null;try{r=G.myLivSave(S,u7At.slot,{n:u7At.n,a:u7At.a,b:u7At.b,c:u7At.c,pat:u7At.pat})}catch(e){}if(r&&r.ok){u7au('livery','pistolet');u7Say('at','Livrée enregistrée : choisis-la dans la liste ci-dessous pour peindre tes appareils');save()}else{snd('error');u7Say('at','Impossible d\'enregistrer cette livrée')}return true}
+ if(d.u7==='atpaint'){const s=u7arr(u7g('myLivList')).find(x=>x.slot===u7At.slot);if(s&&s.liv)livEquipUI(s.liv.id||s.id);return true}
+ if(d.u7mx!==undefined){const kk=+d.u7mx;if(u7f('mxAct'))u7MxDo(kk,'');else mxStartUI(kk,W/2,world.scrollTop+Math.min(170,H*.25));return true}
+ if(d.u7fleetOpen!==undefined){openSheet('fleet',+d.u7fleetOpen);return true}
+ if(d.u7busOpen!==undefined){openSheet('bus',0);return true}
+ if(d.u7fleet){let r=false;try{r=G.fleetSet(S,S.cur,sel.i,d.u7fleet)}catch(e){}if(r&&r.ok!==false){if(u7A('fleetSwap'))u7au('fleetSwap',d.u7fleet);else snd('upgrade');toast('Nouvel appareil sur '+routeN(S.cur,sel.i),{ic:'heli'});save()}else snd('error');return true}
+ if(d.u7bus){let r=false;try{r=G.busSet(S,S.cur,d.u7bus)}catch(e){}if(r&&r.ok!==false){if(u7A('busSwap'))u7au('busSwap',d.u7bus);else sndOr('bus_go','upgrade');toast('Nouveau véhicule de piste',{ic:'check'});save()}else snd('error');return true}
+ if(d.u7name){let r=null;try{r=G.nameSet(S,d.u7name,u7Reg!=null?u7Reg:(u7g('regFor',S.cur,sel.i)||''),u7Nick!=null?u7Nick:(u7g('nickFor',S.cur,sel.i)||''))}catch(e){}
+  if(r&&r.ok){u7Reg=u7Nick=null;u7au('livery','pinceau');u7Say('name','Baptisé : '+u7txt(r.reg)+(r.nick?' « '+u7txt(r.nick)+' »':''));save()}else{snd('error');u7Say('name',r&&r.err==='prise'?'Cette immatriculation est déjà prise':'Immatriculation : F-H suivi de 3 lettres')}return true}
+ if(d.u7==='regsug'){const s=u7g('regSuggest');if(s)u7Reg=u7txt(typeof s==='object'?s.reg:s);snd('tap');return true}
+ if(d.u7lk){const[k,v]=d.u7lk.split(':');if(u7Lk){u7Lk[k]=+v;snd('tap')}return true}
+ if(d.u7ttl){u7LkTitle=d.u7ttl;snd('tap');return true}
+ if(d.u7==='lksave'){const id=String(sel.i);let r=null;try{r=G.crewSetLook(S,id,Object.assign({},u7Lk),u7LkName!=null?u7LkName:undefined)}catch(e){}if(r!==false&&r!=null&&r.ok!==false){u7Say('lk','C\'est enregistré');snd('upgrade');save()}else{snd('error');u7Say('lk','Impossible d\'enregistrer')}return true}
+ if(d.u7==='bsave'){let r=null;try{r=G.bossSet(S,Object.assign({},u7Lk||u7LookOf('boss')),u7LkName!=null?u7LkName:undefined,u7LkTitle)}catch(e){}S.uiBoss=1;snd('upgrade');save();closeSheet();toast('Bienvenue à la tête de la compagnie !',{ic:'star'});return'closed'}
+ if(d.u7==='bskip'){S.uiBoss=1;snd('tap');save();closeSheet();return'closed'}
+ if(d.u7==='bopen'){openSheet('boss');return true}
+ if(d.u7crew){openSheet('crewc',d.u7crew);return true}
+ if(d.u7qual){let r=false;try{r=G.qualBuy(S,String(sel.i),d.u7qual)}catch(e){}if(r&&r.ok!==false){if(u7A('qual'))u7au('qual',d.u7qual);else snd('upgrade');toast('Qualification obtenue',{ic:'seal'});save()}else{snd('error');toast('Lingots insuffisants')}return true}
+ if(d.u7rec){let r=false;try{r=G.recruit(S,d.u7rec)}catch(e){}if(r&&r.ok!==false){if(u7A('recruit'))u7au('recruit',d.u7rec);else snd('hire');save()}else snd('error');return true}
+ return false}
+// champs texte et curseurs (valeurs gardées : la feuille peut se reconstruire)
+$('sheet').addEventListener('input',e=>{const t=e.target;if(!t||!t.dataset)return;
+ if(t.dataset.mix){const v=Math.max(0,Math.min(100,+t.value||0));t._drag=1;u7MixSet(t.dataset.mix,v/100);const o=$('sheet').querySelector(`output[data-mixo="${t.dataset.mix}"]`);if(o)o.textContent=v+' %';return}
+ const k=t.dataset.u7in;if(!k)return;const v=String(t.value||'');
+ if(k==='cap')u7Ph.cap=v.slice(0,80);else if(k==='nm')u7Nm=v;else if(k==='fr')u7Fr=v;else if(k==='ln'){u7At.n=v.slice(0,18)}else if(k==='reg')u7Reg=v;else if(k==='nick')u7Nick=v;else if(k==='lkn')u7LkName=v});
+$('sheet').addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.mix){t._drag=0;t.blur();if(S.snd)snd('tap')}});
+
+// ---------- FX v7 : son + retour visuel gradué (jamais de fenêtre) ----------
+function fxV7(e){const t=e.type,lv=+e.lvl||0;
+ if(t==='v72')return u72Fx(e);
+ switch(t){
+ case'tuto':goalHtml='';if(e.ph==='done'){u7au('tutorial','fin');feel(3);toast('Tutoriel terminé · bienvenue dans la famille',{ic:'star',ing:+e.ing||0,lv:3,pri:3})}else{u7au('tutorial',+e.n||0);pulse($('goal'),'pop')}return true;
+ case'meet':au('crew',e.id,{lvl:0});feel(2);toast('Rencontre · '+u7txt(e.n)+(e.job?', '+lc(e.job):''),{ic:'wings',lv:2,pri:2});return true;
+ case'rare':u7au('aircraft',Math.max(0,Math.min(3,+e.rar||1)));feel(4,{ban:u7txt(e.n)});toast('Appareil d\'exception · '+u7txt(e.n)+' · à voir dans Carnet › Album',{ic:'heli',lv:4,pri:3});lastSheet='';return true;
+ case'rareSet':lastSheet='';return true;
+ case'mus':au('achievement',1);feel(2);toast('Musée · '+u7txt(e.n),{ic:'star',lv:2});return true;
+ case'season':if(e.bk==null||e.bk===S.cur){sndOr('notify');toast('Saison · '+u7txt(e.n)+(e.sub?' · '+u7txt(e.sub):''),{ic:'sun',lv:1})}return true;
+ case'fete':au('event','fete '+u7txt(e.id),'start',{tone:'pos',lvl:2});feel(2);toast(u7txt(e.n)+(e.txt?' · '+u7txt(e.txt):''),{ic:'gift',ing:+e.ing||0,lv:2,pri:2});return true;
+ case'wxr':if(e.bk===S.cur&&lv>0)toast(u7txt(e.txt||e.n),{ic:'cloud'});return true;
+ case'chal':lastSheet='';if(e.ph==='tier'){u7au('challenge','beat');feel(lv);toast('Défi de la semaine · '+u7txt(e.tierN||'palier')+' !',{ic:'flag',ing:+e.ing||0,lv,pri:2})}else{u7au('challenge','start');toast('Nouveau défi de la semaine · '+u7txt(e.n)+' (Carnet › Succès)',{ic:'flag',lv:2})}return true;
+ case'friend':lastSheet='';return true;
+ case'story':{lastSheet='';u7au('story',e.emo?'tender':e.kind==='scene'?'chapter':'letter',{id:e.who});feel(e.emo?3:2,{el:document.querySelector('#nav [data-nav=ach]')});toast((e.kind==='scene'?'Une scène':'Une lettre')+' de '+u7txt(e.whoN||e.who)+' · Carnet › Courrier',{ic:'mail',lv:2,pri:2});return true}
+ case'storyRw':lastSheet='';return true;
+ case'quest':{lastSheet='';const ph=e.ph;if(ph==='offer'){sndOr('notify');toast('Mission proposée · '+u7txt(e.n)+' (Carnet › Courrier)',{ic:'flag',lv:2,pri:2})}else if(ph==='start'){u7au('mission','start');toast('Mission · '+u7txt(e.n),{ic:'flag',lv:2})}else if(ph==='step'){u7au('mission','step',{step:+e.step||1});toast(u7txt(e.n)+' · '+u7txt(e.txt||'étape franchie'),{ic:'check',lv:1})}else if(ph==='done'){u7au('mission','done');feel(4,{ban:u7txt(e.n)});toast('Mission accomplie · '+u7txt(e.n)+(e.rw?' · '+u7txt(typeof e.rw==='string'?e.rw:''):''),{ic:'star',lv:4,pri:3})}return true}
+ case'regular':{lastSheet='';const ph=e.ph;if(ph==='new'){au('regular',e.id);toast('Nouvelle habituée · '+u7txt(e.n),{ic:'star',lv:2})}else if(ph==='arrive'){u7au('regular',e.id);toast(u7txt(e.n)+' arrive à l\'accueil · touche pour l\'accueillir',{ic:'star',lv:1})}else if(ph==='review'){au('achievement',1);feel(2);toast(u7txt(e.n)+' · « '+u7txt(e.txt)+' »',{ic:'star',ing:+e.ing||0,lv:2,pri:2})}return true}
+ case'post':sndOr('notify');toast('Carte postale · '+u7txt(e.n),{ic:'mail',lv:1});lastSheet='';return true;
+ case'postPack':au('achievement',1);toast(plur(+e.n||1,'carte postale')+' dans ta boîte aux lettres',{ic:'mail',lv:2});lastSheet='';return true;
+ case'cat':if(e.ph==='bond'){feel(2);toast(u7txt(e.txt||'Biscotte t\'adore'),{ic:'star',lv:2})}return true;
+ case'cafe':return true;
+ case'retour':{u7au('gift',+e.h>=24?4:+e.h>=8?3:+e.h>=4?2:1);feel(lv);toast('Colis de retour · '+u7txt(e.txt),{ic:'gift',ing:+e.ing||0,lv,pri:3});lastSheet='';return true}
+ case'myLiv':case'name':lastSheet='';return true;
+ case'guide':goalHtml='';u7GC=null;return true;
+ case'mxTap':case'mxStart':lastSheet='';if(t==='mxStart'&&u7A('mx'))u7au('mx','capots');return t==='mxTap';
+ case'nightPrime':if(e.bk==null||e.bk===S.cur)toast(u7txt(e.txt||'Prime de nuit'),{ic:'moon',lv:1});return true;
+ case'recruit':lastSheet='';if(u7A('recruit'))u7au('recruit',e.id);else au('crew',e.id,{lvl:0});feel(2);toast('Nouvelle recrue · '+u7txt(e.n),{ic:'wings',lv:2,pri:2});return true;
+ case'qual':lastSheet='';if(u7A('qual'))u7au('qual',e.q||e.id);toast('Qualification · '+u7txt(e.qn||e.n)+(e.who?' · '+u7txt(e.who):''),{ic:'seal',lv:2});return true;
+ case'pair':au('achievement',0);toast('Binôme · '+u7txt(e.n||'')+(e.an&&e.bn?' ('+u7txt(e.an)+' & '+u7txt(e.bn)+')':'')+' · ensemble ici',{ic:'star',lv:2});return true;
+ case'promo':au('achievement',1);feel(3);toast(u7txt(e.n)+' devient '+lc(u7txt(e.grade)),{ic:'wings',lv:3,pri:2});return true;
+ case'boss':lastSheet='';return true;
+ case'crewLook':lastSheet='';return true;
+ case'fleet':lastSheet='';return true;
+ case'fleetUnl':lastSheet='';sndOr('notify');toast('Nouveau modèle disponible · '+u7txt(e.n)+' · touche un hélico pour le choisir',{ic:'heli',lv:2,pri:2});return true;
+ case'load':if(e.perfect||e.ph==='perfect')u7au('load','perfect');return true;
+ case'xp':{if(e.bk!=null&&+e.bk!==S.cur)return true;u7au('crewXp');if(R&&typeof R.fx==='function'){try{R.fx(e)}catch(_){}return true}const p=u7CrewXY(e.crewId,e.i);try{if(R&&R.text&&p)R.text(p.x,p.y,'+'+fmt(Math.max(1,Math.round(+e.n||1)))+' XP','#bfe8ff',false)}catch(_){}return true}
+ case'crewLv':{if(R&&typeof R.fx==='function'){try{R.fx(e)}catch(_){}}if(!u7A('levelUpCrew'))return false;u7au('levelUpCrew',e.id,{lvl:+e.lv||1});lastSheet='';if(lv>=2)toast((e.n||'')+' passe niveau '+fmt(+e.lv||0),{ic:'wings',lv:2});else pulse(document.querySelector('#nav [data-nav=ach]'),'pop');return true}
+ }
+ return false}
+
+// position d'un membre d'équipage dans le décor (crewAt) pour le « +XP » flottant
+function u7CrewXY(id,i0){let L;try{L=G.layout(W,B())}catch(e){return null}const a=u7arr(u7g('crewAt',S.cur)),c=a.find(x=>x.id===id),post=c?c.post:'cabin',i=c&&isFinite(+c.i)?+c.i:+i0;
+ const row=isFinite(i)&&i>=0&&i<MXK?L.rows[i]:null;
+ if((post==='cabin'||post==='pad'||post==='hangar')&&row)return{x:row.padX,y:row.padY-34};
+ if(!(G.CFG&&G.CFG.noBus)&&(post==='bus'||i===MXK)){const p=L.shPad;return p?{x:p.x,y:p.y-34}:null}
+ const t=L.term&&L.term.btn;return t?{x:t.x-60,y:t.y-40}:null}
+// ---------- tick v7.1 (toutes les 0,25 s, depuis la boucle) ----------
+function u7Tick(){u7MuSync();u72Tick();if(sel){u7MixPaint();u7Bars()}}
+function u7Dot(k){try{if(k==='post'){const ss=u7g('storyState');if(ss&&u7arr(ss.unread).length)return true;if(u7g('regCur'))return true;const q=u7g('questState');if(q&&q.on&&!q.cur&&u7arr(q.avail).length)return true}
+ if(k==='brief'){const c=u7g('cafeState');if(c&&c.on&&c.ready)return true;if(u7g('retState'))return true}}catch(e){}return false}
+
+// =====================================================================================================
+// v7.2 · interface dans le décor (teinte de scène par base et la nuit), sans minibus, tutoriel de Camille puis plus
+// AUCUNE aide permanente (ni pilule d'objectif, ni bulle de conseil, ni halo). Tout appel nouveau est testé avant usage.
+// =====================================================================================================
+const u72NB=()=>!!(C&&C.noBus);
+// moteur v7.2 : le tutoriel est la seule aide (helpOn). Ancien moteur : comportement v7.1 conservé.
+const u72New=()=>u72NB()||u7f('helpOn');
+function u72Help(){if(u7f('helpOn')){try{return!!G.helpOn(S)}catch(e){}}const t=u7g('tutoState');return!!(t&&t.txt)}
+function u72Goal(){if(!u72New())return undefined;if(!u72Help())return null;
+ let t=u7g('tutoState');if(!t||!t.txt){const g=u7g('guide');if(g&&typeof g==='object'&&g.txt&&(!g.src||g.src==='tuto'))t=g;else return null}
+ const who=u7txt(t.whoN||'Camille');
+ return{kind:'tuto',label:u7txt(t.txt),small:who+(+t.tot>0?' · '+fmt(+t.n||1)+'/'+fmt(+t.tot):''),f:+t.f||0,eta:-1,ack:!!t.ack,tgt:u7txt(t.tgt),who,whoId:u7txt(t.who||'').toLowerCase()}}
+// après chaque mise à jour de la consigne : portrait de la personne qui parle, bouton « Passer »
+let u72PtK='';
+let u72FitK='';
+function u72GoalPost(g){const on=!!(g&&g.kind==='tuto'&&u72New());
+ if(document.body.classList.contains('u72tuto')!==on){document.body.classList.toggle('u72tuto',on);u72FitK=''}
+ const el=$('goal');
+ if(on&&el){// la consigne ne descend jamais sur les commandes de l'accueil (cabine Niv., cheffe) : texte resserré si besoin
+  const b=el.querySelector('.tx b'),key=g.label+'|'+innerWidth+'|'+innerHeight;
+  if(b&&key!==u72FitK){u72FitK=key;b.style.fontSize='';b.style.lineHeight='';let L=null;try{L=G.layout(W,B())}catch(e){}
+   const lim=WT+(L&&L.term&&L.term.btn?Math.min(L.term.btn.y,L.term.mgr?L.term.mgr.cy-L.term.mgr.r:1e9):192)-4;let fs=12.5;
+   for(let k=0;k<6&&el.getBoundingClientRect().bottom>lim&&fs>10.5;k++){fs-=.5;b.style.fontSize=fs+'px';b.style.lineHeight=Math.round(fs*1.25)+'px'}}}
+ const sk=$('tutoSkip');if(sk){const d=u7f('tutoSkip')?'':'none';if(sk.style.display!==d)sk.style.display=d;
+  if(on&&el){const t=Math.round(el.getBoundingClientRect().bottom+4)+'px';if(sk.style.top!==t)sk.style.top=t}}
+ if(!on)return;const w=document.querySelector('#goal .who');if(!w||!g.whoId||!R||typeof R.portrait!=='function')return;
+ if(w.querySelector('canvas'))return;const cv=document.createElement('canvas');let ok=false;try{ok=R.portrait(cv,g.whoId,{size:34,shape:'round'})}catch(e){ok=false}
+ if(ok){w.appendChild(cv);w.classList.add('pt')}}
+$('tutoSkip').addEventListener('click',e=>{e.stopPropagation();let r=false;try{r=u7f('tutoSkip')&&G.tutoSkip(S)}catch(_){}snd('tap');
+ goalHtml='';u7GC=null;u72GoalPost(null);u7Halo(null);if(r!==false)toast('Tutoriel passé · bon vol !',{ic:'check'});save()});
+// cible du tutoriel dans le décor : un membre d'équipage (Léa, Camille) là où il se tient
+function u72Box(tgt){const[k,v]=u7txt(tgt).split(':');if(k!=='crew'||!v)return null;
+ const a=u7arr(u7g('crewAt',S.cur));if(!a.some(x=>x&&x.id===v))return null;const p=u7CrewXY(v);return p?{x:p.x,y:p.y+30,r:28,round:1}:null}
+// FX v7.2 : le minibus prend sa retraite (argent rendu en caisse), une seule fois
+function u72Fx(e){const r=u7arr(e.refund).map(x=>+x||0),t=r.reduce((a,x)=>a+x,0);lastSheet='';
+ if(t>0)toast('Le minibus a pris sa retraite · '+eur(t)+' rendus en caisse',{ic:'coin',lv:2,pri:2});else toast('Le minibus a pris sa retraite · les passagers vont à pied à l\'accueil',{ic:'desk',lv:1});return true}
+// teinte de scène : base courante, crépuscule, nuit (les feuilles de verre et le voile du bas la suivent)
+let u72Sc='';
+function u72Tick(){
+ // l'argent et le revenu, écrits dans le ciel, ne sont jamais rognés (la pastille du contrat change de largeur)
+ {const mb=$('mny'),bx=mb&&mb.parentNode;if(bx&&bx.scrollWidth>bx.clientWidth+.5)fitBox(mb,bx,25,11);const r=$('rate');if(r&&r.parentNode&&r.parentNode.parentNode){const p=r.parentNode.parentNode;if(p.scrollWidth>p.clientWidth+.5){rateL=-1;rateFit()}}}
+ const k=nkOf(S.cur),n=k==null?'':k>.5?'nt':k>.05?'tw':'',key=S.cur+':'+n;if(key===u72Sc)return;u72Sc=key;
+ const bd=document.body;bd.dataset.base=String(S.cur);bd.classList.toggle('nt',n==='nt');bd.classList.toggle('tw',n==='tw')}
+
 // ---------- boucle ----------
 const events=[];let eCur=-1,eLast=0,ema=0,clock=0,lt=performance.now()/1000,acc=0,pAcc=0,shown=0,lastCur=-1;
 function loop(){const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=dt;
@@ -3079,8 +3838,8 @@ function loop(){const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=
   const nk=S.bases.findIndex(x=>!x.open),rich=Math.max(...S.bases.filter(x=>x.open).map(x=>x.cash));
   const nd=metaHud();
   const dots={map:(nk>0&&rich>=C.baseOpen[nk])||ferArr().some(ferDone),pres:b.cash>=G.presCost(b)||!!gCall('canConcede')||extPend()>0||licCanAny(),ach:metaOk()&&(carDot('brief')||carDot('post')||carDot('crew')||carDot('jrn')),shop:nd>0||livUnseen()>0};document.querySelectorAll('#nav button[data-nav]').forEach(x=>{const d=x.querySelector('.dot'),v=dots[x.dataset.nav]?'block':'none';if(d.style.display!==v){d.style.display=v;if(v==='block')pulse(x,'pop')}});
-  showHint(hint());
-  renderSheet();mapTick()}
+  showHint(u72New()?'':(u7G&&u7G.kind!=='camp'?'':hint()));
+  renderSheet();mapTick();u7Tick()}
  acc+=dt;if(acc>1){acc=0;checkAch();if(!document.hidden)S.last=Date.now()}
  requestAnimationFrame(loop)}
 setInterval(save,5000);

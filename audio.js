@@ -8,6 +8,19 @@
      HTAudio.alert(level 0..3) countdown(secLeft) daily(kind) crew(id,{lvl}) deco(kind)
      has(name) setVolume(0..1 | {master,music,sfx,amb}) getVolume() setProgress({base,prestige,era,hour})
      priority(name[,p]) duckFor(ms)
+   New in v7 (full reference: heli-tycoon-studio/v7/audio-v7.md):
+     season(id[,{base,cue}])  seasonal colour of the music + ambience (auto from the real date and hemisphere by
+                              default; 'hiver'|'printemps'|'ete'|'automne' + 'noel'|'nouvel an'; 'off'; 'auto')
+     story(kind) shutter() hangar(on) aircraft(rarity 0..3) mission(phase,{step}) regular(id) gift(size 1..4)
+     cat() coffee() challenge(phase,{rank}) tutorial(step) livery(kind)
+     Night music: softer nocturne (no hard drums, air pad, celesta stars, wider room, slower tempo).
+   New in v7.1 (full reference: heli-tycoon-studio/v7/audio-v7.1.md):
+     getMix() setMix({music, amb, sfx, on}) toggleMusic() musicOn()   separate faders, remembered (localStorage
+                              'heliTycoon_audioVol'); music default 35 % for players who never touched it
+     Calm arrangement of every piece (slower, soft piano / string pad / nylon guitar / harp, few notes, phrases
+     decided afresh, the written tune only now and then, longer organised silences, no drums except a soft shaker
+     in boost). load(kind) sling(phase) crewXp() levelUpCrew(id) recruit(id) qual(kind) fleetSwap(model)
+     busSwap(model) mx(phase) actEvent(phase); winch(on) unchanged.
    Music v6: per-base eras (1-4), time-of-day variants (morning / day / evening mode change / night nocturne), key shift
    per prestige, a second piece per base (B-side), per-pass variations with anti-repetition memory, organised
    silences (coda + 45-120 s of ambience only), event moods (storm, lounge, pizzicato, percussion, festive, shimmer,
@@ -80,7 +93,7 @@
     notify: 0.2, map_open: 0.3, map_close: 0.3, boost_on: 0.3, boost_off: 0.3, spray: 0.25, sar_alert: 0.8, sar_win: 0.8,
     mission_alert: 0.3, mission_win: 0.3 };
   var scene = { theme: 'sea', intensity: 0.25, boost: false, menu: 'none', urgent: false, night: 0, weather: null, mx: false };
-  var sm = { I: 0.25, B: 0, U: 0, N: 0, F: 0, M: 0, S: 0 };
+  var sm = { I: 0.25, B: 0, U: 0, N: 0, F: 0, M: 0, S: 0, H: 0 };
 
   function safe(fn) {
     return function () {
@@ -410,8 +423,11 @@
     bowl: function (L, at, n, d, v, o) { partials(L, at, midi(n), [1, 2.71, 5.15], [1, 0.45, 0.16], 4.5, v, o, 1.0045); },
     bell: function (L, at, n, d, v, o) { partials(L, at, midi(n), [1, 2, 3, 4.2], [1, 0.33, 0.12, 0.06], 1.2, v, o); }
   };
+  // v7.1 soft (felt) piano: slightly stretched sine partials, each with its own decay, slow beating twin
+  INST.piano = function (L, at, n, d, v, o) { var f = midi(n); partials(L, at, f, [1, 2.002, 3.007, 4.016], [1, 0.32, 0.11, 0.04], clamp(d * 1.4, 1.2, f < 160 ? 3.2 : 2.6), v, o, 1.0013); };
+  PRE.softStr = { w1: 'sawtooth', w2: 'triangle', det: 7, mix2: 0.7, lp0: 820, a: 0.7, sus: 1, rel: 1.4 };
   var INSTC = {};
-  ['pad', 'hornPad', 'brass', 'accordion', 'strings', 'stab', 'glassPad', 'airPad', 'drone'].forEach(function (k) {
+  ['pad', 'hornPad', 'brass', 'accordion', 'strings', 'stab', 'glassPad', 'airPad', 'drone', 'softStr'].forEach(function (k) {
     INSTC[k] = function (L, at, notes, d, v, o) { svc(L, at, notes, d, v, o, PRE[k]); };
   });
   // v6 instruments. Electric piano (2-op FM "tine" piano: warm lounge / chalet colour)
@@ -891,7 +907,9 @@
     var base = bside && TRACKS[name + '_b'] ? TRACKS[name + '_b'] : (TRACKS[name] || TRACKS.sea);
     var v = Object.create(base), tod = name === 'map' ? 'day' : todPhase(), sc = base.scale, tk = 1;
     if (tod === 'evening') { tk = 0.94; sc = sc === MAJ ? MIX : sc === MIN ? DOR : sc === DOR ? MIN : sc; }
-    else if (tod === 'night') tk = 0.95; else if (tod === 'morning') tk = 0.97;
+    else if (tod === 'night') tk = 0.92; else if (tod === 'morning') tk = 0.97;
+    if (name !== 'map' && tod !== 'night') { var sc7 = seasCur(name); if (sc7) tk *= sc7.fest === 'noel' ? 0.97 : ({ winter: 0.98, spring: 1, summer: 1.02, autumn: 0.97 })[sc7.id] || 1; } // v7 season tempo
+    if (calm) tk *= calmTempo(base);                                  // v7.1: slower, bars of ~3 s
     v.scale = sc; v.sec = secsFor(base, sc); v.bpm = base.bpm * tk; v.sd = base.sd / tk;
     v.root = base.root + (name === 'map' ? 0 : keyShift());
     v.tod = tod; v.era = name === 'map' ? 3 : eraFor(name); v.bside = base !== TRACKS[name]; v.piece = base.name; v.name = name;
@@ -904,9 +922,11 @@
     p.actCap = name === 'map' ? 1 : ERA_CAP[tr.era] * (TOD_CAP[tr.tod] || 1);
     p.out = gainN(0); p.out.connect(musicSum);
     p.out.gain.setValueAtTime(0, Math.max(now(), at - 0.01));
-    if (fadeIn) p.out.gain.setTargetAtTime(tr.gain, at, fadeIn / 3); else p.out.gain.setValueAtTime(tr.gain, at);
-    p.rIn = gainN(tr.rev); p.rIn.connect(musRev);
-    p.dIn = gainN(1); var dl = ctx.createDelay(4), dlp = biq('lowpass', 2600, 0.6), fb = gainN(0.32), dRet = gainN(tr.dly);
+    var og = tr.gain * (calm ? 1.45 : 1);                             // v7.1: the calm arrangement is sparser, a little more gain
+    if (fadeIn) p.out.gain.setTargetAtTime(og, at, fadeIn / 3); else p.out.gain.setValueAtTime(og, at);
+    var nite = tr.tod === 'night' && name !== 'map';                 // v7 nocturne: wider room, longer echoes
+    p.rIn = gainN(tr.rev * (nite ? 1.4 : 1)); p.rIn.connect(musRev);
+    p.dIn = gainN(1); var dl = ctx.createDelay(4), dlp = biq('lowpass', nite ? 2000 : 2600, 0.6), fb = gainN(nite ? 0.38 : 0.32), dRet = gainN(tr.dly * (nite ? 1.3 : 1));
     dl.delayTime.value = Math.min(3.9, tr.dlyBeats * 60 / tr.bpm);
     p.dIn.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(dRet); dRet.connect(p.out);
     p.nodes.push(p.out, p.rIn, p.dIn, dl, dlp, fb, dRet);
@@ -918,7 +938,7 @@
     p.pump = gainN(1); p.pump.connect(p.lv.base.g); p.nodes.push(p.pump);
     p.pumpL = { g: p.pump, w: p.lv.base.w, d: p.lv.base.d };
     var cyc = 0; ['I', 'A', 'A', 'B', 'C'].forEach(function (s) { if (tr.sec[s]) cyc += tr.sec[s].bars; });
-    p.silAfter = Math.max(16, Math.round(cyc * rnd(2, 3)));
+    p.silAfter = calm ? Math.max(12, Math.round(cyc * rnd(1.0, 1.6))) : Math.max(16, Math.round(cyc * rnd(2, 3)));
     p.rh = parseChord(tr.scale, '5');
     if (name !== 'map') lastView = tr;
     startSection(p, p.sec);
@@ -943,7 +963,7 @@
   function killPlayer(p) {
     for (var i = 0; i < p.nodes.length; i++) { try { p.nodes[i].disconnect(); } catch (e) { /* ignore */ } }
   }
-  function canRest() { return energy() === 0 && !scene.boost && alertLevel() === 0 && !mood && scene.menu !== 'map'; }
+  function canRest() { return (calm ? energy() < 2 : energy() === 0) && !scene.boost && alertLevel() === 0 && !mood && scene.menu !== 'map'; }
   function wakeMusic() { return sm.B > 0.3 || scene.boost || alertLevel() >= 2 || !!mood; }
   // variation for this pass of a section, never the same twice in a row (anti-repetition memory, see getState().history)
   function pickVar(p, name) {
@@ -968,6 +988,7 @@
     // calm play: every second verse lets the melody breathe (accompaniment only, re-harmonised)
     p.melRest = e === 0 && name === 'A' && p.pass.A % 2 === 0;
     p.vr = pickVar(p, name);
+    p.cb = null; if (name === 'I' || name === 'Z') p.cph = null;
     if ((name === 'B' || name === 'D') && (p.lv.act.v > 0.3 || p.lv.boost.v > 0.3)) p.crash = true;
   }
   function nextSection(p) {
@@ -988,7 +1009,7 @@
   function restAfterCoda(p) {
     fadeOut(p, now(), 2.5);
     p.stopAt = Math.min(p.stopAt, p.nextTime);
-    if (main === p) { main = null; silence = { until: now() + rnd(45, 120), theme: p.name, at: now() }; }
+    if (main === p) { main = null; silence = { until: now() + (calm ? rnd(50, 120) : rnd(45, 120)), theme: p.name, at: now() }; }
   }
   function onBar(p) {
     var S = p.tr.sec[p.sec];
@@ -1016,6 +1037,7 @@
   function leadFor(p, pt) {
     var spec = null;
     if (p.tr.tod === 'night' || sm.N > 0.6) spec = TR_SOFT[p.name];
+    else if ((p.vr === 2 || p.sec === 'C') && p.name !== 'map' && seasonLead(p, pt)) return seasonLead(p, pt); // v7 seasonal lead
     else if (p.vr === 1 && !p.tr.bside) { var al = TR_ALT[p.name]; if (al) spec = al[((p.pass[p.sec] || 1) + SEED) % al.length]; }
     if (!spec) return { f: INST[pt.i], o: 0, k: 1 };
     var s = spec.split(':'), f = INST[s[0]];
@@ -1032,12 +1054,14 @@
     if (p.melRest && p.sec === 'A' && ch.r === 0 && bar % 4 === 2) ch = p.rh;           // re-harmonisation (I -> vi)
     p.chord = ch;
     var base = tr.root, act = p.lv.act.v, bst = p.lv.boost.v, lastBar = bar === S.bars - 1, sk = p.sec === 'D' ? 'B' : p.sec;
+    var nt = p.name !== 'map' && (tr.tod === 'night' || sm.N > 0.6);                         // v7 nocturne
     if (tr.pump && st % tr.spbeat === 0) { p.pump.gain.setValueAtTime(0.35, t); p.pump.gain.setTargetAtTime(1, t + 0.015, 0.075); }
     if (!room(1)) { mDrops++; return; }                                                    // music voice budget (< 25)
     if (p.sec === 'Z') { codaStep(p, at, st, bar, ch); return; }
+    if (calm) p.crash = false;
     if (st === 0 && bar === 0 && p.crash && room(3)) { p.crash = false; DRUM.crash(p.lv.act.v > 0.3 ? p.lv.act : p.lv.boost, at, 0.11, 'X', base, { rv: 1 }); }
     // fills / risers at the end of a section when the energy is up
-    if (lastBar && act > 0.3 && room(4)) {
+    if (!calm && lastBar && act > 0.3 && (!nt || bst > 0.5) && room(4)) {
       var fd = DRUM[tr.fill];
       if (st >= spb - 4 && fd) fd(p.lv.act, at, 0.12 + 0.05 * (st - (spb - 4)), 'x', ch.r + base, null);
       if (p.sec === 'C' && st === 0) DRUM.riser(p.lv.act, at, 0.07, 'x', base, { rv: 1 }, sd * spb);
@@ -1046,6 +1070,13 @@
     if (tight) mTight++;
     if (!tight && p.lv.urg.v >= 0.02) urgentStep(p, at, st, bar, alertLevel() || 3);
     if (!tight && p.lv.mood.v >= 0.02 && mood) moodStep(p, at, st, bar, ch);
+    if (!tight && !mood && p.name !== 'map' && p.lv.urg.v < 0.3 && (!calm || (p.total >> 2) % 2 === 0)) seasonStep(p, at, st, bar, ch);   // v7 seasonal colour (v7.1: one phrase in two)
+    if (calm) { if (nt && !tight && st > 0 && st % tr.spbeat === 0 && Math.random() < 0.05 && room(2)) INST.celesta(p.lv.mel, at, pick(voicing(base, ch.t, 86)), 1.2, 0.012, MO); calmStep(p, at, st, bar, ch); return; }
+    // v7 nocturne: a soft air pad under every bar and a few distant celesta "stars"
+    if (nt && !tight) {
+      if (st === 0 && room(3)) INSTC.airPad(p.lv.base, at, voicing(base, ch.t, 64), spb * sd, 0.024, MO);
+      if (st > 0 && st % tr.spbeat === 0 && Math.random() < 0.1 && room(2)) INST.celesta(p.lv.mel, at, pick(voicing(base, ch.t, 86)), 1.2, 0.015, MO);
+    }
     // era 3+: string pad on the chorus / bridge; era 4 heroic D section: brass + timpani
     if (!tight && st === 0 && p.name !== 'map' && act > 0.25) {
       if (tr.era >= 3 && (sk === 'B' || sk === 'C')) INSTC.strings(p.lv.act, at, voicing(base, ch.t, 67), spb * sd * 0.98, 0.028, MO);
@@ -1086,8 +1117,11 @@
       c = patChar(pt.p, p);
       if (c === '.') continue;
       v = pt.v * (VEL[c] || 0.7) * rnd(0.9, 1.06);
-      if (pt.k === 'drum') { DRUM[pt.i](L, at + rnd(-0.003, 0.003), v, c, base + ch.r, pt.rv ? pt : null); continue; }
+      if (pt.k === 'drum') {
+        if (nt) { if (NIGHT_HARD[pt.i] && bst < 0.5) continue; v *= 0.6; }
+        DRUM[pt.i](L, at + rnd(-0.003, 0.003), v, c, base + ch.r, pt.rv ? pt : null); continue; }
       if (pt.k === 'bass') {
+        if (nt) v *= 0.85;
         var bn = base + 12 * pt.o + ch.r, bt = ch.t;
         if (c === '5') bn += bt[2] - bt[0]; else if (c === '3') bn += bt[1] - bt[0]; else if (c === '8') bn += 12; else if (c === '7') bn += (bt[3] || bt[2]) - bt[0];
         INST[pt.i](L, at, bn, (pt.len || hitLen(pt.p, p)) * sd * 0.92, v, pt);
@@ -1095,6 +1129,7 @@
       }
       var vc = voicing(base, ch.t, pt.c);
       if (pt.k === 'arp') {
+        if (nt && bar % 2 === 1 && st % 4 === 2) continue;                              // the arpeggio breathes at night
         var idx = +c, nn = vc[idx % vc.length] + 12 * Math.floor(idx / vc.length);
         INST[pt.i](L, at, nn, hitLen(pt.p, p) * sd, v, pt);
       } else if (pt.k === 'chord') {
@@ -1115,10 +1150,142 @@
     if (bar === 0) {
       INSTC.airPad(p.lv.base, at, voicing(base, ch.t, 62), bl * 1.6, 0.055, MO);
       INST.sub(p.lv.base, at, base - 12, bl * 1.4, 0.07, null);
-      var si = INST[tr.sting] || INST.harp;
+      var si = calm ? INST.piano : (INST[tr.sting] || INST.harp);
       si(p.lv.mel, at, base + 12, bl * 0.9, 0.09, MO);
       INST.celesta(p.lv.mel, at + bl * 0.5, base + 24 + degSemi(tr.scale, 4), 1, 0.04, MO);
     } else if (bar === 1) INST.celesta(p.lv.mel, at, base + 24, 1.2, 0.035, MO);
+  }
+  // =====================================================================================================
+  // v7.1 (A2) CALM ARRANGEMENT: same harmony and key as each piece, re-orchestrated soft and airy.
+  // Slower tempo (bars of ~3 s), no drums (a soft shaker only in boost), felted instruments (soft piano,
+  // string pad, nylon guitar, harp), few notes, phrases of 4 bars that are each decided afresh (accompaniment
+  // cell, instrument, melody or not). The written tune comes back only now and then, thinned to its long notes;
+  // otherwise short generated motifs (2 bars, then 2 bars of rest) or no melody at all. Whole "breath" phrases
+  // (pad only) and longer organised silences (ambience only). Music voices stay far under the 24 cap.
+  // =====================================================================================================
+  var calm = true;
+  var CALM_ACC = { sea: ['nylon', 'harp', 'piano'], mount: ['harp', 'piano', 'nylon'], city: ['piano', 'nylon', 'harp'], north: ['piano', 'harp', 'nylon'],
+    south: ['nylon', 'harp', 'piano'], peak: ['harp', 'piano', 'nylon'], map: ['piano', 'nylon', 'harp'] };
+  // accompaniment cells: [fraction of the bar, index in the chord voicing]; the last one only when the game is busy
+  var CALM_CELLS = [[[0, 0], [0.5, 2]], [[0, 0], [0.375, 1], [0.625, 2]], [[0, 1], [0.5, 0]], [[0.125, 1], [0.5, 2], [0.875, 0]], [[0, 0], [0.5, 1]],
+    [[0, 0], [0.25, 1], [0.5, 2], [0.75, 1]]];
+  // motif rhythms: [bar offset, fraction, length in bars]
+  var CALM_RH = [[[0, 0, 0.5], [0, 0.5, 0.5], [1, 0, 1]], [[0, 0.25, 0.25], [0, 0.5, 0.5], [1, 0, 0.75]], [[0, 0, 0.75], [0, 0.75, 0.25], [1, 0, 0.5], [1, 0.5, 0.5]],
+    [[0, 0.5, 0.5], [1, 0, 1.5]], [[0, 0, 0.375], [0, 0.375, 0.625], [1, 0.25, 1]]];
+  var CALM_V = { nylon: 0.085, harp: 0.07, piano: 0.075 };
+  var CO_PAD = { rv: 1 }, CO_ACC = { rv: 1 }, CO_MEL = { rv: 1, dl: 1 };
+  function calmTempo(base) { return clamp(base.spb * base.sd / 3.0, 0.55, 0.85); }
+  function melPart(tr) {
+    if (tr.melPt !== undefined) return tr.melPt;
+    var m = null; for (var i = 0; i < tr.parts.length; i++) if (tr.parts[i].k === 'mel') { m = tr.parts[i]; break; }
+    try { tr.melPt = m; } catch (e) { /* frozen view */ }
+    return m;
+  }
+  function calmMelInst(p) {
+    var mp = melPart(p.tr), nt = p.tr.tod === 'night' || sm.N > 0.6, r = Math.random();
+    if (!nt && r < 0.2 && p.name !== 'map') { var sl = seasonLead(p, { i: 'piano', o: mp ? mp.o : 1 }); if (sl) return { f: sl.f, o: sl.o, k: sl.k * 0.8 }; }
+    if (r < 0.72 || !TR_SOFT[p.name]) return { f: INST.piano, o: 0, k: 1 };
+    var s = TR_SOFT[p.name].split(':'), f = INST[s[0]];
+    return f && s[0] !== 'horn' ? { f: f, o: +s[1] || 0, k: 0.75 } : { f: INST.piano, o: 0, k: 1 };
+  }
+  function calmPhrase(p, prev) {
+    prev = prev || { n: 0, inst: -1, cell: -1, mel: 'none', tuneAgo: 9, melRun: 0 };
+    var e = energy(), act = p.lv.act.v, ph = { n: prev.n + 1, tuneAgo: prev.tuneAgo + 1, melRun: 0 };
+    var list = CALM_ACC[p.name] || CALM_ACC.sea;
+    ph.inst = prev.inst < 0 ? 0 : (prev.n % 2 === 0 && Math.random() < 0.7 ? (prev.inst + 1 + ((Math.random() * 2) | 0)) % list.length : prev.inst);
+    ph.instName = list[ph.inst];
+    var nc = act > 0.45 ? CALM_CELLS.length : CALM_CELLS.length - 1;
+    do { ph.cell = (Math.random() * nc) | 0; } while (ph.cell === prev.cell && nc > 1);
+    ph.breath = prev.n >= 2 && !prev.breath && e < 2 && !p.lv.boost.v && Math.random() < 0.2;
+    ph.pad = ph.breath || Math.random() < (sm.N > 0.5 ? 0.85 : 0.65);
+    ph.mel = 'none';
+    if (!ph.breath && p.sec !== 'I' && p.sec !== 'Z') {
+      var want = prev.mel !== 'none' ? 0.3 : 0.55 + 0.15 * act;
+      if (prev.melRun >= 2) want = 0;
+      if (Math.random() < want) {
+        var S = p.tr.sec[p.sec];
+        ph.mel = S && S.melP && melPart(p.tr) && ph.tuneAgo >= 3 && Math.random() < 0.4 ? 'tune' : 'motif';
+        ph.melRun = prev.melRun + 1;
+        ph.mi = calmMelInst(p);
+        if (ph.mel === 'tune') ph.tuneAgo = 0;
+        else { ph.rh = CALM_RH[(Math.random() * CALM_RH.length) | 0]; ph.m0 = Math.random() < 0.6 ? 0 : 1; ph.dir = Math.random() < 0.5 ? 1 : -1; ph.prevN = null; }
+      }
+    }
+    return ph;
+  }
+  function fracStep(f, spb) { return clamp(Math.round(f * spb), 0, spb - 1); }
+  // the bar's events, decided at its downbeat
+  function calmBar(p) {
+    var tr = p.tr, spb = tr.spb, S = tr.sec[p.sec], pb = p.bar % 4, ev = {}, i;
+    if (pb === 0 || !p.cph) p.cph = calmPhrase(p, p.cph);
+    var ph = p.cph, last = pb === 3 || p.bar === S.bars - 1;
+    function add(st, e) { (ev[st] || (ev[st] = [])).push(e); }
+    if (ph.pad && (!ph.breath || pb % 2 === 0)) add(0, { k: 'pad', len: ph.breath ? 2 : 1 });
+    if (!ph.breath || pb === 0) add(0, { k: 'bass' });
+    if (!ph.breath) {
+      var cell = CALM_CELLS[ph.cell];
+      for (i = 0; i < cell.length; i++) {
+        if (cell[i][0] > 0 && (last || Math.random() < 0.15)) continue;
+        add(fracStep(cell[i][0], spb), { k: 'acc', i: cell[i][1] });
+      }
+      if (p.lv.act.v > 0.5 && !last && Math.random() < 0.5) add(fracStep(0.5, spb), { k: 'bass2' });
+      if (ph.mel === 'tune' && S.melP && S.melP[p.bar]) {
+        var row = S.melP[p.bar], cnt = 0, sb = tr.spbeat;
+        for (i = 0; i < spb && cnt < (last ? 1 : 2); i++) { var me = row[i]; if (me && (i % sb === 0 || me.l >= sb)) { add(i, { k: 'tune', e: me }); cnt++; } }
+      } else if (ph.mel === 'motif') {
+        for (i = 0; i < ph.rh.length; i++) if (ph.m0 + ph.rh[i][0] === pb) add(fracStep(ph.rh[i][1], spb), { k: 'motif', len: ph.rh[i][2], first: i === 0, strong: ph.rh[i][1] === 0 });
+      }
+    }
+    if (p.lv.boost.v > 0.3) for (i = 0; i < spb; i += Math.max(1, tr.spbeat / 2)) if (i % tr.spbeat) add(i, { k: 'shaker' });
+    p.cb = ev;
+  }
+  function scaleMove(tr, n, steps) {
+    var dir = steps > 0 ? 1 : -1, k = Math.abs(steps), m = n, g = 0;
+    while (k > 0 && g++ < 24) { m += dir; if (tr.scale.indexOf(((m - tr.root) % 12 + 12) % 12) >= 0) k--; }
+    return m;
+  }
+  function nearestTone(vc, n) { var b = vc[0], bd = 99; for (var i = 0; i < vc.length; i++) { var d = Math.abs(vc[i] - n); if (d < bd) { bd = d; b = vc[i]; } } return b; }
+  function calmStep(p, at, st, bar, ch) {
+    if (st === 0 || !p.cb) calmBar(p);
+    var evs = p.cb[st];
+    if (!evs) return;
+    var tr = p.tr, base = tr.root, sd = p.sd, bl = tr.spb * sd, ph = p.cph, nt = tr.tod === 'night' || sm.N > 0.6, nk = nt ? 0.85 : 1;
+    for (var j = 0; j < evs.length; j++) {
+      var e = evs[j];
+      if (!room(1)) { mDrops++; return; }
+      if (e.k === 'pad') { (nt ? INSTC.airPad : INSTC.softStr)(p.lv.base, at, voicing(base, ch.t, 62), bl * e.len * 0.98, nt ? 0.032 : 0.036, CO_PAD); continue; }
+      if (e.k === 'bass' || e.k === 'bass2') {
+        var bn = base + ch.r; while (bn > 55) bn -= 12; while (bn < 43) bn += 12;
+        if (e.k === 'bass2') bn += ch.t[2] - ch.t[0];
+        INST.piano(e.k === 'bass' ? p.lv.base : p.lv.act, at, bn, bl * 0.9, (e.k === 'bass' ? 0.085 : 0.05) * nk, null);
+        continue;
+      }
+      if (e.k === 'acc') {
+        var nm = ph.instName, vc = voicing(base, ch.t, nm === 'harp' ? 69 : 64), n = vc[e.i % vc.length] + 12 * Math.floor(e.i / vc.length);
+        INST[nm](p.lv.base, at + rnd(0, 0.012), n, sd * tr.spbeat * 1.5, (CALM_V[nm] || 0.07) * nk * rnd(0.85, 1.05), CO_ACC);
+        continue;
+      }
+      if (e.k === 'tune') {
+        var mp = melPart(tr), oc = base + 12 * ((mp ? mp.o : 1) + ph.mi.o), tn = oc + e.e.s;
+        while (tn > 84) tn -= 12; while (tn < 60) tn += 12;
+        ph.mi.f(p.lv.mel, at, tn, Math.max(e.e.l * sd * 0.95, sd * 2), 0.11 * ph.mi.k * nk, CO_MEL);
+        continue;
+      }
+      if (e.k === 'motif') {
+        var vm = voicing(base, ch.t, 74), mn;
+        if (e.first || ph.prevN == null) mn = vm[vm.length - 1 - ((Math.random() * 2) | 0)] || vm[0];
+        else {
+          mn = scaleMove(tr, ph.prevN, ph.dir * (Math.random() < 0.7 ? 1 : 2));
+          if (mn > 81 || mn < 64) { ph.dir = -ph.dir; mn = scaleMove(tr, ph.prevN, ph.dir); }
+          if (e.strong) mn = nearestTone(voicing(base, ch.t, mn), mn);
+          if (Math.random() < 0.3) ph.dir = -ph.dir;
+        }
+        ph.prevN = mn;
+        ph.mi.f(p.lv.mel, at, mn, e.len * bl * 0.95, 0.1 * ph.mi.k * nk, CO_MEL);
+        continue;
+      }
+      if (e.k === 'shaker') DRUM.shaker(p.lv.boost, at, 0.028, 'o', base, null);
+    }
   }
   // ALERT / URGENT layer, locked to the track's grid and key. Level 3 (active rescue): tonic pedal in 8ths
   // (staccato strings, octave doubled) + 5th / flat-6th push every 2nd bar + "lub-dub" heartbeat + clock tick.
@@ -1148,6 +1315,7 @@
   // EVENT MOOD layer (layers, not new pieces): storm, lounge (VIP), pizzicato (inspection), percussion (strike),
   // festive (crowds, gala), shimmer (aurora), tension (breakdown / fire)
   var PERC_PAT = 'X..o..x.X..o.x..';
+  var NIGHT_HARD = { kick: 1, snare: 1, clap: 1, tamb: 1, crash: 1, taiko: 1, bombo: 1, timp: 1, tom: 1 };
   function moodStep(p, at, st, bar, ch) {
     var tr = p.tr, L = p.lv.mood, spb = tr.spb, sb = tr.spbeat, base = tr.root, beat = st % sb === 0 ? st / sb : -1;
     switch (mood) {
@@ -2177,6 +2345,8 @@
     if (TA) { taStop(TA, 0.3); TA = null; }
     if (WXL) { taStop(WXL, 0.3); WXL = null; }
     if (NL) { taStop(NL, 0.3); NL = null; }
+    if (SL) { taStop(SL, 0.3); SL = null; }
+    if (HL) { taStop(HL, 0.3); HL = null; }
     if (!amb || !ctx) { amb = null; return; }
     var a = amb; amb = null;
     ramp(ambBus.gain, 0, 0.3);
@@ -2218,6 +2388,8 @@
     wxTick(t, dt);
     nightTick(t, dt);
     mxTick(t, dt);
+    seasonTick(t, dt);
+    hangarTick(t, dt);
   }
 
   // ---------- per-base ambience layer ----------
@@ -2737,7 +2909,7 @@
     if (!NL && want) NL = nightBuild();
     if (NL) {
       var wxk = WXL ? 0.3 : 1;
-      NL.out.gain.setTargetAtTime(sstep(0.05, 0.85, sm.N) * wxk, t, 1.5);
+      NL.out.gain.setTargetAtTime(sstep(0.05, 0.85, sm.N) * wxk * outK(), t, 1.5);
       for (var i = 0; i < NL.cr.length; i++) { // crickets stop and start again now and then
         var c = NL.cr[i];
         if (Math.random() < 0.06 * dt) c.g.setTargetAtTime(Math.random() < 0.5 ? 0 : c.base * rnd(0.6, 1), t, 0.3);
@@ -2766,10 +2938,11 @@
   var NIGHT_LP = 5500, FOG_LP = 4500, FOG_AMB_LP = 1000, mixN = -1, mixF = -1;
   function logLerp(a, b, k) { return Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k); }
   var STORM_LP = 2600, mixS = -1;
-  function musicLPTarget() { return Math.min(logLerp(LPMAX, NIGHT_LP, sm.N), logLerp(LPMAX, FOG_LP, sm.F), logLerp(LPMAX, STORM_LP, sm.S)); }
+  var HANGAR_LP = 6500, mixH = -1;
+  function musicLPTarget() { return Math.min(logLerp(LPMAX, NIGHT_LP, sm.N), logLerp(LPMAX, FOG_LP, sm.F), logLerp(LPMAX, STORM_LP, sm.S), logLerp(LPMAX, HANGAR_LP, sm.H)); }
   function mixTick() {
-    if (Math.abs(sm.N - mixN) < 0.015 && Math.abs(sm.F - mixF) < 0.015 && Math.abs(sm.S - mixS) < 0.015) return;
-    mixN = sm.N; mixF = sm.F; mixS = sm.S;
+    if (Math.abs(sm.N - mixN) < 0.015 && Math.abs(sm.F - mixF) < 0.015 && Math.abs(sm.S - mixS) < 0.015 && Math.abs(sm.H - mixH) < 0.015) return;
+    mixN = sm.N; mixF = sm.F; mixS = sm.S; mixH = sm.H;
     applyMenu();
   }
 
@@ -3490,8 +3663,22 @@
     duck(0.12, clamp(s, 0.05, 120));
   }
   // ---------- volume (B11), persisted apart from the game save ----------
-  var VOL_KEY = 'heliTycoon_audioVol';
-  try { var vs = JSON.parse((window.localStorage && window.localStorage.getItem(VOL_KEY)) || 'null'); if (vs && typeof vs === 'object') ['master', 'music', 'sfx', 'amb'].forEach(function (k) { var x = +vs[k]; if (isFinite(x)) vol[k] = clamp(x, 0, 1); }); } catch (e) { /* ignore */ }
+  // v7.1 (A2): three separate faders Music / Ambience / Effects + the music on/off switch, all remembered.
+  // Music default = 35 % for players who never touched it; an existing setting is respected.
+  var VOL_KEY = 'heliTycoon_audioVol', MUSIC_DEF = 0.35, mixTouched = false;
+  (function () {
+    var vs = null;
+    try { vs = JSON.parse((window.localStorage && window.localStorage.getItem(VOL_KEY)) || 'null'); } catch (e) { vs = null; }
+    if (vs && typeof vs === 'object') {
+      ['master', 'music', 'sfx', 'amb'].forEach(function (k) { var x = +vs[k]; if (isFinite(x)) vol[k] = clamp(x, 0, 1); });
+      if (typeof vs.on === 'boolean') musicOn = vs.on;
+      mixTouched = vs.v71 === 1 || (isFinite(+vs.music) && +vs.music !== 1);   // v6 never exposed a music fader: 1 = untouched
+    }
+    if (!mixTouched) vol.music = MUSIC_DEF;
+  })();
+  function saveVol() {
+    try { if (window.localStorage) window.localStorage.setItem(VOL_KEY, JSON.stringify({ master: vol.master, music: vol.music, sfx: vol.sfx, amb: vol.amb, on: musicOn, v71: mixTouched ? 1 : 0 })); } catch (e) { /* ignore */ }
+  }
   function getVolume() { return { master: vol.master, music: vol.music, sfx: vol.sfx, amb: vol.amb }; }
   function applyVol() {
     if (!ctx || !master) return;
@@ -3500,12 +3687,42 @@
     ramp(sfxMain.gain, SFX_GAIN * vol.sfx, 0.1); ramp(stingMain.gain, STING_GAIN * vol.sfx, 0.1);
     applyMenu();
   }
+  // 0..1, or a percentage (1 < x <= 100) as a slider gives it
+  function level(x) { x = num(x, null); if (x == null) return null; if (x > 1 && x <= 100) x /= 100; return clamp(x, 0, 1); }
   function setVolume(v) {
-    if (v != null && typeof v === 'object') ['master', 'music', 'sfx', 'amb'].forEach(function (k) { if (v[k] != null) { var x = num(v[k], null); if (x != null) vol[k] = clamp(x, 0, 1); } });
+    if (v != null && typeof v === 'object') ['master', 'music', 'sfx', 'amb'].forEach(function (k) {
+      var x = null; try { x = v[k] == null ? null : level(v[k]); } catch (e) { x = null; }
+      if (x != null) { vol[k] = x; if (k === 'music') mixTouched = true; }
+    });
     else { var x = num(v, null); if (x == null) return getVolume(); vol.master = clamp(x, 0, 1); }
-    try { if (window.localStorage) window.localStorage.setItem(VOL_KEY, JSON.stringify(vol)); } catch (e) { /* ignore */ }
+    saveVol();
     applyVol();
     return getVolume();
+  }
+  function getMix() { return { music: vol.music, amb: vol.amb, sfx: vol.sfx, on: musicOn, master: vol.master }; }
+  function setMix(m) {
+    if (m == null || typeof m !== 'object') return getMix();
+    var o = {}, on;
+    try {
+      ['music', 'sfx', 'amb', 'master'].forEach(function (k) { if (m[k] != null) o[k] = m[k]; });
+      if (m.ambience != null && o.amb == null) o.amb = m.ambience; if (m.ambiance != null && o.amb == null) o.amb = m.ambiance;
+      if (m.effets != null && o.sfx == null) o.sfx = m.effets; if (m.effects != null && o.sfx == null) o.sfx = m.effects;
+      if (m.musique != null && o.music == null) o.music = m.musique;
+      on = m.on != null ? m.on : m.musicOn;
+    } catch (e) { return getMix(); }
+    setVolume(o);
+    if (typeof on === 'boolean') setMusicOn(on);
+    return getMix();
+  }
+  function setMusicOn(b) {
+    var was = musicOn;
+    musicOn = !!b;
+    saveVol();
+    if (!ctx) return musicOn;
+    if (musicOn && selfSusp && !muted) wake();
+    ramp(musicBus.gain, musicOn ? MUSIC_GAIN * vol.music : 0, 0.3);
+    if (!musicOn && was) stopAllMusic();
+    return musicOn;
   }
   // menus / map / boost end are sounded automatically from setScene until the UI plays them itself (B10)
   var uiMenu = false, uiBoostOff = false, autoSnd = false, boostSince = -1;
@@ -3542,6 +3759,8 @@
     sm.F += ((scene.weather === 'fog' ? 1 : 0) - sm.F) * (1 - Math.exp(-dt / 2));
     if (sm.N < 0.002 && !scene.night) sm.N = 0;
     if (sm.F < 0.002 && scene.weather !== 'fog') sm.F = 0;
+    sm.H += ((hang.on ? 1 : 0) - sm.H) * (1 - Math.exp(-dt / 1.2));
+    if (sm.H < 0.002 && !hang.on) sm.H = 0;
     mixTick();
     if (winchH && t0Winch() > 30) winchSet(false); // safety net: the UI forgot to release the winch
     if (scene.boost && !prevBoost && main) main.crash = true; // boost kicks in: cymbal on the next downbeat
@@ -3583,7 +3802,7 @@
     } catch (e) { errCount++; if (errLog.length < 20) errLog.push('tick: ' + String(e && e.stack || e).slice(0, 300)); }
   }
   function resetState() {
-    players = []; main = null; restart = null; silence = null; amb = null; TA = null; WXL = null; NL = null; rotorH = null; winchH = null;
+    players = []; main = null; restart = null; silence = null; amb = null; TA = null; WXL = null; NL = null; SL = null; HL = null; rotorH = null; winchH = null; mixH = -1;
     if (rotorOffTimer) { clearTimeout(rotorOffTimer); rotorOffTimer = null; }
     evLoops = []; vEnds = []; hEnds = []; mVoices = 0; sVoices = 0; lastTick = 0; mixN = -1; mixF = -1; mixS = -1; duckEnd = -1; duckAmt = 1;
     lastPlay = {}; apiLast = {}; cueLast = {}; busyUntil = 0; sarWinLast = -9; sarAlertLast = -9; payLast = -9; cashLast = -9; bellLast = -9;
@@ -3793,7 +4012,813 @@
     }
   }
 
+  // =====================================================================================================
+  // V7: SEASONS (music colour + ambience), STORY, PHOTO, HANGAR, RARE AIRCRAFT, STORY MISSIONS, REGULARS,
+  //     RETURN GIFT, BASE CAT, MORNING COFFEE, WEEKLY CHALLENGE, TUTORIAL, LIVERY WORKSHOP
+  //     (all public calls are safe no-ops before init / muted / with odd arguments; see v7/audio-v7.md)
+  // =====================================================================================================
+  // ---------- seasons ----------
+  var SEASONS = ['winter', 'spring', 'summer', 'autumn'];
+  var SEAS_INV = { winter: 'summer', summer: 'winter', spring: 'autumn', autumn: 'spring' };
+  var seas = { mode: 'auto', id: null, fest: null, by: {}, last: null, calls: 0 };
+  function seasId(v) {
+    var s = normId(v);
+    if (!s) return null;
+    if (/hiver|winter|hivern|neige|snow/.test(s)) return 'winter';
+    if (/printemps|spring|printan/.test(s)) return 'spring';
+    if (/(^|[^a-z])ete([^a-z]|$)|summer|estiv/.test(s)) return 'summer';
+    if (/automn|autumn|fall/.test(s)) return 'autumn';
+    return null;
+  }
+  function festId(v) {
+    var s = normId(v);
+    if (!s) return null;
+    if (/noel|christmas|xmas|avent|advent/.test(s)) return 'noel';
+    if (/nouvel|new.?year|nye|reveillon|sylvestre|bonne.?annee/.test(s)) return 'newyear';
+    return null;
+  }
+  function seasonAuto(theme) {
+    var d = new Date(), m = d.getMonth(), day = d.getDate();
+    var s = SEASONS[m === 11 || m < 2 ? 0 : m < 5 ? 1 : m < 8 ? 2 : 3];
+    if (theme === 'south') s = SEAS_INV[s];                         // Patagonia: southern hemisphere
+    var f = m === 11 && day <= 26 ? 'noel' : (m === 11 && day >= 27) || (m === 0 && day <= 2) ? 'newyear' : null;
+    return { id: s, fest: f };
+  }
+  // current colour for a base: explicit per-base value > explicit global value > real date (auto)
+  function seasCur(theme) {
+    theme = theme || scene.theme;
+    if (seas.mode === 'off') return null;
+    var b = seas.by[theme];
+    if (b) return b;
+    if (seas.mode === 'set' && (seas.id || seas.fest)) return { id: seas.id || seasonAuto(theme).id, fest: seas.fest };
+    return seasonAuto(theme);
+  }
+  // parse one value: 'hiver' | 'noel' | 'printemps noel' | {season, fete} | true (auto) | false/'off' (none)
+  function seasParse(v) {
+    if (v === undefined || v === null || v === true) return 'auto';
+    if (v === false || v === 0) return 'off';
+    if (typeof v === 'object') {
+      var sv0 = v.season != null ? v.season : v.saison != null ? v.saison : v.id != null ? v.id : v.name;
+      var fv = v.fete != null ? v.fete : v.fest != null ? v.fest : v.holiday != null ? v.holiday : v.festival;
+      var a = seasId(sv0), f = festId(fv) || festId(sv0);
+      if (!a && !f) { var s0 = normId(sv0); return /^(off|none|aucune?|non|no)$/.test(s0) ? 'off' : 'auto'; }
+      return { id: a, fest: f };
+    }
+    var s = normId(v);
+    if (!s || s === 'auto') return 'auto';
+    if (/^(off|none|aucune?|non|no|false)$/.test(s)) return 'off';
+    var id = seasId(s), fe = festId(s);
+    if (!id && !fe) return 'auto';
+    return { id: id, fest: fe };
+  }
+  function seasonApi(v, o) {
+    seas.calls++;
+    var prev = seasCur(), base = null;
+    if (o != null && typeof o === 'object') base = o.base != null ? o.base : o.theme;
+    else if (typeof o === 'string' && THEMES.indexOf(o) >= 0) base = o;
+    if (typeof base === 'number' && isFinite(base)) base = THEMES[Math.abs(Math.floor(base)) % THEMES.length];
+    base = THEMES.indexOf(str(base)) >= 0 ? str(base) : null;
+    // map form: season({sea:'hiver', south:'ete', ...}) (one value per base)
+    if (v && typeof v === 'object' && !base) {
+      var any = false;
+      for (var i = 0; i < THEMES.length; i++) {
+        var th = THEMES[i];
+        if (Object.prototype.hasOwnProperty.call(v, th)) { any = true; var pv = seasParse(v[th]); if (typeof pv === 'object') seas.by[th] = { id: pv.id || seasonAuto(th).id, fest: pv.fest }; else delete seas.by[th]; }
+      }
+      if (any) return seasonChanged(prev, o);
+    }
+    var p = seasParse(v);
+    if (base) {
+      if (typeof p === 'object') seas.by[base] = { id: p.id || seasonAuto(base).id, fest: p.fest };
+      else delete seas.by[base];
+    } else if (p === 'auto' || p === 'off') { seas.mode = p; seas.id = null; seas.fest = null; if (p === 'off') seas.by = {}; }
+    else { seas.mode = 'set'; seas.id = p.id; seas.fest = p.fest; }
+    return seasonChanged(prev, o);
+  }
+  function seasKey(c) { return c ? c.id + (c.fest ? '+' + c.fest : '') : 'none'; }
+  function seasonChanged(prev, o) {
+    var c = seasCur(), force = o && typeof o === 'object' && o.cue === true;
+    if (force || (seas.calls > 1 && seasKey(prev) !== seasKey(c) && c && seasKey(prev) !== 'none')) seasonCue(c);
+    return seasKey(c);
+  }
+  // short "the season turns" phrase (only when the colour changes during a session, or with {cue:true})
+  function seasonCue(c) {
+    if (!c) return;
+    gate('season', 1, 2, 1.5, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, t0 = onBeat(t, '8th', 0.3);
+      duck(0.7, 1.6);
+      if (c.fest === 'noel') { [7, 4, 2, 0].forEach(function (dg, i) { INST.celesta(STL, t0 + i * 0.16, R + 24 + degSemi(sc, dg), 0.9, 0.06, RV); }); jingle(STL, t0 + 0.05, 0.05); INST.bell(STL, t0 + 0.7, R + 24, 1.4, 0.05, RV); return; }
+      if (c.fest === 'newyear') { [0, 4, 7, 11, 14].forEach(function (dg, i) { INST.glass(STL, t0 + i * 0.07, R + 24 + degSemi(sc, dg), 0.6, 0.04, RV); }); INSTC.ep(STL, t0 + 0.35, chordNotes(tr, '0', 64), 1.2, 0.045, RV); return; }
+      if (c.id === 'winter') { jingle(STL, t0, 0.05); INST.glass(STL, t0 + 0.2, R + 24 + degSemi(sc, 4), 1, 0.05, RV); INST.glass(STL, t0 + 0.45, R + 24, 1.2, 0.05, RV); }
+      else if (c.id === 'spring') { birdTrill(t0, sfxBus, 0.03); [0, 2, 4].forEach(function (dg, i) { INST.harp(STL, t0 + 0.3 + i * 0.12, R + 12 + degSemi(sc, dg), 0.8, 0.09, RV); }); }
+      else if (c.id === 'summer') { [4, 7, 9].forEach(function (dg, i) { INST.marimba(STL, t0 + i * 0.11, R + 24 + degSemi(sc, dg), 0.4, 0.09, RV); }); INSTC.ep(STL, t0 + 0.33, chordNotes(tr, '0', 64), 1, 0.04, RV); }
+      else { [9, 7, 4, 2].forEach(function (dg, i) { INST.harp(STL, t0 + i * 0.14, R + 12 + degSemi(sc, dg), 0.9, 0.08, RV); }); leaves(t0 + 0.1, sfxBus, 0.03); }
+    });
+  }
+  // sleigh-bell "clochettes": a tiny inharmonic metal cluster + a whisper of noise (shaken twice)
+  function jingle(L, at, v) {
+    var f = rnd(3900, 4600);
+    partials(L, at, f, [1, 1.41, 1.93], [1, 0.6, 0.3], 0.35, v, null);
+    partials(L, at + 0.045, f * 1.06, [1, 1.38, 1.9], [0.8, 0.5, 0.25], 0.28, v * 0.7, null);
+    nz(L, at, 0.09, null, { ft: 'highpass', f: 7000, v: v * 0.5, a: 0.004 });
+  }
+  // seasonal colour inside the music (sparse, on the melody layer, inside the 24-voice budget)
+  var SEAS_LEAD = {
+    sea: { winter: 'celesta', spring: 'flute', summer: 'vibes', autumn: 'ep' },
+    mount: { winter: 'celesta', spring: 'flute', summer: 'horn', autumn: 'cello' },
+    city: { winter: 'glass', spring: 'flute', summer: 'ep', autumn: 'cello' },
+    north: { winter: 'glass', spring: 'flute', summer: 'harp', autumn: 'cello' },
+    south: { winter: 'glass', spring: 'harp', summer: 'nylonLead', autumn: 'cello' },
+    peak: { winter: 'glass', spring: 'harp', summer: 'nylonLead', autumn: 'cello' }
+  };
+  var FEST_LEAD = { noel: 'celesta', newyear: 'vibes' };
+  var LEAD_REG = { cello: 57, horn: 62, flute: 74, celesta: 79, glass: 74, harp: 69, ep: 66, vibes: 72, nylonLead: 67 };
+  function seasonLead(p, pt) {
+    var c = seasCur(p.name), tb = SEAS_LEAD[p.name];
+    if (!c || !tb) return null;
+    var name = (c.fest && FEST_LEAD[c.fest]) || tb[c.id];
+    if (!name || !INST[name] || name === pt.i) return null;
+    var mid = p.tr.root + 12 * (pt.o || 0) + 5, sh = Math.round(((LEAD_REG[name] || 70) - mid) / 12);
+    return { f: INST[name], o: clamp(sh, -2, 2), k: name === 'cello' || name === 'horn' ? 0.8 : 0.95 };
+  }
+  function seasonStep(p, at, st, bar, ch) {
+    var c = seasCur(p.name);
+    if (!c || !room(4)) return;
+    var tr = p.tr, L = p.lv.mel, spb = tr.spb, sb = tr.spbeat, base = tr.root, beat = st % sb === 0 ? st / sb : -1, nk = 1 - 0.45 * sm.N, sd = p.sd;
+    var back = beat > 0 && beat % 2 === 1;
+    if (c.fest === 'noel') {
+      if (back && bar % 2 === 1) jingle(L, at, 0.014 * nk);
+      if (st === 0 && bar % 4 === 0) INST.bell(L, at, voicing(base, ch.t, 86)[0], 1.2, 0.026 * nk, MO);
+      if (bar % 4 === 2 && st % 2 === 0 && st < spb / 2) { var mb = voicing(base, ch.t, 81); INST.celesta(L, at, mb[(st / 2) % mb.length], 0.6, 0.02 * nk, MO); }
+      return;
+    }
+    if (c.fest === 'newyear') {
+      if (st % 2 === 0 && Math.random() < 0.1) INST.glass(L, at, pick(voicing(base, ch.t, 88)), 0.6, 0.016 * nk, MO);
+      if (st === 0 && bar % 4 === 0) INST.vibes(L, at, voicing(base, ch.t, 76)[1] || base + 24, 1.4, 0.03 * nk, MO);
+      return;
+    }
+    switch (c.id) {
+      case 'winter':
+        if (back && bar % 4 === 1) jingle(L, at, 0.011 * nk);
+        if (st === 0 && bar % 4 === 3) INST.glass(L, at, voicing(base, ch.t, 86)[0], 1.2, 0.02 * nk, MO);
+        break;
+      case 'spring':
+        if (bar % 4 === 1 && st === Math.floor(spb * 3 / 4)) {
+          var bv = voicing(base, ch.t, 86), b0 = bv[0], b1 = bv[1] || bv[0] + 12;
+          for (var i = 0; i < 4; i++) INST.flute(L, at + i * 0.07, i % 2 ? b1 : b0, 0.06, 0.018 * nk, null);
+        }
+        break;
+      case 'summer':
+        if (sb > 1 && st % sb === Math.floor(sb / 2) && Math.random() < 0.3) INST.marimba(L, at, pick(voicing(base, ch.t, 76)), 0.3, 0.028 * nk, null);
+        break;
+      case 'autumn':
+        if (bar % 4 === 3 && st === 0) { var lv = voicing(base, ch.t, 79).reverse(); for (var j = 0; j < lv.length && j < 3; j++) INST.harp(L, at + j * sd * 2, lv[j], 0.8, 0.026 * nk, MO); }
+        break;
+    }
+  }
+  // ---------- seasonal ambience layer ----------
+  var SEAS_AMB = {
+    sea: { winter: 'wind bells', spring: 'birds', summer: 'cicadas', autumn: 'rain leaves' },
+    mount: { winter: 'wind bells', spring: 'birds', summer: 'birds', autumn: 'rain leaves' },
+    city: { winter: 'wind', spring: 'birds', summer: '', autumn: 'wind' },
+    north: { winter: 'wind', spring: '', summer: '', autumn: 'rain' },
+    south: { winter: 'wind', spring: 'birds', summer: 'birds', autumn: 'rain leaves' },
+    peak: { winter: 'wind bells', spring: 'birds', summer: 'birds', autumn: 'wind leaves' }
+  };
+  var SL = null, HL = null, hang = { on: false, at: 0 };
+  function outK() { return 1 - 0.75 * (sm.H || 0); }               // outdoor layers fade back while inside the hangar
+  function birdTrill(at, bus, v) {
+    var k = Math.random(), t = at;
+    if (k < 0.4) { // blackbird-like warble
+      var n = 4 + (Math.random() * 4 | 0);
+      for (var i = 0; i < n; i++) { var f = rnd(1700, 3100), d = rnd(0.06, 0.16); voice(f, t, d, { type: 'sine', to: f * rnd(0.8, 1.3), glide: d * 0.8, vol: v * rnd(0.6, 1), attack: 0.008, bus: bus }); t += d + rnd(0.02, 0.07); }
+    } else if (k < 0.7) { // chiffchaff: two alternating notes
+      var a = rnd(4300, 4700), b = a * rnd(0.82, 0.88), m = 5 + (Math.random() * 4 | 0);
+      for (var j = 0; j < m; j++) { voice(j % 2 ? b : a, t, 0.05, { type: 'sine', to: (j % 2 ? b : a) * 0.92, glide: 0.04, vol: v * 0.7, attack: 0.004, bus: bus }); t += rnd(0.2, 0.27); }
+    } else { // tit "ti-tuu ti-tuu"
+      var h = rnd(5200, 5900), l = h * 0.72, r = 2 + (Math.random() * 2 | 0);
+      for (var q = 0; q < r; q++) { voice(h, t, 0.06, { type: 'sine', vol: v * 0.6, attack: 0.004, bus: bus }); voice(l, t + 0.09, 0.1, { type: 'sine', vol: v * 0.55, attack: 0.006, bus: bus }); t += 0.3; }
+    }
+  }
+  function leaves(at, bus, v) {
+    grains(at, rnd(0.6, 1.1), 18 + (Math.random() * 16 | 0), rnd(3200, 4400), 0.8, v, bus, { dk: 0.012, env: function (u) { return Math.sin(Math.PI * u); } });
+  }
+  function seasonBuild(key, theme, c) {
+    var o = taNew('season'), el = ((SEAS_AMB[theme] || {})[c.id] || '').split(' ');
+    if (c.fest === 'noel') el.push('carillon');
+    if (c.fest === 'newyear') el.push('fireworks');
+    o.key = key; o.el = {};
+    for (var i = 0; i < el.length; i++) if (el[i]) o.el[el[i]] = 1;
+    bed(o, 'air', 'bandpass', c.id === 'winter' ? 1400 : c.id === 'summer' ? 3000 : 2200, 0.5, 0.0015, 0.8); // season "air" (also owns the layer's clean-up)
+    if (o.el.wind) { bed(o, 'wind', 'bandpass', 560, 0.6, 0.016, 0.5); bed(o, 'whist', 'bandpass', 1900, 6, 0.002, 0.7); }
+    if (o.el.cicadas) { flutterBed(o, 'cic', 6300, 42, 0.009); flutterBed(o, 'cic2', 5100, 35, 0.005); }
+    if (o.el.rain) { bed(o, 'rain', 'highpass', 3600, 0.5, 0.007, 1); bed(o, 'rainLo', 'bandpass', 1100, 0.6, 0.004, 0.8); }
+    o.out.gain.setValueAtTime(0, now()); o.k = -1;
+    return o;
+  }
+  function seasonTick(t, dt) {
+    var c = seasCur(), key = c ? seasKey(c) + '@' + scene.theme : null;
+    if (SL && SL.key !== key) { taStop(SL, 3); SL = null; }
+    if (!SL && key) SL = seasonBuild(key, scene.theme, c);
+    if (!SL) return;
+    var o = SL, k = outK() * (WXL ? 0.35 : 1), day = 1 - sstep(0.3, 0.8, sm.N);
+    if (Math.abs(k - o.k) > 0.02) { o.out.gain.setTargetAtTime(k, t, o.k < 0 ? 1.5 : 0.8); o.k = k; }
+    if (o.el.wind) gusts(o, t, dt, ['wind', 'whist'], 1.5, [0.8, 1.3]);
+    if (o.el.cicadas && Math.random() < 0.2 * dt) { var C = o.b.cic, C2 = o.b.cic2; C.g.setTargetAtTime(C.base * rnd(0.3, 1.3) * day, t, 1.5); C2.g.setTargetAtTime(C2.base * rnd(0.2, 1.2) * day, t, 2); }
+    if (o.el.rain && Math.random() < 0.7 * dt) tapBurst(t + rnd(0, 0.4), o.side(), 2 + (Math.random() * 4 | 0), 2400, 6200, 0.025, 0.12);
+    if (o.el.leaves && timer(o, 'leaves', dt, 6, 14)) leaves(t + 0.05, o.side(), 0.022);
+    if (o.el.birds && timer(o, 'birds', dt, 3, 9) && day > 0.5) birdTrill(t + 0.05, o.side(), 0.022 * day);
+    if (o.el.bells && timer(o, 'bells', dt, 25, 60)) jingle({ g: o.side(), w: null, d: null }, t + 0.05, 0.012);
+    if (o.el.carillon && timer(o, 'car', dt, 70, 140)) {
+      var tr = curTrack(), Lc = { g: o.side(), w: fxRevIn, d: null };
+      [4, 2, 0, 4 - 7].forEach(function (dg, j) { INST.bell(Lc, t + 0.1 + j * 0.55, tr.root + 12 + degSemi(tr.scale, dg + 7), 1.6, 0.022, RV); });
+    }
+    if (o.el.fireworks && timer(o, 'fw', dt, 15, 40) && (sm.N > 0.4 || hourNow() >= 21 || hourNow() < 1)) {
+      var n = 1 + (Math.random() * 3 | 0);
+      for (var q = 0; q < n; q++) { var tt = t + 0.1 + q * rnd(0.3, 0.9), b = o.side(); thump(tt, rnd(60, 80), 0.05, b); grains(tt + 0.25, 0.8, 40, 4200, 1, 0.012, b, { dk: 0.006, env: function (u) { return 1 - u; } }); }
+    }
+  }
+  // ---------- hangar ----------
+  function hangarBuild() {
+    var o = taNew('hangar');
+    o.farRev.gain.value = 1.5;                                       // big steel shed: long reverb on every distant sound
+    bed(o, 'room', 'lowpass', 220, 0.5, 0.02, 0.35);
+    bed(o, 'vent', 'bandpass', 900, 0.4, 0.004, 0.6);
+    oscBed(o, 'sawtooth', 100, 0.0018, 420);                      // fluorescent tubes
+    o.out.gain.setValueAtTime(0, now()); o.out.gain.linearRampToValueAtTime(1, now() + 1.5);
+    return o;
+  }
+  function footsteps(at, n, v, bus) {
+    for (var i = 0; i < n; i++) { var tt = at + i * rnd(0.48, 0.56); noiseAt(tt, 0.02, { filter: 'bandpass', f1: rnd(1300, 1800), q: 1.5, vol: v, attack: 0.001, bus: bus }); thump(tt, 95, v * 0.5, bus); }
+  }
+  function hangarTick(t, dt) {
+    var want = hang.on;
+    if (hang.on && Date.now() - hang.at > 1800000) hang.on = false;  // safety net: the UI forgot hangar(false) (30 min)
+    if (HL && !hang.on && sm.H < 0.05) { taStop(HL, 1.5); HL = null; }
+    if (!HL && want) HL = hangarBuild();
+    if (TA) { var k = outK(); if (TA.hk == null || Math.abs(TA.hk - k) > 0.02) { TA.out.gain.setTargetAtTime(k, t, 0.6); TA.hk = k; } }
+    if (!HL || !hang.on) return;
+    var o = HL;
+    if (timer(o, 'tool', dt, 4, 11)) { if (Math.random() < 0.55) ratchetAt(t + 0.05, 0.16, o.side(), 0); else airtoolAt(t + 0.05, 0.05, o.side(), 0); }
+    if (timer(o, 'clank', dt, 7, 18)) metal(t + 0.05, rnd(280, 650), [1, 2.31, 3.87, 5.2], [0.5, 0.3, 0.18, 0.1], rnd(0.8, 1.4), 0.035, o.side());
+    if (timer(o, 'steps', dt, 10, 26)) footsteps(t + 0.1, 3 + (Math.random() * 4 | 0), 0.05, o.side());
+    if (timer(o, 'radio', dt, 20, 45)) radio(t + 0.05, { talk: rnd(0.6, 1.6), vol: 0.06, bus: o.side() });
+    if (timer(o, 'pigeon', dt, 45, 100)) wingFlaps(t + 0.05, 7, 0.03, o.side());
+  }
+  function hangarDoor(open) {
+    gate('hangar', 1, 2, 0.6, function (t) {
+      var len = 1.6, v = open ? 0.07 : 0.05;
+      noiseAt(t, len, { filter: 'lowpass', f1: 260, q: 0.8, vol: v, attack: 0.5, send: fxRevIn });                    // rolling door rumble
+      grains(t + 0.1, len - 0.2, 46, 1500, 2, v * 0.4, sfxBus, { dk: 0.01, send: fxRevIn });                          // rollers rattling
+      metal(t + len, 180, [1, 2.4, 3.9], [0.5, 0.3, 0.15], 1.1, v * 0.6, fxRevIn);                                  // end stop
+      thump(t + len, 90, v * 1.2);
+    });
+  }
+  function hangarApi(on) {
+    var w = on === undefined ? true : typeof on === 'string' ? !/^(off|false|0|non|no|close|ferme|exit|sortie)$/i.test(on) : !!on;
+    var was = hang.on;
+    hang.on = w; if (w) hang.at = Date.now();
+    if (w !== was && ctx && !muted) hangarDoor(w);
+    return hang.on;
+  }
+  // ---------- story ----------
+  function storyKind(k) {
+    var s = normId(k || 'chapter');
+    if (/lettre|letter|courrier|mail|carte|postcard/.test(s)) return 'letter';
+    if (/tender|tendre|emou|emotion|emu|touch|doux|douce/.test(s)) return 'tender';
+    if (/^arc|arc.?(end|fin)|fin.?(d.?)?arc|final|epilog/.test(s)) return 'arc_end';
+    return 'chapter';
+  }
+  var STORY = {
+    chapter: function (t, tr, id) {
+      var R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.25, '8th', 0.35);
+      duck(0.55, 2.0);
+      paper(t, 4, 0.08); swoosh(t + 0.03, 1500, 4200, 0.3, 0.05);                        // the page turns
+      [0, 2, 4, 7].forEach(function (dg, i) { INST.harp(STL, t0 + i * 0.11, R + 12 + degSemi(sc, dg), 1.0, 0.09, RV); });
+      INSTC.ep(STL, t0 + 0.44, chordNotes(tr, sc === MAJ ? '07' : '0', 62), 1.6, 0.05, RV);
+      if (id != null) { var mo = crewMotif(id), f = INST[mo.inst] || INST.celesta; for (var i = 0; i < 4; i++) f(STL, t0 + 0.6 + mo.r[i], R + 24 + degSemi(sc, mo.m[i]), 0.5, 0.06, RV); }
+      else INST.celesta(STL, t0 + 0.7, R + 24 + degSemi(sc, 4), 1, 0.045, RV);
+    },
+    letter: function (t, tr) {
+      var R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.75, '8th', 0.35);
+      duck(0.6, 2.2);
+      noiseAt(t, 0.35, { filter: 'bandpass', f1: 3200, f2: 1800, q: 0.9, vol: 0.06, attack: 0.12 });   // slid out of the envelope
+      click(t + 0.38, { f: 1200, q: 2, vol: 0.12, thock: 160 });                                          // wax seal
+      paper(t + 0.45, 6, 0.08);                                                                           // unfolded
+      [4, 2, 4, 7, 4].forEach(function (dg, i) { INST.harp(STL, t0 + i * 0.18, R + 12 + degSemi(sc, dg), i === 4 ? 1.4 : 0.6, 0.085, RV); });
+      INSTC.ep(STL, t0, chordNotes(tr, '0', 60), 1.6, 0.04, RV);
+    },
+    tender: function (t, tr) {
+      var R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.05, 'beat', 0.4), d = 0.7;
+      duck(0.4, 3.4);
+      INSTC.strings(STL, t0, chordNotes(tr, '5', 62), d * 1.05, 0.035, RV);
+      INSTC.strings(STL, t0 + d, chordNotes(tr, '3', 62), d * 1.05, 0.035, RV);
+      INSTC.strings(STL, t0 + 2 * d, chordNotes(tr, '0q', 62), d * 0.95, 0.035, RV);
+      INSTC.strings(STL, t0 + 3 * d, chordNotes(tr, '0', 62), d * 1.8, 0.038, RV);                 // the suspension resolves
+      INST.cello(STL, t0, R - 12 + degSemi(sc, 5), d, 0.05, RV); INST.cello(STL, t0 + d, R - 12 + degSemi(sc, 3), d, 0.05, RV); INST.cello(STL, t0 + 2 * d, R - 12, d * 2.6, 0.05, RV);
+      [4, 3, 2].forEach(function (dg, i) { epiano(STL, t0 + i * d, R + 12 + degSemi(sc, dg), d * 0.9, 0.06, RV); });
+      INST.celesta(STL, t0 + 3 * d + 0.3, R + 24 + degSemi(sc, 2), 1.4, 0.03, RV);
+      busy(t0 + 3 * d);
+    },
+    arc_end: function (t, tr) {
+      var R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.05, 'beat', 0.4);
+      duck(0.38, 3.6);
+      harpGliss(t0, tr, 0.07);
+      INSTC.strings(STL, t0 + 0.45, chordNotes(tr, '3', 64), 0.7, 0.045, RV);
+      INSTC.strings(STL, t0 + 1.15, chordNotes(tr, '4', 64), 0.7, 0.045, RV);
+      INSTC.strings(STL, t0 + 1.85, chordNotes(tr, '0', 67), 2.2, 0.05, RV);
+      INSTC.choir(STL, t0 + 1.85, chordNotes(tr, '0', 64), 1.8, 0.025, RV);
+      [0, 4, 7].forEach(function (dg, i) { INST.horn(STL, t0 + 0.45 + i * 0.35, R + degSemi(sc, dg), 0.34, 0.09, RV); });
+      INST.horn(STL, t0 + 1.85, R + 12, 1.6, 0.1, RV);
+      DRUM.timp(STL, t0 + 1.85, 0.25, 'x', R, RV);
+      [0, 2, 4, 7, 9, 11].forEach(function (dg, i) { INST.celesta(STL, t0 + 2.0 + i * 0.07, R + 24 + degSemi(sc, dg), 0.9, 0.035, RV); });
+      busy(t0 + 2.6);
+    }
+  };
+  function storyApi(kind, o) {
+    var K = storyKind(kind), id = o != null && typeof o === 'object' ? (o.id != null ? o.id : o.crew) : (typeof o === 'string' ? o : null);
+    gate('story', 2, K === 'arc_end' ? 4 : 3, 0.8, function (t) { STORY[K](t, curTrack(), id); });
+  }
+  // ---------- photo mode: realistic reflex shutter ----------
+  function shutterApi() {
+    gate('shutter', 0, 0.35, 0.07, function (t) {
+      var v = 0.45, rv = sm.H > 0.5 ? fxRevIn : null;
+      noiseAt(t, 0.008, { filter: 'bandpass', f1: 4200, q: 3, vol: v, attack: 0.0004, send: rv });           // mirror up
+      noiseAt(t, 0.022, { filter: 'bandpass', f1: 1600, q: 2, vol: v * 0.45, attack: 0.0008 });
+      voice(240, t, 0.03, { type: 'sine', to: 150, vol: v * 0.45, attack: 0.001 });                           // body
+      noiseAt(t + 0.03, 0.005, { filter: 'highpass', f1: 5000, vol: v * 0.55, attack: 0.0003 });               // 1st curtain
+      noiseAt(t + 0.036, 0.005, { filter: 'highpass', f1: 5400, vol: v * 0.45, attack: 0.0003 });              // 2nd curtain
+      var t2 = t + rnd(0.075, 0.09);
+      noiseAt(t2, 0.01, { filter: 'bandpass', f1: 3400, q: 3, vol: v * 0.7, attack: 0.0004, send: rv });      // mirror down
+      voice(200, t2, 0.04, { type: 'sine', to: 120, vol: v * 0.35, attack: 0.001 });
+      voice(180, t2 + 0.012, 0.11, { type: 'sawtooth', to: 260, glide: 0.08, lp: 1400, vol: 0.015, attack: 0.01 }); // re-cock motor
+    });
+  }
+  // ---------- rare aircraft (0 common .. 3 legendary) ----------
+  function rarityOf(r) {
+    if (r != null && typeof r === 'object') r = r.rarity != null ? r.rarity : r.rarete != null ? r.rarete : r.r;
+    if (typeof r === 'string') {
+      var s = normId(r);
+      if (/legend|mythi|uniq|excep|or$|gold/.test(s)) return 3;
+      if (/epi|tres.?rare|very/.test(s)) return 2;
+      if (/rare/.test(s)) return 1;
+      if (/commun|common|normal|standard/.test(s)) return 0;
+    }
+    return clamp(Math.round(num(r, 1)), 0, 3);
+  }
+  function aircraftApi(rarity) {
+    var r = rarityOf(rarity);
+    gate('aircraft', 2, 2 + r * 0.5, 1, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.55, 'beat', 0.4);
+      duck(0.55 - r * 0.05, 1.6 + r * 0.4);
+      noiseAt(t, 0.5, { filter: 'bandpass', f1: 700, f2: 5200, q: 0.8, vol: 0.07, attack: 0.3, send: fxRevIn });   // the cover slides off
+      whine(t + 0.2, 1.4 + r * 0.2, 900, 3600, 0.022);                                                            // a turbine wakes up, far away
+      [0, 4, 7].forEach(function (dg, i) { INST.vibes(STL, t0 + i * 0.12, R + 12 + degSemi(sc, dg), 0.8, 0.08, RV); });
+      chimeN(t0 + 0.36, R + 24 + degSemi(sc, 4), 1.0, 0.1);
+      if (r >= 1) { INSTC.strings(STL, t0 + 0.36, chordNotes(tr, '0', 67), 1.3, 0.04 + 0.008 * r, RV); harpGliss(t0, tr, 0.05); }
+      if (r >= 2) { INST.horn(STL, t0 + 0.36, R + 12 + degSemi(sc, 4), 0.3, 0.1, RV); INST.horn(STL, t0 + 0.7, R + 24, 1.0, 0.11, RV); DRUM.timp(STL, t0 + 0.7, 0.35, 'X', R, RV); }
+      if (r >= 3) {
+        INSTC.brass(STL, t0 + 0.7, chordNotes(tr, '0', 62), 1.1, 0.13, RV); INSTC.choir(STL, t0 + 0.7, chordNotes(tr, '0', 64), 1.4, 0.028, RV);
+        DRUM.crash(STL, t0 + 0.7, 0.05, 'X', R, RV);
+        [0, 2, 4, 7, 9, 11, 14].forEach(function (dg, i) { INST.celesta(STL, t0 + 0.8 + i * 0.05, R + 24 + degSemi(sc, dg), 0.8, 0.045, RV); });
+      }
+      busy(t0 + 0.8 + r * 0.2);
+    });
+  }
+  // ---------- story missions ----------
+  function missionPhase(v) {
+    var s = normId(v == null ? 'start' : v);
+    if (/fail|echec|abandon|cancel|annul|rate|lost|perdu/.test(s)) return 'fail';
+    if (/done|fini|fin$|^fin|end|ok|win|succ|reussi|complete|termine|bravo/.test(s)) return 'done';
+    if (/step|etape|next|progress|suite|stage/.test(s)) return 'step';
+    return 'start';
+  }
+  function missionApi(phase, o) {
+    var ph = missionPhase(phase), step = o != null && typeof o === 'object' ? num(o.step != null ? o.step : o.etape, 1) : num(o, 1);
+    step = clamp(Math.floor(step), 0, 12);
+    gate('mission:' + ph, 2, ph === 'done' ? 3 : 2, 0.6, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale;
+      if (ph === 'start') {
+        var t0 = onBeat(t + 0.9, 'beat', 0.4);
+        duck(0.55, 2.2);
+        radio(t, { talk: 0.7, vol: 0.2, pan: -0.2 });
+        paper(t + 0.2, 4, 0.06);
+        INST.cello(STL, t0, R - 12, 1.4, 0.06, RV);
+        INST.horn(STL, t0, R + degSemi(sc, 4), 0.4, 0.1, RV); INST.horn(STL, t0 + 0.42, R + 12, 1.0, 0.11, RV);
+        INSTC.strings(STL, t0 + 0.42, chordNotes(tr, '0s', 62), 1.1, 0.035, RV);                // open, expectant
+      } else if (ph === 'step') {
+        var t1 = onBeat(t + 0.25, '8th', 0.35), dg = step % 7;
+        radio(t, { talk: 0, beeps: 2, beepF: [1150, 1450], vol: 0.14 });
+        noiseAt(t + 0.1, 0.05, { filter: 'bandpass', f1: 3600, f2: 5200, q: 1.5, vol: 0.05, attack: 0.01 });   // pencil tick on the log
+        INST.vibes(STL, t1, R + 12 + degSemi(sc, dg), 0.5, 0.08, RV); INST.vibes(STL, t1 + 0.15, R + 12 + degSemi(sc, dg + 2), 0.9, 0.08, RV);
+      } else if (ph === 'done') {
+        radio(t, { talk: 0.5, beeps: 1, beepF: [1450], vol: 0.16 });
+        resolveWarm(t + 0.75, tr, true);
+        bells(onBeat(t + 1.1, '8th', 0.3), tr, [0, 2, 4, 7], 0.04, 0.16);
+        coin(t + 1.4, 0.08);
+      } else softFail(t + 0.05, tr);
+    });
+  }
+  // ---------- regular passengers: a warm personal 3-note motif, stable from the id ----------
+  var REG_INST = ['ep', 'vibes', 'harp', 'nylonLead', 'marimba', 'celesta'];
+  function regularApi(id, o) {
+    var h = hashStr(id == null ? 'fidele' : id), lvl = o != null && typeof o === 'object' ? num(o.lvl, 0) : 0;
+    gate('regular', 1, 1.8, 0.6, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, pent = [0, 2, 4, 5, 7, 9], f = INST[REG_INST[(h >>> 9) % REG_INST.length]] || INST.harp;
+      var t0 = onBeat(t + 0.3, '8th', 0.35), m = [pent[h % 6], pent[(h >>> 3) % 6], (h >>> 6) & 1 ? 7 : 4];
+      duck(0.6, 1.5);
+      metal(t, kq(2100), [1, 2.32, 4.1], [0.5, 0.25, 0.1], 0.8, 0.05); metal(t + 0.1, kq(1760), [1, 2.32, 4.1], [0.5, 0.25, 0.1], 0.9, 0.045); // door bell
+      for (var i = 0; i < 3; i++) f(STL, t0 + i * 0.16, R + 12 + degSemi(sc, m[i]), i === 2 ? 0.9 : 0.4, 0.11, RV);
+      INSTC.ep(STL, t0, chordNotes(tr, sc === MAJ ? '07' : '0', 62), 1.3, 0.04, RV);
+      if (lvl > 0) INST.celesta(STL, t0 + 0.55, R + 24 + degSemi(sc, m[2]), 0.8, 0.04, RV);
+    });
+  }
+  // ---------- return gift (1 small .. 4 big): never a reproach, always a pleasure ----------
+  function giftSize(s) {
+    if (s != null && typeof s === 'object') s = s.size != null ? s.size : s.taille;
+    if (typeof s === 'string') { var k = normId(s); if (/enorme|huge|xl|max|immense/.test(k)) return 4; if (/grand|big|large|beau/.test(k)) return 3; if (/moyen|medium/.test(k)) return 2; if (/petit|small|mini/.test(k)) return 1; }
+    return clamp(Math.round(num(s, 1)), 1, 4);
+  }
+  function giftApi(size) {
+    var n = giftSize(size);
+    gate('gift', 2, 1.6 + n * 0.5, 1, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.55, '8th', 0.35);
+      duck(0.62 - n * 0.05, 1.4 + n * 0.4);
+      noiseAt(t, 0.25, { filter: 'bandpass', f1: 2500, f2: 6000, q: 1.2, vol: 0.05, attack: 0.15 });   // ribbon pulled
+      paper(t + 0.2, 4 + n * 2, 0.07);                                                                   // wrapping paper
+      thump(t + 0.48, 150, 0.08); click(t + 0.48, { f: 900, q: 2, vol: 0.08, thock: 0 });                 // lid
+      var dg = [0, 2, 4, 7, 9, 11, 14];
+      for (var i = 0; i < 2 + n; i++) INST.celesta(STL, t0 + i * 0.06, R + 24 + degSemi(sc, dg[i]), 0.8, 0.045, RV);
+      if (n >= 2) INSTC.ep(STL, t0 + 0.1, chordNotes(tr, '0', 64), 1.2, 0.045, RV);
+      if (n >= 3) { harpGliss(t0 + 0.2, tr, 0.05); INSTC.strings(STL, t0 + 0.3, chordNotes(tr, '0', 67), 1.4, 0.04, RV); }
+      if (n >= 4) { bells(t0 + 0.5, tr, [4, 2, 0, 7], 0.04, 0.18); INSTC.choir(STL, t0 + 0.5, chordNotes(tr, '0', 64), 1.4, 0.02, RV); grains(t0 + 0.4, 0.5, 14, 5200, 4, 0.08, sfxBus, { dk: 0.02 }); }
+    });
+  }
+  // ---------- the base cat: a soft purr (breathing in / out), sometimes a little "mrrp" ----------
+  function catApi() {
+    gate('cat', 0, 3.6, 1.2, function (t) {
+      var len = rnd(2.6, 3.3), s = noiseSrc(0.6), lp = biq('lowpass', 650, 0.8), am = gainN(0.5), lfo = O('sine', 25, t), lg = gainN(0.5);
+      var saw = O('sawtooth', 25, t), sbp = biq('bandpass', 190, 1.2), sg = gainN(0.5), g = gainN(0), body = biq('peaking', 220, 1);
+      body.gain.value = 4;
+      lfo.connect(lg); lg.connect(am.gain); s.connect(lp); lp.connect(am); saw.connect(sbp); sbp.connect(sg); sg.connect(am);
+      am.connect(body); body.connect(g); g.connect(sfxBus);
+      var P = g.gain, c = 0, tt = t, v = 0.22;
+      P.setValueAtTime(0, t);
+      while (tt < t + len - 0.3) {                                     // alternating inhale (softer, lower) / exhale
+        var d = c % 2 ? rnd(0.85, 1.0) : rnd(0.7, 0.85), lv = (c % 2 ? 1 : 0.55) * v;
+        P.linearRampToValueAtTime(lv, tt + 0.12); P.setValueAtTime(lv, tt + d - 0.1); P.linearRampToValueAtTime(lv * 0.15, tt + d);
+        lfo.frequency.setValueAtTime(c % 2 ? 27 : 23, tt); saw.frequency.setValueAtTime(c % 2 ? 27 : 23, tt);
+        tt += d + 0.04; c++;
+      }
+      P.linearRampToValueAtTime(0, tt + 0.2);
+      s.start(t, Math.random() * 2); lfo.start(t); saw.start(t); s.stop(tt + 0.3); lfo.stop(tt + 0.3); saw.stop(tt + 0.3);
+      cleanup(s, [s, lp, am, lfo, lg, saw, sbp, sg, g, body], false);
+      if (Math.random() < 0.45) { // "mrrp"
+        var f = rnd(430, 520), o1 = O('sawtooth', f, t), f1 = biq('bandpass', 900, 4), f2 = biq('bandpass', 1900, 5), mg = gainN(0);
+        o1.frequency.linearRampToValueAtTime(f * 1.4, t + 0.08); o1.frequency.linearRampToValueAtTime(f * 1.2, t + 0.2);
+        mg.gain.setValueAtTime(0, t); mg.gain.linearRampToValueAtTime(0.06, t + 0.03); mg.gain.linearRampToValueAtTime(0, t + 0.22);
+        o1.connect(f1); o1.connect(f2); f1.connect(mg); f2.connect(mg); mg.connect(sfxBus);
+        o1.start(t); o1.stop(t + 0.25);
+        cleanup(o1, [o1, f1, f2, mg], false);
+      }
+    });
+  }
+  // ---------- morning coffee ritual: cup on the saucer, pouring (fills up), the spoon, a warm chord ----------
+  function coffeeApi() {
+    gate('coffee', 1, 2.8, 2, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale;
+      duck(0.7, 2.6);
+      metal(t, rnd(2200, 2500), [1, 2.4, 4.6], [0.4, 0.2, 0.1], 0.35, 0.06); thump(t, 300, 0.05);
+      noiseAt(t + 0.25, 1.15, { filter: 'bandpass', f1: 600, f2: 1500, q: 3, vol: 0.035, attack: 0.15 });  // the cup fills: rising resonance
+      grains(t + 0.25, 1.1, 70, 900, 1.5, 0.04, sfxBus, { dk: 0.01 });
+      for (var i = 0; i < 3; i++) metal(t + 1.5 + i * rnd(0.19, 0.24), rnd(4000, 4500), [1, 2.7], [0.5, 0.2], 0.15, 0.03);
+      var t0 = onBeat(t + 1.6, '8th', 0.35);
+      INSTC.ep(STL, t0, chordNotes(tr, sc === MAJ ? '07' : '0', 62), 1.6, 0.045, RV);
+      INST.vibes(STL, t0 + 0.2, R + 12 + degSemi(sc, 4), 0.6, 0.06, RV); INST.vibes(STL, t0 + 0.45, R + 12 + degSemi(sc, 7), 1.0, 0.06, RV);
+    });
+  }
+  // ---------- weekly challenge ----------
+  function chalPhase(v) {
+    var s = normId(v == null ? 'start' : v);
+    if (/beat|battu|bat|record|win|gagne|best|mieux/.test(s)) return 'beat';
+    if (/rank|rang|class|podium|place/.test(s)) return 'rank';
+    return 'start';
+  }
+  function challengeApi(phase, o) {
+    var ph = chalPhase(phase), rank = o != null && typeof o === 'object' ? num(o.rank != null ? o.rank : o.rang, 9) : num(o, 9);
+    rank = clamp(Math.floor(rank), 1, 99);
+    gate('challenge:' + ph, 2, 2.2, 0.8, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.5, 'beat', 0.4);
+      if (ph === 'start') {
+        duck(0.55, 1.8);
+        click(t, { f: 3000, q: 3, vol: 0.14, thock: 0 }); metal(t + 0.01, 3200, [1, 2.7], [0.4, 0.15], 0.25, 0.04);   // stopwatch
+        snareRoll(t + 0.05, 0.42, 0.05);
+        [0, 7, 12].forEach(function (s, i) { INST.horn(STL, t0 + i * 0.16, R + s, i === 2 ? 0.9 : 0.15, 0.1, RV); });
+        INSTC.brass(STL, t0 + 0.32, chordNotes(tr, '0', 62), 0.7, 0.09, RV);
+      } else if (ph === 'beat') {
+        duck(0.5, 2);
+        [0, 2, 4, 7].forEach(function (dg, i) { INST.vibes(STL, t0 + i * 0.08, R + 12 + degSemi(sc, dg), 0.6, 0.085, RV); });
+        INSTC.brass(STL, t0 + 0.32, chordNotes(tr, '0', 64), 0.9, 0.11, RV); DRUM.crash(STL, t0 + 0.32, 0.04, 'X', R, RV);
+        [7, 9, 11, 14].forEach(function (dg, i) { INST.celesta(STL, t0 + 0.4 + i * 0.05, R + 24 + degSemi(sc, dg), 0.8, 0.04, RV); });
+        coin(t0 + 0.35, 0.08);
+      } else {
+        duck(0.6, 1.6);
+        if (rank === 1) { [0, 4, 7].forEach(function (dg, i) { INST.horn(STL, t0 + i * 0.13, R + 12 + degSemi(sc, dg), i === 2 ? 1 : 0.12, 0.1, RV); }); DRUM.timp(STL, t0 + 0.26, 0.3, 'X', R, RV); bells(t0 + 0.3, tr, [7, 4, 7], 0.04, 0.14); }
+        else if (rank <= 3) { chimeN(t0, R + 24 + degSemi(sc, 4), 0.8, 0.15); chimeN(t0 + 0.16, R + 24 + degSemi(sc, 7), 1, 0.15); INST.vibes(STL, t0 + 0.3, R + 12, 1, 0.08, RV); }
+        else { INST.vibes(STL, t0, R + 12 + degSemi(sc, 2), 0.5, 0.07, RV); INST.vibes(STL, t0 + 0.16, R + 12 + degSemi(sc, 4), 0.9, 0.07, RV); }
+      }
+    });
+  }
+  // ---------- tutorial: a small, soft validation that is different at every step ----------
+  var tutN = 0, TUT_INST = ['celesta', 'harp', 'vibes', 'marimba', 'glass'];
+  function tutorialApi(step) {
+    var fin = typeof step === 'string' && /fin|done|end|last|complete|termine|bravo/.test(normId(step)), n;
+    if (typeof step === 'number' && isFinite(step)) n = Math.abs(Math.floor(step)) % 1000;
+    else if (typeof step === 'string' && step && !fin) n = hashStr(normId(step)) % 64;
+    else n = tutN;
+    tutN = n + 1;
+    gate('tutorial', 0, fin ? 1.6 : 0.9, 0.25, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, f = INST[TUT_INST[n % TUT_INST.length]], t0 = onBeat(t + 0.08, '8th', 0.25);
+      noiseAt(t, 0.04, { filter: 'bandpass', f1: 3600, f2: 5200, q: 1.6, vol: 0.035, attack: 0.008 });       // the tick on the checklist
+      noiseAt(t + 0.05, 0.07, { filter: 'bandpass', f1: 4200, f2: 6200, q: 1.6, vol: 0.03, attack: 0.01 });
+      if (fin) {
+        [0, 2, 4, 7].forEach(function (dg, i) { INST.harp(STL, t0 + i * 0.1, R + 12 + degSemi(sc, dg), 0.8, 0.08, RV); });
+        INSTC.ep(STL, t0 + 0.3, chordNotes(tr, sc === MAJ ? '07' : '0', 62), 1.3, 0.04, RV);
+        INST.celesta(STL, t0 + 0.45, R + 24 + degSemi(sc, 4), 1, 0.04, RV);
+        return;
+      }
+      var d1 = [0, 2, 4, 1, 3, 5, 4, 6][n % 8], d2 = d1 + [2, 3, 4][n % 3], gap = n % 2 ? 0.1 : 0.14;
+      f(STL, t0, R + 12 + degSemi(sc, d1), 0.4, 0.07, RV);
+      f(STL, t0 + gap, R + 12 + degSemi(sc, d2), 0.7, 0.07, RV);
+      if (n % 4 === 3) INST.celesta(STL, t0 + gap * 2, R + 24 + degSemi(sc, d2), 0.6, 0.03, RV);
+    });
+  }
+  // ---------- livery workshop: brush stroke / spray gun, with a soft note that walks the chord ----------
+  var livN = 0;
+  function liveryApi(kind) {
+    var k = normId(kind), gun = /spray|pistol|gun|aero|bomb/.test(k) ? true : /brush|pinceau|rouleau|roller/.test(k) ? false : livN % 2 === 1;
+    gate('livery', 0, 0.8, 0.1, function (t) {
+      var tr = curTrack(), ch = curChord(tr), vc = voicing(tr.root, ch.t, 72);
+      if (gun) {
+        click(t, { f: 2200, q: 3, vol: 0.1, thock: 0 });                                                       // trigger
+        noiseAt(t + 0.02, 0.55, { filter: 'bandpass', f1: 6000, q: 0.6, vol: 0.09, attack: 0.03 });          // atomised paint
+        noiseAt(t + 0.02, 0.5, { filter: 'bandpass', f1: 1200, q: 0.8, vol: 0.018, attack: 0.04 });          // air
+      } else {
+        noiseAt(t, 0.28, { filter: 'bandpass', f1: 2600, f2: 1700, q: 0.8, vol: 0.1, attack: 0.08 });      // bristles across the panel
+        grains(t + 0.02, 0.24, 16, 5200, 2, 0.02, sfxBus, { dk: 0.006 });
+      }
+      INST.harp(STL, t + 0.05, vc[livN % vc.length] + (livN % 6 >= 3 ? 12 : 0), 0.6, 0.04, RV);
+      livN++;
+    });
+  }
+
   // ---------- public API ----------
+  // =====================================================================================================
+  // v7.1 SOUNDS (B11-B14): loading / unloading, sling, crew XP and levels, recruiting, qualifications,
+  // fleet and apron-bus swaps, maintenance in the scene, action events. All gated (min gap + voice reserve).
+  // =====================================================================================================
+  // reads a field of an argument that may be anything (proxies, getters that throw): null when absent
+  function fld(o) {
+    if (o == null || (typeof o !== 'object' && typeof o !== 'function')) return null;
+    for (var i = 1; i < arguments.length; i++) { try { var v = o[arguments[i]]; if (v != null) return v; } catch (e) { return null; } }
+    return null;
+  }
+  function arg(v) { if (v == null || (typeof v !== 'object' && typeof v !== 'function')) return v; return fld.apply(null, [v].concat([].slice.call(arguments, 1))); }
+  function hangSend() { return sm.H > 0.5 ? fxRevIn : null; }
+  function loadKind(v) {
+    var s = normId(arg(v, 'kind', 'type'));
+    if (/parfait|perfect|bonus|top/.test(s)) return 'perfect';
+    if (/ceintu|belt|harnais|boucle|buckle/.test(s)) return 'belt';
+    if (/bagag|soute|bag|valise|luggage|hold|cargo|caisse|fret|malle|ski/.test(s)) return 'bags';
+    if (/brancard|civiere|stretcher|medic/.test(s)) return 'stretcher';
+    if (/avitai|fuel|carbu|plein|refuel/.test(s)) return 'fuel';
+    if (/ouvr|open/.test(s)) return 'open';
+    return 'door';
+  }
+  function cabinDoor(t, opening) {
+    var rv = hangSend();
+    click(t, { f: 2100, q: 3, vol: 0.14, thock: 260 });                                                  // handle
+    noiseAt(t + 0.05, 0.42, { filter: 'bandpass', f1: opening ? 700 : 900, f2: opening ? 1000 : 620, q: 1.6, vol: 0.11, attack: 0.12 }); // rollers in the rail
+    noiseAt(t + 0.06, 0.38, { filter: 'bandpass', f1: 3200, f2: 2600, q: 4, vol: 0.016, attack: 0.1 });
+    if (!opening) { thump(t + 0.47, 140, 0.16, sfxBus); click(t + 0.48, { f: 1400, q: 3, vol: 0.2, thock: 210 }); noiseAt(t + 0.5, 0.06, { filter: 'bandpass', f1: 2600, q: 3, vol: 0.05, attack: 0.002, send: rv }); }
+    else { click(t + 0.45, { f: 1700, q: 2.5, vol: 0.16, thock: 200 }); thump(t + 0.46, 120, 0.06, sfxBus); }
+  }
+  function loadApi(kind) {
+    var k = loadKind(kind);
+    if (k === 'fuel') { if (SFX.refuel) gate('load_fuel', 1, 0.9, 0.5, function () { SFX.refuel(); }); return; }
+    var len = { perfect: 1.2, belt: 0.3, bags: 0.6, stretcher: 0.9, open: 0.6, door: 0.7 }[k];
+    gate('load_' + k, k === 'perfect' ? 1 : 0, len, k === 'belt' ? 0.08 : 0.14, function (t) {
+      switch (k) {
+        case 'door': cabinDoor(t, false); break;
+        case 'open': cabinDoor(t, true); break;
+        case 'belt':                                                                                         // strap slides, the buckle clicks home
+          noiseAt(t, 0.12, { filter: 'bandpass', f1: 2400, f2: 3400, q: 1.2, vol: 0.03, attack: 0.08 });
+          metal(t + 0.12, rnd(3100, 3500), [1, 2.7], [0.5, 0.2], 0.07, 0.09);
+          click(t + 0.12, { f: 4200, q: 5, vol: 0.16, thock: 0 }); click(t + 0.145, { f: 3000, q: 4, vol: 0.12, thock: 0 });
+          break;
+        case 'bags':                                                                                         // bag swung in, lands on the hold floor
+          noiseAt(t, 0.18, { filter: 'bandpass', f1: 500, f2: 1400, q: 0.9, vol: 0.05, attack: 0.12 });
+          thump(t + 0.18, rnd(85, 110), 0.2, sfxBus);
+          noiseAt(t + 0.18, 0.12, { filter: 'lowpass', f1: 900, f2: 300, vol: 0.09, attack: 0.003 });
+          metal(t + 0.2, rnd(1300, 1700), [1, 2.4], [0.3, 0.12], 0.08, 0.04);                                  // handle rattle
+          if (Math.random() < 0.5) { thump(t + 0.36, 120, 0.06, sfxBus); click(t + 0.37, { f: 1100, q: 2, vol: 0.06, thock: 0 }); }
+          break;
+        case 'stretcher':                                                                                    // wheels, then the rail lock
+          noiseAt(t, 0.5, { filter: 'bandpass', f1: 380, f2: 520, q: 1.2, vol: 0.06, attack: 0.1 });
+          grains(t, 0.45, 9, 1800, 3, 0.05, sfxBus);
+          metal(t + 0.55, 2100, [1, 2.6, 4.1], [0.4, 0.18, 0.06], 0.18, 0.08); click(t + 0.55, { f: 2600, q: 3, vol: 0.2, thock: 240 });
+          break;
+        case 'perfect': {                                                                                    // "chargement parfait": latch + bright in-key reward
+          var tr = curTrack(), R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.06, '8th', 0.25);
+          duck(0.75, 0.9);
+          click(t, { f: 2600, q: 4, vol: 0.16, thock: 260 });
+          INST.vibes(STL, t0, R + 24 + degSemi(sc, 4), 0.6, 0.075, RV); INST.vibes(STL, t0 + 0.11, R + 24 + degSemi(sc, 7), 0.9, 0.08, RV);
+          INST.celesta(STL, t0 + 0.22, R + 36, 0.7, 0.035, RV);
+          coin(t0 + 0.12, 0.12, sfxBus);
+          break;
+        }
+      }
+    });
+  }
+  // sling load (élingue): hook snapped on, the cable takes the strain, the load lifts and sways; 'drop' releases it
+  function slingApi(phase) {
+    var s = normId(arg(phase, 'phase', 'kind')), drop = /drop|lach|larg|release|pose|depos|off|fin/.test(s), water = /eau|water|seau|bucket/.test(s);
+    gate('sling', 1, 1.4, 0.4, function (t) {
+      if (drop) {
+        metal(t, 1900, [1, 2.5, 4.2], [0.4, 0.15, 0.05], 0.12, 0.09); click(t, { f: 2300, q: 3, vol: 0.18, thock: 220 });   // hook releases
+        if (water) { if (typeof splash === 'function') splash(t + 0.3, 0.35); }
+        else { thump(t + 0.45, 75, 0.2, sfxBus); noiseAt(t + 0.45, 0.25, { filter: 'lowpass', f1: 600, f2: 200, vol: 0.08, attack: 0.004 }); }
+        return;
+      }
+      metal(t, 1750, [1, 2.45, 4.3], [0.45, 0.2, 0.07], 0.16, 0.28); click(t, { f: 2400, q: 3, vol: 0.3, thock: 230 });     // carabiner closes
+      thump(t + 0.3, 150, 0.08, sfxBus);                                                                                      // the strop goes taut
+      creak(t + 0.25, sfxBus);                                                                                               // cable tension
+      noiseAt(t + 0.3, 0.8, { filter: 'bandpass', f1: 300, f2: 520, q: 1.1, vol: 0.1, attack: 0.4 });                      // the load comes off the ground
+      for (var i = 0; i < 3; i++) noiseAt(t + 0.55 + i * 0.32, 0.26, { filter: 'bandpass', f1: rnd(700, 900), q: 2, vol: 0.022 * (1 - i * 0.25), attack: 0.13 }); // gentle sway
+    });
+  }
+  // crew XP: a very discreet tick of light, pitch climbs through the chord when repeated
+  var xpS = { n: 0, last: -9 };
+  function crewXpApi() {
+    gate('crewxp', 0, 0.25, 0.25, function (t) {
+      if (t - xpS.last > 3) xpS.n = 0;
+      xpS.last = t;
+      var tr = curTrack(), ch = curChord(tr), vc = voicing(tr.root, ch.t, 84), n = vc[xpS.n % vc.length] + (xpS.n >= vc.length ? 12 : 0);
+      xpS.n = (xpS.n + 1) % (vc.length * 2);
+      INST.celesta(STL, t, n, 0.4, 0.028, null);
+    });
+  }
+  function crewIdOf(id) { var v = arg(id, 'id', 'crewId'); return v == null ? 'equipage' : v; }
+  function levelUpCrewApi(id, o) {
+    var lv = num(arg(o, 'lvl', 'level'), 0);
+    gate('crewlvl', 1, 1.6, 0.6, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, mo = crewMotif(crewIdOf(id)), f = INST[mo.inst] || INST.harp, t0 = onBeat(t + 0.04, '8th', 0.3);
+      duck(0.6, 1.4);
+      for (var i = 0; i < 4; i++) f(STL, t0 + mo.r[i] * 0.85, R + 12 + degSemi(sc, mo.m[i]) + (i === 3 ? 12 : 0), 0.45, 0.11, RV);   // their motif, last note up an octave
+      [0, 2, 4, 7].forEach(function (dg, i) { INST.celesta(STL, t0 + 0.5 + i * 0.055, R + 24 + degSemi(sc, dg + (lv >= 5 ? 2 : 0)), 0.7, 0.04, RV); });
+      INSTC.softStr(STL, t0 + 0.45, chordNotes(tr, '0', 64), 0.9, 0.05, RV);
+    });
+  }
+  // a new crew member signs: pen on paper, a stamp, a warm welcome chord and their motif
+  function recruitApi(id) {
+    gate('recruit', 1, 2.0, 0.8, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, mo = crewMotif(crewIdOf(id)), f = INST[mo.inst] || INST.harp;
+      duck(0.6, 1.8);
+      for (var i = 0; i < 4; i++) noiseAt(t + i * rnd(0.06, 0.09), rnd(0.05, 0.09), { filter: 'bandpass', f1: rnd(3000, 4800), q: 2.5, vol: 0.035, attack: 0.02 }); // signature
+      stamp(t + 0.42, 0.18);
+      var t0 = onBeat(t + 0.62, '8th', 0.3);
+      INSTC.ep(STL, t0, chordNotes(tr, '0', 62), 1.1, 0.05, RV);
+      for (var j = 0; j < 4; j++) f(STL, t0 + 0.08 + mo.r[j], R + 12 + degSemi(sc, mo.m[j]), 0.5, 0.11, RV);
+    });
+  }
+  // qualification passed (montagne, nuit, treuil, IFR, offshore, instruction...): wings pinned + a small fanfare
+  var QUAL_INST = { nuit: 'glass', night: 'glass', montagne: 'alphorn', mountain: 'alphorn', treuil: 'horn', winch: 'horn', ifr: 'vibes', offshore: 'horn', instruction: 'ep' };
+  function qualApi(kind) {
+    var s = normId(arg(kind, 'id', 'kind')), nm = 'horn';
+    for (var k in QUAL_INST) if (s.indexOf(k) >= 0) { nm = QUAL_INST[k]; break; }
+    gate('qual', 2, 2.0, 0.8, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.18, 'beat', 0.4), f = INST[nm] || INST.horn, oc = nm === 'glass' || nm === 'vibes' ? 24 : 12;
+      duck(0.55, 1.8);
+      metal(t, 2600, [1, 2.3, 3.9], [0.4, 0.16, 0.06], 0.25, 0.08); click(t + 0.02, { f: 3000, q: 4, vol: 0.14, thock: 0 });   // wings pinned
+      f(STL, t0, R + oc + degSemi(sc, 4), 0.28, 0.1, RV); f(STL, t0 + 0.3, R + oc + degSemi(sc, 7), 0.9, 0.11, RV);
+      INSTC.softStr(STL, t0 + 0.3, chordNotes(tr, '0', 64), 1.0, 0.045, RV);
+      [0, 4, 7].forEach(function (dg, i) { INST.celesta(STL, t0 + 0.42 + i * 0.06, R + 36 + degSemi(sc, dg), 0.7, 0.03, RV); });
+    });
+  }
+  // another model on the line: tug whirr, the new machine's turbine spins briefly, a "chosen" two-note
+  var MODEL_K = { mono5: 1.1, mono7: 1.05, bi8: 1, bi12: 0.92, ems: 0.95, heavy19: 0.78, sar: 0.85, alt: 1.0, vip: 0.97 };
+  function fleetSwapApi(model) {
+    var id = normId(arg(model, 'id', 'model')), k = MODEL_K.hasOwnProperty(id) ? MODEL_K[id] : 1;
+    gate('fleet', 1, 1.6, 0.4, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale, rv = hangSend();
+      noiseAt(t, 0.5, { filter: 'bandpass', f1: 260, f2: 340, q: 1.2, vol: 0.05, attack: 0.15 });                 // electric tug
+      voice(180, t, 0.5, { type: 'sawtooth', to: 240, lp: 900, vol: 0.02, attack: 0.08 });
+      whine(t + 0.35, 0.9, 900 * k, 2900 * k, 0.04);                                                         // a short spin of the new turbine
+      noiseAt(t + 0.4, 0.8, { filter: 'bandpass', f1: 300 * k, f2: 800 * k, q: 0.7, vol: 0.04, attack: 0.5, send: rv });
+      var t0 = onBeat(t + 0.75, '8th', 0.3);
+      INST.vibes(STL, t0, R + 12 + degSemi(sc, 2), 0.5, 0.07, RV); INST.vibes(STL, t0 + 0.13, R + 12 + degSemi(sc, 4), 0.8, 0.075, RV);
+    });
+  }
+  // another apron vehicle: each one starts in its own way, then a soft chime
+  function busSwapApi(model) {
+    var id = normId(arg(model, 'id', 'model'));
+    gate('busswap', 1, 1.8, 0.4, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale;
+      if (/ebus|elec/.test(id)) { whine(t, 1.1, 300, 1500, 0.03); voice(95, t, 1.0, { type: 'sine', to: 160, vol: 0.05, attack: 0.3 }); }
+      else if (/snow|chenil/.test(id)) {
+        busEngine(t, 1.4, [{ t: 0, rpm: 300, load: 0.6, spd: 0, vol: 0.0001 }, { t: 0.2, rpm: 1100, load: 0.8, spd: 0, vol: 0.2 }, { t: 0.7, rpm: 850, load: 0.3, spd: 0.1, vol: 0.17 }, { t: 1.4, rpm: 800, load: 0.2, spd: 0.1, vol: 0.0001 }], { pan: 0.1 });
+        grains(t + 0.6, 0.7, 10, 900, 2, 0.05, sfxBus);                                                       // track links
+      } else {
+        var big = /bus20|bus$|vip/.test(id), lo = /4x4|van/.test(id) ? 1.15 : 1;
+        busEngine(t, 1.4, [{ t: 0, rpm: 260, load: 0.5, spd: 0, vol: 0.0001 }, { t: 0.18, rpm: (big ? 1000 : 1300) * lo, load: 0.85, spd: 0, vol: 0.21 },
+          { t: 0.65, rpm: (big ? 720 : 850) * lo, load: 0.25, spd: 0, vol: 0.18 }, { t: 1.4, rpm: (big ? 700 : 820) * lo, load: 0.2, spd: 0, vol: 0.0001 }], { pan: -0.1 });
+        if (/4x4/.test(id)) { thump(t + 0.9, 95, 0.06, sfxBus); }
+      }
+      chime(t + 1.0, midi(R + 24 + degSemi(sc, 4)), 0.8, 0.05); chime(t + 1.18, midi(R + 24 + degSemi(sc, 7)), 1.0, 0.05);
+    });
+  }
+  // maintenance played in the scene: cowlings, impact wrench / ratchet, ground run, back in service
+  function mxPhase(v) {
+    var s = normId(arg(v, 'phase', 'act'));
+    if (/ferm|close|clos|remont/.test(s)) return 'close';
+    if (/capot|ouvr|open|cowl|start|debut|deb/.test(s)) return 'open';
+    if (/cliquet|ratchet/.test(s)) return 'ratchet';
+    if (/point|fixe|run|turbin|moteur|engine|essai/.test(s)) return 'run';
+    if (/done|fin|ok|termin|service|remis/.test(s)) return 'done';
+    return 'wrench';
+  }
+  function groundRun(t, len, rv) {
+    var f0 = 2600, w1 = O('sine', 600, t), w2 = O('sine', 380, t), wg = gainN(0), lfo = O('sine', 6, t), ld = gainN(10);
+    var ns = noiseSrc(1), nlp = biq('lowpass', 500, 0.8), ng = gainN(0), am = gainN(0.4), bl = O('square', 1.5, t), blg = gainN(0), out = gainN(1), p = panner(rnd(-0.2, 0.2));
+    var up = t + 2.2, dn = t + len - 1.8, end = t + len;
+    w1.frequency.setValueAtTime(600, t); w1.frequency.exponentialRampToValueAtTime(f0, up); w1.frequency.setValueAtTime(f0, dn); w1.frequency.exponentialRampToValueAtTime(700, end);
+    w2.frequency.setValueAtTime(380, t); w2.frequency.exponentialRampToValueAtTime(f0 * 0.63, up); w2.frequency.setValueAtTime(f0 * 0.63, dn); w2.frequency.exponentialRampToValueAtTime(440, end);
+    wg.gain.setValueAtTime(0, t); wg.gain.linearRampToValueAtTime(0.03, up); wg.gain.setValueAtTime(0.03, dn); wg.gain.linearRampToValueAtTime(0, end);
+    ng.gain.setValueAtTime(0, t); ng.gain.setValueAtTime(0, t + 0.9); ng.gain.linearRampToValueAtTime(0.16, up); ng.gain.setValueAtTime(0.16, dn); ng.gain.linearRampToValueAtTime(0, end);   // light-off, combustion
+    bl.frequency.setValueAtTime(1.5, t + 0.9); bl.frequency.linearRampToValueAtTime(11, up + 0.8); bl.frequency.setValueAtTime(11, dn); bl.frequency.linearRampToValueAtTime(2, end); // blades turning, idle
+    blg.gain.setValueAtTime(0, t); blg.gain.linearRampToValueAtTime(0.35, up); blg.gain.setValueAtTime(0.35, dn); blg.gain.linearRampToValueAtTime(0, end);
+    lfo.connect(ld); ld.connect(w1.detune); ld.connect(w2.detune);
+    w1.connect(wg); w2.connect(wg); wg.connect(out); ns.connect(nlp); nlp.connect(am); bl.connect(blg); blg.connect(am.gain); am.connect(ng); ng.connect(out);
+    if (p) { out.connect(p); p.connect(sfxBus); } else out.connect(sfxBus);
+    if (rv) out.connect(rv);
+    var srcs = [w1, w2, lfo, bl];
+    for (var i = 0; i < srcs.length; i++) { srcs[i].start(t); srcs[i].stop(end + 0.05); }
+    ns.start(t, Math.random() * 2); ns.stop(end + 0.05);
+    var nodes = srcs.concat([ns, wg, ld, nlp, ng, am, blg, out]); if (p) nodes.push(p);
+    cleanup(ns, nodes, false);
+    click(t, { f: 2600, q: 4, vol: 0.18, thock: 300 });                                                     // starter switch
+    thump(t + 1.0, 70, 0.08, sfxBus);                                                                       // light-off
+  }
+  function mxApi(phase) {
+    var ph = mxPhase(phase);
+    if (ph === 'done') { gate('mx_done', 2, 1.8, 0.8, function () { SFX.mx_done(); }); return; }
+    var len = { open: 0.9, close: 0.8, wrench: 1.2, ratchet: 0.9, run: 7 }[ph];
+    gate('mx_' + ph, ph === 'run' ? 1 : 0, len, ph === 'run' ? 3 : 0.25, function (t) {
+      var rv = hangSend();
+      switch (ph) {
+        case 'open':                                                                                         // three latches, the cowling swings up on its hinge
+          for (var i = 0; i < 3; i++) { click(t + i * 0.12, { f: rnd(2600, 3200), q: 4, vol: 0.13, thock: 0 }); metal(t + i * 0.12, rnd(2200, 2600), [1, 2.6], [0.3, 0.1], 0.06, 0.05); }
+          noiseAt(t + 0.38, 0.4, { filter: 'bandpass', f1: 1300, f2: 900, q: 6, vol: 0.03, attack: 0.15 });          // hinge creak
+          noiseAt(t + 0.4, 0.3, { filter: 'bandpass', f1: 600, f2: 400, q: 1, vol: 0.05, attack: 0.05, send: rv });   // composite panel
+          thump(t + 0.72, 160, 0.06, sfxBus);
+          break;
+        case 'close':
+          noiseAt(t, 0.25, { filter: 'bandpass', f1: 500, f2: 700, q: 1, vol: 0.04, attack: 0.12 });
+          thump(t + 0.25, 130, 0.14, sfxBus); noiseAt(t + 0.25, 0.07, { filter: 'bandpass', f1: 1800, q: 2, vol: 0.06, attack: 0.002, send: rv });
+          for (var j = 0; j < 3; j++) click(t + 0.42 + j * 0.11, { f: rnd(2700, 3300), q: 4, vol: 0.13, thock: 0 });
+          break;
+        case 'ratchet': ratchetAt(t, 0.5, sfxBus, rnd(-0.3, 0.3)); break;
+        case 'run': groundRun(t, 7, rv); break;
+        default: airtoolAt(t, 0.19, sfxBus, rnd(-0.3, 0.3), Math.random() < 0.5 ? [rnd(0.25, 0.35), rnd(0.5, 0.7)] : [rnd(0.6, 0.9)]); break;
+      }
+    });
+  }
+  // events that ask for a reaction: 'go' (act now), 'hit' (well done), 'miss' (too late, never punishing)
+  function actPhase(v) {
+    var s = normId(arg(v, 'phase'));
+    if (/miss|rate|fail|echec|trop|late|timeout|perdu|non/.test(s)) return 'miss';
+    if (/hit|ok|reuss|bravo|win|gagn|succ|bon|oui|yes/.test(s)) return 'hit';
+    return 'go';
+  }
+  function actEventApi(phase) {
+    var ph = actPhase(phase);
+    gate('act_' + ph, ph === 'go' ? 2 : 1, 1.0, ph === 'go' ? 0.6 : 0.3, function (t) {
+      var tr = curTrack(), R = tr.root, sc = tr.scale;
+      if (ph === 'go') {
+        duck(0.7, 0.8);
+        swoosh(t, 600, 3200, 0.22, 0.05, 0);
+        INST.marimba(STL, t + 0.12, R + 24 + degSemi(sc, 4), 0.3, 0.1, null); INST.marimba(STL, t + 0.22, R + 24 + degSemi(sc, 7), 0.3, 0.11, null);
+        INST.glass(STL, t + 0.32, R + 36 + degSemi(sc, 0), 0.6, 0.035, RV);
+      } else if (ph === 'hit') {
+        var t0 = onBeat(t + 0.02, '8th', 0.2);
+        duck(0.75, 0.8);
+        INST.harp(STL, t0, R + 12 + degSemi(sc, 4), 0.4, 0.1, RV); INST.harp(STL, t0 + 0.07, R + 12 + degSemi(sc, 7), 0.4, 0.1, RV); INST.harp(STL, t0 + 0.14, R + 24, 0.7, 0.11, RV);
+        coin(t0 + 0.16, 0.13, sfxBus);
+      } else {
+        INST.piano(STL, t, R + 12 + degSemi(sc, 4), 0.5, 0.06, RV); INST.piano(STL, t + 0.2, R + 12 + degSemi(sc, 2), 0.9, 0.05, RV);
+      }
+    });
+  }
   var A = window.HTAudio = {
     init: safe(function () {
       // B2: iOS 17+ "playback" session: the game is heard even with the silent switch on, and survives interruptions
@@ -3831,14 +4856,7 @@
         for (var k in evActive) if (evActive[k].F.loop) evLoopStart(k, evActive[k].F);
       }
     }),
-    setMusic: safe(function (b) {
-      var was = musicOn;
-      musicOn = !!b;
-      if (!ctx) return;
-      if (musicOn && selfSusp && !muted) wake();
-      ramp(musicBus.gain, musicOn ? MUSIC_GAIN * vol.music : 0, 0.3);
-      if (!musicOn && was) stopAllMusic();
-    }),
+    setMusic: safe(function (b) { setMusicOn(b); }),
     rotor: safe(function (level) {
       rotorLevel = clamp(num(level, 0), 0, 1);
       if (ctx && rotorLevel > 0 && selfSusp && !muted) wake();
@@ -3875,6 +4893,35 @@
     setProgress: safe(setProgress),
     priority: safe(priorityApi),
     duckFor: safe(duckForApi),
+    // ---- v7 ----
+    season: safe(seasonApi),
+    story: safe(storyApi),
+    shutter: safe(shutterApi),
+    hangar: safe(hangarApi),
+    aircraft: safe(aircraftApi),
+    mission: safe(missionApi),
+    regular: safe(regularApi),
+    gift: safe(giftApi),
+    cat: safe(catApi),
+    coffee: safe(coffeeApi),
+    challenge: safe(challengeApi),
+    tutorial: safe(tutorialApi),
+    livery: safe(liveryApi),
+    // ---- v7.1 ----
+    getMix: safe(getMix),
+    setMix: safe(setMix),
+    toggleMusic: safe(function () { return setMusicOn(!musicOn); }),
+    musicOn: safe(function () { return musicOn; }),
+    load: safe(loadApi),
+    sling: safe(slingApi),
+    crewXp: safe(crewXpApi),
+    levelUpCrew: safe(levelUpCrewApi),
+    recruit: safe(recruitApi),
+    qual: safe(qualApi),
+    fleetSwap: safe(fleetSwapApi),
+    busSwap: safe(busSwapApi),
+    mx: safe(mxApi),
+    actEvent: safe(actEventApi),
     getState: safe(function () {
       var ev = []; for (var k in evActive) ev.push(k);
       if (ctx) { var tn = now(); for (var i = vEnds.length - 1; i >= 0; i--) if (vEnds[i].e <= tn) vEnds.splice(i, 1); }
@@ -3885,8 +4932,10 @@
         silence: silence ? Math.max(0, +(silence.until - (ctx ? now() : 0)).toFixed(1)) : 0, players: players.length,
         musicVoices: mVoices, musicDrops: mDrops, musicTight: mTight, stingVoices: sVoices, sfxVoices: vEnds.length, alert: alertLevel(), mood: mood, events: ev, eventLayers: evLoops.length,
         night: +sm.N.toFixed(3), weather: scene.weather, fog: +sm.F.toFixed(3), wxLayer: WXL ? WXL.kind : null, crickets: !!NL,
-        volume: getVolume(), muted: muted, music: musicOn, suspended: selfSusp, errors: errCount,
+        volume: getVolume(), mix: getMix(), calm: calm, muted: muted, music: musicOn, suspended: selfSusp, errors: errCount,
         history: musHist.slice(-12).map(function (h) { return (PIECE_NAMES[h.piece] || h.piece) + ':' + h.sec + h.v; }),
+        season: (function () { var c = seasCur(); return c ? c.id : null; })(), fest: (function () { var c = seasCur(); return c ? c.fest : null; })(),
+        seasonMode: seas.mode, seasonLayer: SL ? SL.key : null, hangar: hang.on, hangarMix: +sm.H.toFixed(3), hangarLayer: !!HL,
         ctx: ctx ? ctx.state : 'none' };
     }),
     // test hooks (offline rendering / diagnostics); harmless in production
@@ -3902,7 +4951,8 @@
       forceSilence: function () { if (main) main.total = main.silAfter; },
       endSilence: function () { if (silence) silence.until = 0; },
       pieces: function () { return Object.keys(TRACKS); },
-      themes: THEMES.slice()
+      themes: THEMES.slice(),
+      calm: function (b) { if (b != null) { calm = !!b; if (main) { fadeOut(main, now(), 0.5); main = null; silence = null; } } return calm; }
     }
   };
 })();
