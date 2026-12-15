@@ -14,7 +14,8 @@ const CFG = {
   ru: [0, 300, 6e5, 1.5e7, 6e8, 5e9, 1.3824e11, 8.2944e11, 4.97664e12, 2.985984e13],             // coût d'ouverture de la ligne (lignes 4-6 adoucies : une étape nouvelle chaque minute avant le 1er agrandissement)
   rg: 1.115,             // raison du coût de niveau des lignes
   rTime: 3.5,            // durée ÉCONOMIQUE d'un aller-retour (s)
-  noBus: true,          // v7.2 : plus de minibus — les lignes livrent directement à l'accueil, qui encaisse
+  noBus: true,          // v7.2 : plus de minibus
+  noTerm: true,         // v7.4 : plus d'accueil passagers — chaque rotation encaisse directement dans la caisse de la base
   visSpeed: 1.9,         // v7.1 : lenteur visuelle — à l'écran, tout dure ×visSpeed (vols, minibus, comptoirs) mais chaque cycle rapporte ×visSpeed : revenu par seconde inchangé
   mile: [10], // paliers : production ×2 à chacun (10, puis tous les 25 niveaux à l'infini ; tableau complété plus bas)
   mileStep: 25, bigEvery: 250, bigMul: 5, // v6 : « Grand palier » ×5 tous les 250 niveaux
@@ -29,7 +30,9 @@ const CFG = {
   // chefs d'équipe : coût = premier coût de la ligne × mgrK (navette/terminal : scc × mgrS)
   mgrK: 700, mgrS: 40, mgr1: 15, mgr2: 4000, // mgr1 : le chef de la ligne 1 coûte 15 € (première automatisation en quelques secondes) ; mgr2 : chef de la ligne 2 (× échelle de la base)
   // agrandissement (prestige de base)
-  pCost: 5e11, pGrow: 100, pMul: 5, baseRoutes: 6, // 6 lignes avant le 1er agrandissement, +1 par agrandissement
+  pCost: 5e11, pGrow: 100,
+  pEarly: 6, pEarlyN: 4, // v7.4 : plus d'accueil (les lignes encaissent tout) : les pEarlyN premiers agrandissements de chaque base coûtent ×pEarly (rythme du début recalé au simulateur ; au-delà, inchangé)
+  pMul: 5, baseRoutes: 6, // 6 lignes avant le 1er agrandissement, +1 par agrandissement
   pKnee: 4, pMulLate: 8, pGrowLate: 26, pQ: 0, pKnee2: 60, pMulLate2: 3, pGrowLate2: 5.6, // phase 2 : au-delà de 60 agrandissements d'une base, ×3 de gain pour ×5,6 de coût (même rapport coût/gain, ordres de grandeur deux fois plus lents)
   // v6 : au-delà de 4 agrandissements, ×8 de gain pour ×16 de coût, plus un terme doux 10^(pQ·q²) (q = agrandissements après le genou) : ralentissement progressif, jamais de mur
   baseReqPres: [0, 3, 15, 23, 29, 33],     // v6 : agrandissements de la base précédente exigés pour ouvrir la base k
@@ -426,13 +429,14 @@ function migrate(S) {
   crewCheck(S, true);  // équipage déjà mérité : présent sans fanfare
   // ----- v7 -----
   const tuOld = !S.v72 && isObj(S.tuto) ? Math.floor(num(S.tuto.st, 0)) : -1; // v7.2 : étape de l'ancien tutoriel (24 étapes)
+  const tu72 = S.v72 && !S.v74 && isObj(S.tuto) ? Math.floor(num(S.tuto.st, 0)) : -1; // v7.4 : étape du tutoriel v7.2/v7.3 (10 étapes)
   v7Fix(S); v71Fix(S);
   if (!was7) { // sauvegarde v5.4 / v6 : tutoriel passé pour les parties lancées, rattrapage silencieux
     if (wasV6 || (S.life || 0) > 1e4 || S.bases.some(b => b.pres > 0) || (S.rank || 1) > 3) { S.tuto.done = 1; S.tuto.st = CFG.tuto.length; S.tuto.skip = 0; }
     S.v7 = 1;
   }
   v7CatchUp(S);
-  v72Fix(S, tuOld);
+  v72Fix(S, tuOld); v74Fix(S, tu72);
   fillContracts(S);
   return S;
 }
@@ -468,7 +472,7 @@ function route(S, b, i, now) {
   now = now || Date.now();
   const helis = tiers(L, CFG.heliAt), mx = mxNow(b, i, now), X = bx(S, b, now);
   const he = mx.on ? Math.max(1, helis - 1) : helis; // visite en cours : un hélico à l'atelier (ou la ligne en pause ≤ 20 s s'il est seul)
-  const lper = LG(CFG.rv[i]) + LG(L) + tiers(L, CFG.mile) * L2 + bigTiers(L) * L5 + bMulL(S, b, 'r' + i, now) + LG(mx.mul) + LG(X.r[i] || 1e-300);
+  const lper = LG(CFG.rv[i]) + LG(L) + tiers(L, CFG.mile) * L2 + bigTiers(L) * L5 + bMulL(S, b, 'r' + i, now) + LG(mx.mul) + LG(X.r[i] || 1e-300) + LG(X.t > 0 ? X.t : 1); // v7.4 : X.t = recettes de la base (ex-accueil)
   const VS = visK(), per = fin(pw(softL(lper)) * VS), ltrip = softL(lper + LG(he)), trip = fin(pw(ltrip) * VS);
   const Te = CFG.rTime / (spdMul(S) * X.spd), T = Te * VS, paused = mx.pause || X.pause[i];
   return { L, helis, helisEff: he, mx: mx.on, mxPause: mx.pause, mxMul: mx.mul, per, trip, T, Te, vis: VS, rate: paused ? 0 : fin(trip / T), next: nextTier(L, CFG.mile), nextHeli: nextTier(L, CFG.heliAt), ev: X.r[i], pause: !!X.pause[i], big: bigTiers(L), nextBig: (bigTiers(L) + 1) * CFG.bigEvery };
@@ -476,7 +480,11 @@ function route(S, b, i, now) {
 function shuttle(S, b, now) { // v7.2 : minibus supprimé — stub sûr (jamais NaN), ne plus appeler
   return { off: true, L: 1, cap: 0, speed: 0, speedE: 0, round: 0, roundE: 0, vis: visK(), rate: 0, next: 0, mx: false, mxPause: false, mxMul: 1 };
 }
-function terminal(S, b, now) {
+function terminal(S, b, now) { // v7.4 : accueil supprimé — stub sûr (débit = revenu des lignes, jamais NaN), ne plus appeler
+  let r = 0; for (let i = 0; i < 10; i++) { const x = route(S, b, i, now); if (x) r = fin(r + x.rate); }
+  return { off: true, L: 1, agents: 0, thr: fin(r * CFG.tTime), T: CFG.tTime * visK(), Te: CFG.tTime, vis: visK(), rate: r, next: 0 };
+}
+function terminalOld(S, b, now) { // ancien accueil (conservé pour référence, plus appelé)
   const L = b.tl, t = tiers(L, CFG.teMile); now = now || Date.now();
   const agents = Math.min(6, 1 + t), X = bx(S, b, now);
   const VS = visK(), thr = VS * pw(softL(LG(CFG.tc0) + (L - 1) * LG(CFG.tg) + t * L2 + LG(CFG.baseF[b.k]) + presL(b) + LG(gMul(S, now)) + ((b.bo.t || 0) > now ? LG(CFG.boostMul) : 0) + LG(nightMul(S, b, now)) + LG(X.all) + LG(X.t)));
@@ -484,10 +492,11 @@ function terminal(S, b, now) {
 }
 function rates(S, b, now) {
   let r = 0; for (let i = 0; i < 10; i++) { const x = route(S, b, i, now); if (x) r = fin(r + x.rate); }
-  const t = terminal(S, b, now).rate; // v7.2 : lignes → accueil (plus de minibus) ; « shuttle » = sans objet (= routes)
-  return { routes: r, shuttle: r, terminal: t, income: Math.min(r, t), bottleneck: r <= t ? 'routes' : 'terminal' };
+  // v7.4 : lignes → caisse (plus de minibus ni d'accueil) ; « shuttle » et « terminal » = sans objet (= routes)
+  return { routes: r, shuttle: r, terminal: r, income: r, bottleneck: 'routes' };
 }
-const fullyManaged = b => !!b.mt && b.rl.every((L, i) => !L || b.mr[i]);
+const fullyManaged = b => b.rl.every((L, i) => !L || b.mr[i]);
+const anyChef = b => b.rl.some((L, i) => L && b.mr[i]);
 
 // ===================== COÛTS =====================
 // calculs en logarithme (base 10) : les niveaux peuvent dépasser 1e6 et les bases valent jusqu'à 1e45 ;
@@ -506,14 +515,14 @@ function lvlCostLog(kind, b, i, n) { // log10 du coût de n niveaux
 // modificateur de coût (événements « aide », « kérosène ») de la base : log10
 function costL(b) { const S = curS; if (!S || !S.evm || !S.evm.length) return 0; return LG(bx(S, b, Date.now()).cost); }
 function lvlCost(kind, b, i, n) { // coût de n niveaux
-  if (kind === 's') return MAXN; // v7.2 : plus de minibus
+  if (kind !== 'r') return MAXN; // v7.2/v7.4 : plus de minibus ni d'accueil
   const L = costParams(kind, b, i)[2];
   n = Math.min(Math.floor(n), CFG.maxLevel - L); if (!(n > 0)) return MAXN;
   const l = lvlCostLog(kind, b, i, n);
   return l >= LMAX ? MAXN : fin(10 ** l);
 }
 function maxAfford(kind, b, i) {
-  if (kind === 's') return 0;
+  if (kind !== 'r') return 0;
   const [c0, g, L] = costParams(kind, b, i), lg = LG(g);
   const cash = fin(b.cash); if (!(cash > 0)) return 0;
   const lFirst = LG(CFG.baseF[b.k] * c0) + (L - 1) * lg + costL(b);
@@ -526,14 +535,14 @@ function maxAfford(kind, b, i) {
 }
 const mgrCost = (kind, b, i, S) => chefMul(S || curS) * CFG.baseF[b.k] * (kind === 'r' ? (i === 0 ? CFG.mgr1 : i === 1 ? CFG.mgr2 : CFG.rc[i] * CFG.mgrK) : CFG.mgrS * CFG.scc * (kind === 't' ? 2 : 1));
 const routeOpenCost = (b, i) => CFG.ru[i] * CFG.baseF[b.k];
-function presCostL(b) { const p = Math.max(0, b.pres || 0), K = CFG.pKnee, K2 = Math.max(K, CFG.pKnee2 || 1e9), q = Math.max(0, p - K); return LG(CFG.pCost * CFG.baseF[b.k]) + Math.min(p, K) * LG(CFG.pGrow) + Math.max(0, Math.min(p, K2) - K) * LG(CFG.pGrowLate) + Math.max(0, p - K2) * LG(CFG.pGrowLate2 || CFG.pGrowLate) + CFG.pQ * q * q; }
+function presCostL(b) { const p = Math.max(0, b.pres || 0), K = CFG.pKnee, K2 = Math.max(K, CFG.pKnee2 || 1e9), q = Math.max(0, p - K); return LG(CFG.pCost * CFG.baseF[b.k]) + (p < (CFG.pEarlyN || 0) && CFG.pEarly > 0 ? LG(CFG.pEarly) : 0) + Math.min(p, K) * LG(CFG.pGrow) + Math.max(0, Math.min(p, K2) - K) * LG(CFG.pGrowLate) + Math.max(0, p - K2) * LG(CFG.pGrowLate2 || CFG.pGrowLate) + CFG.pQ * q * q; }
 const presCost = b => pw(presCostL(b));
 // multiplicateur d'agrandissement après le prochain agrandissement
 const presMulNext = b => pw(presL({ pres: (b.pres || 0) + 1 }));
 
 // ===================== ACTIONS =====================
 function levelUp(S, kind, i, n) {
-  if (kind !== 'r' && kind !== 't') return 0; // v7.2 : le minibus n'existe plus
+  if (kind !== 'r') return 0; // v7.2/v7.4 : le minibus et l'accueil n'existent plus
   const b = S.bases[S.cur];
   if (n === 'max') n = Math.max(1, maxAfford(kind, b, i));
   n = Math.floor(n); if (!(n > 0)) return 0;
@@ -553,7 +562,7 @@ function levelUp(S, kind, i, n) {
   return n;
 }
 function hire(S, kind, i) {
-  if (kind !== 'r' && kind !== 't') return false; // v7.2 : plus de chef du minibus
+  if (kind !== 'r') return false; // v7.2/v7.4 : plus de chef du minibus ni de cheffe d'accueil
   const b = S.bases[S.cur], c = mgrCost(kind, b, i, S);
   if (b.cash < c) return false;
   if (kind === 'r') { if (b.mr[i] || !b.rl[i]) return false; b.mr[i] = 1; }
@@ -570,13 +579,12 @@ function openRoute(S, i) {
 function tapStage(S, kind, i) { // lancer à la main
   const b = S.bases[S.cur];
   if (kind === 'r') { if (!b.rl[i]) return false; if (b.rr[i]) { if (b.rt[i] > .9) return false; b.rt[i] += .08 / visK(); cnt(S, 'htap', 1); return 'rush'; } b.rr[i] = 1; cnt(S, 'htap', 1); return true; }
-  if (kind === 's') return false; // v7.2 : plus de minibus
-  if (b.trun) return false; b.trun = 1; return true;
+  return false; // v7.2/v7.4 : plus de minibus ni d'accueil
 }
 function boost(S, key, now) { // pouvoir du chef : ×2 pendant 60 s
   now = now || Date.now(); const b = S.bases[S.cur];
   if ((b.cd[key] || 0) > now) return false;
-  if (key === 's') return false; // v7.2
+  if (key === 's' || key === 't') return false; // v7.2/v7.4
   const has = key === 't' ? b.mt : b.mr[+key.slice(1)];
   if (!has) return false;
   b.bo[key] = now + (CFG.boostDur * boostLen(S) + 20 * extLv(b, 'brf')) * 1000; b.cd[key] = now + CFG.boostCd * 1000; cnt(S, 'boost', 1); return true;
@@ -634,25 +642,16 @@ function tickBase(S, b, dt, now, events) {
     while (b.rt[i] >= 1) {
       const r = route(S, b, i, now); let trip = r.trip; { const lb = S.v71o && S.v71o.lb, lk = b.k * 10 + i; if (lb && lb[lk]) { trip = fin(trip * lb[lk]); delete lb[lk]; } }
       if (wl) { const x = fin(trip * (CFG.wx.mul - 1)); trip = fin(trip + x); w.bl[i] = Math.max(0, (w.bl[i] || 0) - x); } // fenêtre météo : ×3, l'attente est rendue
-      b.ts = fin(b.ts + trip); b.rt[i] -= 1; // v7.2 : les passagers vont à pied à l'accueil (plus de minibus)
-      if (events) events.push({ type: 'trip', base: b.k, i, amount: trip, wx: wl ? CFG.wx.mul : undefined });
+      b.rt[i] -= 1; b.cash = fin(b.cash + trip); b.earned = fin(b.earned + trip); S.life = fin(S.life + trip); // v7.4 : la rotation encaisse directement
+      if (events) { events.push({ type: 'trip', base: b.k, i, amount: trip, wx: wl ? CFG.wx.mul : undefined }); if (trip > 0) events.push({ type: 'cash', base: b.k, i, amount: trip }); }
       tripCount(S, b, i); mxAdd(S, b, i, CFG.mx.fhTrip * visK());
       if (!b.mr[i] || X.nochef[i]) { b.rr[i] = 0; b.rt[i] = 0; break; }
     }
   }
-  // v7.2 : plus de minibus ; d'anciens passagers restés aux arrêts rejoignent l'accueil
-  for (let i = 0; i < 10; i++) if (b.rs[i] > 0) { b.ts = fin(b.ts + b.rs[i]); b.rs[i] = 0; }
-  // terminal
-  if (b.mt) b.trun = 1;
-  if (b.trun) {
-    b.tt += dt / (CFG.tTime * visK());
-    while (b.tt >= 1) {
-      b.tt -= 1; const te = terminal(S, b, now); const g = Math.min(b.ts, te.thr);
-      b.ts -= g; b.cash = fin(b.cash + g); b.earned = fin(b.earned + g); S.life = fin(S.life + g);
-      if (events && g > 0) events.push({ type: 'cash', base: b.k, amount: g });
-      if (!b.mt) { b.trun = 0; b.tt = 0; break; }
-    }
-  }
+  // v7.4 : plus de minibus ni d'accueil ; d'anciens passagers en attente (arrêts, file de l'accueil) sont encaissés
+  let left = 0; for (let i = 0; i < 10; i++) if (b.rs[i] > 0) { left = fin(left + b.rs[i]); b.rs[i] = 0; }
+  if (b.ts > 0) { left = fin(left + b.ts); b.ts = 0; } b.trun = 0; b.tt = 0;
+  if (left > 0) { b.cash = fin(b.cash + left); b.earned = fin(b.earned + left); S.life = fin(S.life + left); if (events) events.push({ type: 'cash', base: b.k, i: 0, amount: left }); }
 }
 function tick(S, dt, events) {
   const now = Date.now(); curS = S;
@@ -675,18 +674,18 @@ function syncLife(S) {
 }
 // ajoute de l'argent sur une base (comptabilité complète)
 function addCash(S, b, g) { g = fin(+g || 0); if (!(g > 0)) return 0; b.cash = fin(b.cash + g); b.earned = fin(b.earned + g); S.life = fin(S.life + g); syncLife(S); return g; }
-// gains pendant l'absence (v6) : chaque base ouverte rapporte. Base gérée (accueil avec chef ; v7.2 : plus de minibus) : lignes avec chef à 100 %,
+// gains pendant l'absence (v6) : chaque base ouverte rapporte. Base gérée (v7.4 : au moins une ligne avec chef) : lignes avec chef à 100 %,
 // lignes sans chef à 50 % ; base non gérée : 50 % de son goulot. Rapport détaillé par base pour l'écran de retour.
 // renvoie {sec, asked, capped, gains:[{k, n, amount, rate, part, trips, lines, managed}], total, totL, best, xp, text:[...]} (gains ≥ 0, jamais ∞)
 function offline(S, sec, now) {
   curS = S; now = now || Date.now(); const asked = Math.max(0, +sec || 0); sec = Math.min(asked, offCap(S)); const out = []; let total = 0, totL = -Infinity, best = -1, bestG = 0, trips = 0;
   for (const b of S.bases) {
     if (!b.open || !(sec > 0)) continue;
-    const ref = now + 1e12, managed = !!b.mt; let r = 0, tr = 0, ln = 0;
+    const ref = now + 1e12, managed = anyChef(b); let r = 0, tr = 0, ln = 0;
     for (let i = 0; i < 10; i++) if (b.rl[i]) { const x = route(S, b, i, ref); const k = b.mr[i] ? 1 : 0.5; r = fin(r + x.rate * k); tr += k * sec / x.Te; ln++; }
     const part = managed ? 1 : 0.5;
     const nbo = nightBonusOf(S, b), nf = nbo > 0 ? nightFrac(b.k, now - sec * 1000, now) : 0; // vol de nuit : part de nuit de l'absence
-    const rate = fin(Math.min(r, terminal(S, b, ref).rate) * part);
+    const rate = fin(r * part); // v7.4 : plus d'accueil
     const g = fin(rate * sec * (1 + nbo * nf));
     if (g > 0) { out.push({ k: b.k, n: BASES[b.k].n, amount: g, rate, part, trips: Math.floor(tr * part), lines: ln, managed, night: nf > 0 });
       total = fin(total + g); totL = lgAdd(totL, g); trips += Math.floor(tr * part); if (g > bestG) { bestG = g; best = b.k; } }
@@ -699,7 +698,7 @@ function applyOffline(S, res, mul) {
   if (!res || !Array.isArray(res.gains)) return { mx: [] }; mul = Math.min(Math.max(+mul || 1, 0), 10);
   for (const o of res.gains) { const b = S.bases[o.k]; if (b) addCash(S, b, fin(o.amount * mul)); } syncLife(S);
   // carnet technique : heures de vol des étapes gérées ; avec chef mécanicien, les visites dues sont faites (XP seulement)
-  const mx = []; if (res && res.sec > 0 && !res.mxDone) { res.mxDone = 1; for (const b of S.bases) if (b.open && b.mt) { mxAccrue(S, b, res.sec); mx.push(...mxOffline(S, b, res.sec)); } }
+  const mx = []; if (res && res.sec > 0 && !res.mxDone) { res.mxDone = 1; for (const b of S.bases) if (b.open && anyChef(b)) { mxAccrue(S, b, res.sec); mx.push(...mxOffline(S, b, res.sec)); } }
   const gift = S.ret ? retClaim(S) : null; // v7 : le colis de retour est ouvert avec l'encaissement
   return { mx, gift };
 }
@@ -727,10 +726,10 @@ function claimAch(S) { addXp(S, CFG.xpCt); return award(S, CFG.ingAch, 'ach'); }
 // (sert aux gains VIP, bonus du jour, valise, sauvetages)
 function refIncome(S, b) { b = b || S.bases[S.cur]; return rates(S, b, Date.now() + 1e12).income; }
 // revenu attendu pour calibrer les contrats : sans chefs, on joue plus lentement à la main
-function ctIncome(S, b) { const r = refIncome(S, b); return fullyManaged(b) ? r : r * (b.mt ? 0.6 : 0.3); }
+function ctIncome(S, b) { const r = refIncome(S, b); return fullyManaged(b) ? r : r * (anyChef(b) ? 0.6 : 0.3); }
 const nice = x => { if (x < 10) return Math.max(1, Math.round(x)); const p = 10 ** Math.floor(Math.log10(x)) / 10; return Math.round(x / p) * p; };
 const rnd = (a, b) => a + Math.random() * (b - a);
-const STAGE_N = { s: 'le minibus', t: 'l\'accueil passagers' };
+const STAGE_N = { s: 'le minibus', t: 'l\'accueil passagers' }; // anciens contrats (retirés à la migration v7.4)
 
 // ----- contrats -----
 // types : lvl (niveau d'une étape), earn (encaisser sur une base), trip (vols), htap (toucher des hélicos), hire (chefs), open (ligne), pres (agrandir), vip, boost
@@ -787,7 +786,7 @@ function ctGen(S) {
   const have = new Set(S.ct.map(c => c.t)), C = [];
   const budget = b.cash * 0.5 + I * T;
   // niveau d'une étape
-  { const opts = []; b.rl.forEach((L, i) => { if (L) opts.push(['r', i]); }); opts.push(['t', 0]);
+  { const opts = []; b.rl.forEach((L, i) => { if (L) opts.push(['r', i]); }); // v7.4 : plus d'accueil
     const [kind, i] = opts[Math.floor(Math.random() * opts.length)];
     const L = kind === 'r' ? b.rl[i] : kind === 's' ? b.sl : b.tl, g = kind === 'r' ? CFG.rg : kind === 's' ? CFG.scg : CFG.tcg;
     const first = lvlCost(kind, b, i, 1); let k = Math.floor(Math.log(budget * (g - 1) / first + 1) / Math.log(g));
@@ -798,13 +797,13 @@ function ctGen(S) {
     if (tr > 0.3) C.push(['trip', 2, { goal: nice(Math.max(20, tr * T)), T }]); }
   C.push(['htap', 1.5, { goal: 5 * Math.round(rnd(4, 8)), T: 90 }]);
   { const cand = []; b.rl.forEach((L, i) => { if (L && !b.mr[i]) cand.push(mgrCost('r', b, i, S)); });
-    if (!b.mt) cand.push(mgrCost('t', b, 0, S)); cand.sort((x, y) => x - y);
+    cand.sort((x, y) => x - y);
     let k = 0, sum = 0; for (const c of cand) { if (sum + c > b.cash + I * T * 1.2 || k >= 3) break; sum += c; k++; }
     if (k) C.push(['hire', 3, { goal: k, T }]); }
   { const no = openRoutes(b); if (no < maxRoutes(b) && routeOpenCost(b, no) <= b.cash + I * 480) C.push(['open', 4, { goal: 1, T: 300 }]); }
   if (presCost(b) <= b.cash + I * 600) C.push(['pres', 5, { goal: 1, T: 420, rw: CFG.ctIng + 5 + Math.floor((S.rank || 1) / 5) }]);
   C.push(['vip', 1.2, { goal: Math.random() < 0.5 ? 1 : 2, T: 200 }]);
-  { const chefs = b.mr.filter(x => x).length + (b.mt ? 1 : 0); if (chefs >= 2) C.push(['boost', 1.2, { goal: Math.min(3, chefs), T: 120 }]); }
+  { const chefs = b.mr.filter(x => x).length; if (chefs >= 2) C.push(['boost', 1.2, { goal: Math.min(3, chefs), T: 120 }]); }
   if ((S.rank || 1) >= CFG.sar.unlockRank) C.push(['sar', 1.2, { goal: 1, T: 600 }]);
   if ((S.rank || 1) >= CFG.ev.unlockRank) C.push(['ev', 1.2, { goal: 2, T: 600 }]);
   let pool = C.filter(c => !have.has(c[0])); if (!pool.length) pool = C;
@@ -1437,8 +1436,8 @@ const evMul = (S, b, tgt, i, now) => { const x = bx(S, b, now); if (tgt === 'r')
 CFG.baseMod = [
   { id: 'saison', n: 'La Saison', d: 'Calendrier réel : l\'été remplit les hélicos (×1,5), la mi-saison ×1,2 ; Festival de Cannes et Grand Prix en mai.' },
   { id: 'avalanche', n: 'Bulletin d\'avalanche', d: 'Risque 1 à 5 chaque jour : neige stable = héliski ×1,3 ; risque fort = déposes ×0,85 mais secours payés ×2.' },
-  { id: 'chaleur', n: 'La chaleur', d: 'Heure dorée à l\'aube et au crépuscule (lignes ×1,5) ; au-delà de 45 °C, accueil au ralenti (×0,8).' },
-  { id: 'releve', n: 'Relève offshore', d: 'État de mer 1 à 7 (toutes les 3 h) : mer calme = plateformes ×1,4, mer forte = ×0,75 et secours ×2. Jeudi : jour de relève, accueil ×2.' },
+  { id: 'chaleur', n: 'La chaleur', d: 'Heure dorée à l\'aube et au crépuscule (lignes ×1,5) ; au-delà de 45 °C, recettes au ralenti (×0,8).' },
+  { id: 'releve', n: 'Relève offshore', d: 'État de mer 1 à 7 (toutes les 3 h) : mer calme = plateformes ×1,4, mer forte = ×0,75 et secours ×2. Jeudi : jour de relève, recettes ×1,5.' },
   { id: 'depots', n: 'Dépôts de carburant', d: 'Lignes 4 à 10 limitées par l\'autonomie (×0,6) tant qu\'aucun dépôt n\'est construit (×1,25 ensuite). Vent changeant ±30 %.' },
   { id: 'altitude', n: 'Plafond d\'altitude', d: 'Les destinations au-dessus du plafond de la flotte volent en charge réduite (×0,5). Posé au sommet de l\'Everest à 9 000 m.' }
 ];
@@ -1472,7 +1471,7 @@ function baseId(S, bk, now) {
   } else if (bk === 2) {
     const h = localHour(2, now), t = dubaiTemp(now), gold = (h >= 5 && h < 8) || (h >= 17 && h < 20); o.v = t; o.extra = { temp: t, gold };
     if (gold) Object.assign(o, { label: 'Heure dorée · ' + t + ' °C', txt: 'Vols de l\'aube et du crépuscule : lignes ×1,5', tone: 'pos', mul: 1.5 });
-    else if (t >= 45) Object.assign(o, { label: 'Chaleur extrême · ' + t + ' °C', txt: 'Chaleur écrasante : accueil au ralenti ×0,8', tone: 'neg', mul: 0.8 });
+    else if (t >= 45) Object.assign(o, { label: 'Chaleur extrême · ' + t + ' °C', txt: 'Chaleur écrasante : recettes au ralenti ×0,8', tone: 'neg', mul: 0.8 });
     else Object.assign(o, { label: t + ' °C', txt: 'Conditions normales', tone: 'neutral', mul: 1 });
   } else if (bk === 3) {
     const s = seaState(now), thu = localDate(3, now).getUTCDay() === 4; o.v = s; o.extra = { sea: s, releve: thu };
@@ -1480,7 +1479,7 @@ function baseId(S, bk, now) {
     if (s <= 3) Object.assign(o, { label: 'Mer ' + nm + ' (' + s + '/7)', txt: 'Appontages faciles : plateformes ×1,4', tone: 'pos', mul: 1.4 });
     else if (s <= 5) Object.assign(o, { label: 'Mer ' + nm + ' (' + s + '/7)', txt: 'Appontages normaux', tone: 'neutral', mul: 1 });
     else Object.assign(o, { label: 'Mer ' + nm + ' (' + s + '/7)', txt: 'Pont d\'envol limite : plateformes ×0,75, secours ×2', tone: 'neg', mul: 0.75 });
-    if (thu) { o.txt += ' · Jour de relève : accueil ×2'; if (o.tone === 'neutral') o.tone = 'pos'; }
+    if (thu) { o.txt += ' · Jour de relève : recettes ×1,5'; if (o.tone === 'neutral') o.tone = 'pos'; }
   } else if (bk === 4) {
     const w = patWind(now), nd = b ? CFG.dep.from - 0 : 0; let built = 0, need = 0;
     if (b) for (let i = CFG.dep.from; i < 10; i++) if (b.rl[i]) { need++; if (b.dep && b.dep[i]) built++; }
@@ -1507,7 +1506,7 @@ function idApply(S, b, x, now) {
   if (k === 0) { const o = baseId(S, 0, now); if (o.v === 'cannes') { x.r[1] *= 2; x.vip *= 2; } else if (o.v === 'gp') x.r[2] *= 3; else if (o.v === 'ete') x.all *= 1.5; else if (o.v === 'mi') x.all *= 1.2; else x.vip *= 1.3; }
   else if (k === 1) { const r = avalancheRisk(now); if (r <= 2) for (let i = 0; i < 10; i++) x.r[i] *= 1.3; else if (r >= 4) { if (!licL(S, 'mont')) for (let i = 0; i < 10; i++) x.r[i] *= 0.85; x.sar *= 2; } }
   else if (k === 2) { const h = localHour(2, now); if ((h >= 5 && h < 8) || (h >= 17 && h < 20)) for (let i = 0; i < 10; i++) x.r[i] *= 1.5; else if (dubaiTemp(now) >= 45) x.t *= 0.8; }
-  else if (k === 3) { const s = seaState(now), m = s <= 3 ? 1.4 : s <= 5 || licL(S, 'ifr') ? 1 : 0.75; for (const i of CFG.plat) x.r[i] *= m; if (s >= 6) x.sar *= 2; if (localDate(3, now).getUTCDay() === 4) x.t *= 2; }
+  else if (k === 3) { const s = seaState(now), m = s <= 3 ? 1.4 : s <= 5 || licL(S, 'ifr') ? 1 : 0.75; for (const i of CFG.plat) x.r[i] *= m; if (s >= 6) x.sar *= 2; if (localDate(3, now).getUTCDay() === 4) x.t *= 1.5; } // v7.4 : x.t = recettes de la base
   else if (k === 4) x.spd *= licL(S, 'mont') >= 2 ? Math.max(1, patWind(now)) : patWind(now);
 }
 // Patagonie : construire un dépôt de carburant pour la ligne i (argent de la base)
@@ -1560,21 +1559,21 @@ const runFor = (c, now, sec) => { c.st = 'run'; c.end = now + sec * 1000; c.dur 
 //   pick (ligne : rand|weak|best|plat), cond(S, b, now), start(S, c, b, now), act(S, c, b, act, now, i) -> résultat | false, end(S, c, b, now), tick(S, c, b, now)}
 const EVD = [
   // ---------------- POSITIFS ----------------
-  { id: 'gala', tone: 'pos', w: 3, title: T6(['Gala à Monaco', 'Coupe du monde de ski', 'Grand Prix de Dubaï', 'Relève d\'équipage géante', 'Croisière expédition', 'Fenêtre de sommet']), text: 'Toute la ville veut voler ! Base ×2 pendant 2 min.', scene: 'Foule et banderoles devant l\'accueil, projecteurs, halo doré sur la base', acts: {},
+  { id: 'gala', tone: 'pos', w: 3, title: T6(['Gala à Monaco', 'Coupe du monde de ski', 'Grand Prix de Dubaï', 'Relève d\'équipage géante', 'Croisière expédition', 'Fenêtre de sommet']), text: 'Toute la ville veut voler ! Base ×2 pendant 2 min.', scene: 'Foule et banderoles au bord des aires, projecteurs, halo doré sur la base', acts: {},
     start(S, c, b, now) { runFor(c, now, 120); evM(S, c, 'all', 2, 120, -1, now); } },
-  { id: 'salon', tone: 'pos', w: 2, title: 'Salon de l\'hélicoptère', text: 'Les comptoirs débordent : accueil ×3. Touche l\'accueil 5 fois pour prolonger.', scene: 'Stands et kakémonos devant l\'accueil, file de visiteurs', acts: { tap: 'Touche l\'accueil (5)' }, need: 5,
+  { id: 'salon', tone: 'pos', w: 2, title: 'Salon de l\'hélicoptère', text: 'Les visiteurs se pressent sur les aires : recettes ×3. Touche un hélico 5 fois pour prolonger.', scene: 'Stands et kakémonos au bord des aires, file de visiteurs', acts: { tap: 'Touche un hélico (5)' }, need: 5,
     start(S, c, b, now) { runFor(c, now, 60); evM(S, c, 't', 3, 60, -1, now); },
     act(S, c, b, a, now) { if (a !== 'tap' || c.done) return false; c.got++; if (c.got >= c.need) { c.done = 1; c.end += 30000; for (const m of S.evm) if (m.uid === c.uid) m.until += 30000; bxV++; return { txt: '+30 s de salon', xp: 15 }; } return { tap: c.got }; } },
   { id: 'ventarr', tone: 'pos', w: 2, title: 'Vent arrière', text: 'Rotors légers, vols express : hélicos ×1,4 pendant 2 min.', scene: 'Manches à air tendues dans le sens du vol, traînées sur les rotors', acts: {},
     cond: (S, b) => !(S.wx && S.wx[b.k] && S.wx[b.k].ph === 'front'), start(S, c, b, now) { runFor(c, now, 120); evM(S, c, 'spd', 1.4, 120, -1, now); } },
-  { id: 'paquebot', tone: 'pos', w: 2, title: T6(['Paquebot en escale', 'Car de touristes', 'Croisière de luxe', 'Navire de relève', 'Navire d\'expédition', 'Groupe de trekkeurs']), text: '300 passagers débarquent à {ligne} et filent à pied vers l\'accueil : accueil ×2 pendant 3 min ; touche l\'accueil pour ouvrir un guichet de plus.', scene: 'Grand navire (ou autocar) près de l\'hélisurface {ligne}, longue file de passagers', acts: { tap: 'Ouvrir un guichet' }, pick: 'rand',
-    start(S, c, b, now) { runFor(c, now, 180); b.ts = fin(b.ts + evR(S, b) * 240); evM(S, c, 't', 2, 180, -1, now); },
-    act(S, c, b, a) { if (a !== 'tap' || c.done) return false; c.done = 1; b.trun = 1; return { txt: 'Guichet ouvert', xp: 10 }; } },
+  { id: 'paquebot', tone: 'pos', w: 2, title: T6(['Paquebot en escale', 'Car de touristes', 'Croisière de luxe', 'Navire de relève', 'Navire d\'expédition', 'Groupe de trekkeurs']), text: '300 passagers débarquent à {ligne} : recettes ×2 pendant 3 min ; touche l\'hélico pour embarquer un groupe de plus.', scene: 'Grand navire (ou autocar) près de l\'hélisurface {ligne}, longue file de passagers', acts: { tap: 'Embarquer un groupe' }, pick: 'rand',
+    start(S, c, b, now) { runFor(c, now, 180); addCash(S, b, fin(evR(S, b) * 240)); evM(S, c, 't', 2, 180, -1, now); },
+    act(S, c, b, a) { if (a !== 'tap' || c.done) return false; c.done = 1; return { txt: 'Groupe embarqué', xp: 10 }; } },
   { id: 'pieces', tone: 'pos', w: 1.5, title: 'Arrivage de pièces', text: 'Le magasin est plein : la prochaine visite d\'entretien dure 4 fois moins longtemps et rapporte +0,25.', scene: 'Camion de livraison devant le hangar, caisses de pièces sur palettes', acts: {},
     cond: (S, b) => (S.rank || 1) >= 5, start(S, c, b, now) { runFor(c, now, 600); b.mxFast = now + 600000; } },
   { id: 'presse', tone: 'pos', w: 2, title: 'Reportage télé', text: 'Les caméras sont là : VIP ×3 pendant 4 min.', scene: 'Camion régie avec parabole, caméra sur trépied et journaliste près de la piste', acts: {},
     start(S, c, b, now) { runFor(c, now, 240); evM(S, c, 'vip', 3, 240, -1, now); fx({ type: 'vipNow', bk: b.k, lvl: 1 }); } },
-  { id: 'aide', tone: 'pos', w: 1.5, title: 'Aide régionale à l\'emploi', text: 'Embauches subventionnées : améliorations −30 % pendant 3 min.', scene: 'Panneau « On recrute » à l\'accueil, candidats avec CV', acts: {},
+  { id: 'aide', tone: 'pos', w: 1.5, title: 'Aide régionale à l\'emploi', text: 'Embauches subventionnées : améliorations −30 % pendant 3 min.', scene: 'Panneau « On recrute » au bord des aires, candidats avec CV', acts: {},
     start(S, c, b, now) { runFor(c, now, 180); evM(S, c, 'cost', 0.7, 180, -1, now); } },
   { id: 'renfort', tone: 'pos', w: 2, title: 'Pilote de réserve', text: 'Une pilote chevronnée en renfort : {ligne} ×5 pendant 2 min.', scene: 'Pilote en combinaison, casque sous le bras, rejoint l\'hélisurface {ligne}', acts: {}, pick: 'weak',
     cond: (S, b) => openRoutes(b) >= 3, start(S, c, b, now) { runFor(c, now, 120); evM(S, c, 'r', 5, 120, c.i, now); } },
@@ -1609,7 +1608,7 @@ const EVD = [
   { id: 'mariage', tone: 'pos', w: 1, bases: [1, 4], title: T6(['', 'Demande en mariage sur l\'Aletsch', '', '', 'Demande en mariage au Perito Moreno', '']), text: 'Un client veut poser sur le glacier pour sa demande. Il paie ×10. Touche pour accepter.', scene: 'Couple sur le glacier, bouquet et bague, hélico posé en arrière-plan', acts: { ok: 'Accepter le vol' },
     start(S, c, b, now) { c.st = 'offer'; c.exp = now + 45000; c.def = 'no'; },
     act(S, c, b, a, now) { if (a !== 'ok') return a === 'no' ? { txt: '' } : false; runFor(c, now, 1); return { g: evPay(S, b, 20), ing: award(S, 2, 'ev'), xp: 40, txt: 'Elle a dit oui !' }; } },
-  { id: 'cannes', tone: 'pos', w: 1, bases: [0], title: 'Montée des marches', text: 'Soirée de gala au Palais : {ligne} ×3 et VIP ×2 pendant 2 min.', scene: 'Tapis rouge, photographes et flashs près de l\'accueil', acts: {},
+  { id: 'cannes', tone: 'pos', w: 1, bases: [0], title: 'Montée des marches', text: 'Soirée de gala au Palais : {ligne} ×3 et VIP ×2 pendant 2 min.', scene: 'Tapis rouge, photographes et flashs près de l\'aire {ligne}', acts: {},
     start(S, c, b, now) { c.i = b.rl[1] ? 1 : 0; runFor(c, now, 120); evM(S, c, 'r', 3, 120, c.i, now); evM(S, c, 'vip', 2, 120, -1, now); } },
   { id: 'dunes', tone: 'pos', w: 1.2, bases: [2], title: 'Vol au-dessus des dunes', text: 'Lumière rasante sur le désert : {ligne} ×3 pendant 2 min.', scene: 'Dunes orangées, caravane de dromadaires au loin', acts: {},
     start(S, c, b, now) { c.i = b.rl[3] ? 3 : lineBy(S, b, 'best', now); runFor(c, now, 120); evM(S, c, 'r', 3, 120, c.i, now); } },
@@ -1628,7 +1627,7 @@ const EVD = [
   { id: 'creve', special: 1, tone: 'neg', w: 1.5, title: 'Crevaison du minibus', text: 'Roue de secours en cours : minibus ×0,25. Touche 10 fois le minibus (cric).', scene: 'Minibus sur cric, roue posée au sol, chauffeur avec clé en croix', acts: { tap: 'Cric (10)' }, need: 10,
     start(S, c, b, now) { const d = negDur(S, 90); runFor(c, now, d); evM(S, c, 'sspd', 0.25, d, -1, now); },
     act(S, c, b, a, now) { if (a !== 'tap' || c.done) return false; c.got++; if (c.got >= c.need) { c.done = 1; c.end = now; return { xp: 25, txt: 'Roue changée !' }; } return { tap: c.got }; } },
-  { id: 'tapis', tone: 'neg', w: 1.5, title: 'Tapis à bagages en panne', text: 'L\'accueil tourne au ralenti (×0,5). Maintiens pour réparer.', scene: 'Tapis à bagages arrêté, valises entassées, voyant orange', acts: { hold: 'Réparer' },
+  { id: 'tapis', tone: 'neg', w: 1.5, title: 'Tapis à bagages en panne', text: 'Les bagages n\'avancent plus : recettes ×0,5. Maintiens pour réparer.', scene: 'Tapis à bagages arrêté, valises entassées, voyant orange', acts: { hold: 'Réparer' },
     start(S, c, b, now) { const d = negDur(S, 90); runFor(c, now, d); evM(S, c, 't', 0.5, d, -1, now); },
     act(S, c, b, a, now) { if (a !== 'hold' || c.done) return false; c.done = 1; c.end = now; return { xp: 25, txt: 'Tapis réparé' }; } },
   { id: 'drone', tone: 'neg', w: 1.5, title: 'Drone sur l\'hélisurface', text: 'Atterrissages suspendus à {ligne}. Touche le drone pour le faire partir.', scene: 'Petit drone quadrirotor en vol stationnaire au-dessus de l\'aire {ligne}', acts: { tap: 'Chasser le drone' }, pick: 'rand',
@@ -1678,7 +1677,7 @@ const EVD = [
   { id: 'horspiste', tone: 'choice', w: 1, title: T6(['Vol de nuit exceptionnel', 'Dépose hors-piste', 'Vol de nuit exceptionnel', 'Vol de nuit exceptionnel', 'Vol de nuit exceptionnel', 'Vol de nuit exceptionnel']), text: 'Gros pourboire, gros risque : {p} % de réussite (×5 sur {ligne} + 1 lingot), sinon 45 s de pause. Maintiens pour tenter.', scene: 'Client fortuné en tenue technique, sommet ou ville illuminée en arrière-plan', acts: { hold: 'Tenter', no: 'Décliner' }, pick: 'best',
     start(S, c, b, now) { c.st = 'offer'; c.exp = now + CFG.ev.accept * 1000; c.def = 'no'; c.p = Math.min(0.9, 0.75 + 0.01 * crewLvJob(S, b.k, 'pilote')); },
     act(S, c, b, a, now) { if (a === 'no') return { txt: '' }; if (a !== 'hold') return false; if (Math.random() < c.p) { runFor(c, now, 60); evM(S, c, 'r', 5, 60, c.i, now); return { ok: 1, ing: award(S, 1, 'ev'), xp: 40, txt: 'Réussi !' }; } runFor(c, now, 45); evM(S, c, 'pause', 0, 45, c.i, now); return { ok: 0, xp: 15, txt: 'Demi-tour prudent' }; } },
-  { id: 'assur', tone: 'choice', w: 0.7, title: 'Renouvellement d\'assurance', text: 'Prime à négocier : 5 min de revenus contre 45 min sans contretemps (+1 lingot). Maintiens pour signer.', scene: 'Courtière en tailleur avec tablette au comptoir de l\'accueil', acts: { hold: 'Signer', no: 'Plus tard' },
+  { id: 'assur', tone: 'choice', w: 0.7, title: 'Renouvellement d\'assurance', text: 'Prime à négocier : 5 min de revenus contre 45 min sans contretemps (+1 lingot). Maintiens pour signer.', scene: 'Courtière en tailleur avec tablette au pied de la tour', acts: { hold: 'Signer', no: 'Plus tard' },
     cond: (S) => (S.ev && S.ev.negDay >= 3), start(S, c, b, now) { c.st = 'offer'; c.exp = now + 60000; c.def = 'no'; c.cost = { kind: 'cash', n: evR(S, b) * 300 }; },
     act(S, c, b, a, now) { if (a === 'no') return { txt: '' }; if (a !== 'hold') return false; const k = fin(evR(S, b) * 300); if (!(b.cash >= k)) return { err: 'cash' }; b.cash -= k; S.ev.shield = now + 2700000; runFor(c, now, 1); return { ing: award(S, 1, 'ev'), xp: 20, txt: 'Assuré 45 min' }; } },
   { id: 'rachat', tone: 'choice', w: 0.5, title: 'Un concurrent liquide sa flotte', text: 'Rachat de créneaux : 30 min de revenus contre base ×1,15 jusqu\'au prochain agrandissement. Maintiens pour racheter.', scene: 'Hangar voisin avec panneau « À vendre », hélicos bâchés', acts: { hold: 'Racheter', no: 'Passer' },
@@ -1692,7 +1691,7 @@ const EVD = [
     start(S, c, b, now) { c.st = 'offer'; c.exp = now + 60000; c.def = 'no'; },
     act(S, c, b, a, now) { if (a === 'no') return { txt: '' }; if (a !== 'hold') return false; runFor(c, now, 900); evM(S, c, 'r', 0.5, 900, c.i, now); c.pay = 1; return { txt: 'Expédition en cours (15 min)' }; },
     end(S, c, b) { if (!c.pay) return null; return { g: evPay(S, b, 40), ing: award(S, 3, 'ev'), xp: 80, txt: 'Carottes de glace rapportées' }; } },
-  { id: 'cortege', tone: 'choice', w: 1, bases: [0, 2], title: 'Visite officielle', text: 'Zone interdite : {ligne} fermée 3 min. Le cortège cherche un appareil : touche pour le transporter (VIP ×5).', scene: 'Cortège de berlines noires et motards devant l\'accueil, tapis rouge', acts: { ok: 'Transporter le cortège' }, pick: 'rand',
+  { id: 'cortege', tone: 'choice', w: 1, bases: [0, 2], title: 'Visite officielle', text: 'Zone interdite : {ligne} fermée 3 min. Le cortège cherche un appareil : touche pour le transporter (VIP ×5).', scene: 'Cortège de berlines noires et motards au bord des aires, tapis rouge', acts: { ok: 'Transporter le cortège' }, pick: 'rand',
     start(S, c, b, now) { c.st = 'offer'; c.exp = now + CFG.ev.accept * 1000; c.def = 'no'; evM(S, c, 'pause', 0, 180, c.i, now); },
     act(S, c, b, a, now) { if (a === 'no') return { txt: '' }; if (a !== 'ok') return false; evClearM(S, c.uid); runFor(c, now, 1); return { g: evPay(S, b, 10), xp: 40, txt: 'Cortège transporté, zone rouverte' }; } },
   { id: 'limaille', tone: 'choice', w: 1.2, minRank: 6, title: 'Voyant limaille', text: 'Voyant BTP allumé sur {ligne}. Poser et inspecter (90 s, sans risque) ou finir la rotation (25 % de risque) ?', scene: 'Voyant orange dans le cockpit de {ligne}, mécanicienne qui sort un bouchon magnétique', acts: { ok: 'Poser et inspecter', no: 'Finir la rotation' }, pick: 'rand',
@@ -1835,8 +1834,8 @@ function journalCheck(S) {
 // ===================== v6 : ÉQUIPAGE ===================================================================
 // =====================================================================================================
 // job : pilote | meca | accueil | chef | treuil ; f : féminin ; bk : base de prédilection ; how : condition de recrutement
-CFG.crewJobs = { pilote: ['Pilote', 'Pilote'], meca: ['Mécanicienne', 'Mécanicien'], accueil: ['Hôtesse d\'accueil', 'Hôte d\'accueil'], chef: ['Cheffe de base', 'Chef de base'], treuil: ['Treuilliste', 'Treuilliste'] };
-CFG.crewBonus = { pilote: 'hélicos +1 % de vitesse par niveau', meca: 'visites 3 % plus courtes par niveau', accueil: 'accueil +3 % par niveau', chef: 'toute la base +1 % par niveau', treuil: 'sauvetages +5 % par niveau' };
+CFG.crewJobs = { pilote: ['Pilote', 'Pilote'], meca: ['Mécanicienne', 'Mécanicien'], accueil: ['Hôtesse d\'escale', 'Hôte d\'escale'], chef: ['Cheffe de base', 'Chef de base'], treuil: ['Treuilliste', 'Treuilliste'] };
+CFG.crewBonus = { pilote: 'hélicos +1 % de vitesse par niveau', meca: 'visites 3 % plus courtes par niveau', accueil: 'recettes de la base +1 % par niveau', chef: 'toute la base +1 % par niveau', treuil: 'sauvetages +5 % par niveau' };
 CFG.crew = [
   { id: 'camille', n: 'Camille', job: 'chef', f: 1, bk: 0, bio: 'A monté la base avec trois bouts de ficelle et un carnet à spirale. Connaît chaque passager par son prénom.', how: { t: 'start' } },
   { id: 'lea', n: 'Léa', job: 'pilote', f: 1, bk: 0, bio: '3 000 heures de vol, ancienne instructrice. Pose un hélico sur un mouchoir de poche.', how: { t: 'start' } },
@@ -1899,7 +1898,7 @@ const crewLvJob = (S, bk, job) => { let n = 0; if (S && S.crew) for (const id in
 function crewApply(S, b, x) {
   if (!S.crew) return;
   for (const id in S.crew) { const m = S.crew[id], d = CREW_BY[id]; if (!d || !m || m.bk !== b.k) continue; const lv = Math.min(CFG.crewMax, m.lv || 1);
-    if (d.job === 'pilote') x.spd *= 1 + 0.01 * lv; else if (d.job === 'accueil') x.t *= 1 + 0.03 * lv; else if (d.job === 'chef') x.all *= 1 + 0.01 * lv; else if (d.job === 'treuil') x.sar *= 1 + 0.05 * lv; }
+    if (d.job === 'pilote') x.spd *= 1 + 0.01 * lv; else if (d.job === 'accueil') x.t *= 1 + 0.01 * lv; else if (d.job === 'chef') x.all *= 1 + 0.01 * lv; else if (d.job === 'treuil') x.sar *= 1 + 0.05 * lv; }
 }
 const crewMxK = (S, b) => Math.max(0.4, 1 - 0.03 * crewLvJob(S, b.k, 'meca'));
 // [{id, n, job, jobN, f, bk (prédilection), at (base d'affectation), bio, have, lv, xp, need, how (texte), bonus}]
@@ -1920,14 +1919,14 @@ function crewHowTxt(h) {
 // =====================================================================================================
 // ===================== v6 : DÉCORATION DES BASES ======================================================
 // =====================================================================================================
-// spot : accueil | piste | hangar | parking | tour | jardin (zone du décor où l'objet se pose) ; bk null = toutes les bases ; c = lingots
+// spot : piste | hangar | parking | tour | jardin (v7.4 : plus de spot « accueil », devenu « jardin ») (zone du décor où l'objet se pose) ; bk null = toutes les bases ; c = lingots
 CFG.decoBonus = 0.02; // +2 % de revenus de la base par décoration (« confort »)
 CFG.deco = [
-  { id: 'jardin', n: 'Jardinières fleuries', bk: null, c: 8, spot: 'accueil', d: 'Bacs de lavande et de géraniums le long de l\'accueil' },
+  { id: 'jardin', n: 'Jardinières fleuries', bk: null, c: 8, spot: 'jardin', d: 'Bacs de lavande et de géraniums le long des aires' },
   { id: 'manche', n: 'Manche à air colorée', bk: null, c: 6, spot: 'piste', d: 'Manche à air rayée sur son mât, au bord de l\'aire' },
   { id: 'bancs', n: 'Bancs et lampadaires', bk: null, c: 10, spot: 'parking', d: 'Bancs en bois et lampadaires rétro près des abris' },
-  { id: 'terrasse', n: 'Terrasse café', bk: null, c: 18, spot: 'accueil', d: 'Tables, parasols et ardoise du jour devant l\'accueil' },
-  { id: 'guirlandes', n: 'Guirlandes lumineuses', bk: null, c: 14, spot: 'accueil', d: 'Guirlandes d\'ampoules entre l\'accueil et la tour' },
+  { id: 'terrasse', n: 'Terrasse café', bk: null, c: 18, spot: 'jardin', d: 'Tables, parasols et ardoise du jour au bord des aires' },
+  { id: 'guirlandes', n: 'Guirlandes lumineuses', bk: null, c: 14, spot: 'jardin', d: 'Guirlandes d\'ampoules entre le hangar et la tour' },
   { id: 'velos', n: 'Abri à vélos', bk: null, c: 9, spot: 'parking', d: 'Abri en bois et vélos de l\'équipe' },
   { id: 'potager', n: 'Potager de l\'équipe', bk: null, c: 12, spot: 'jardin', d: 'Carrés de légumes et aromatiques derrière le hangar' },
   { id: 'chat', n: 'Le chat du hangar', bk: null, c: 20, spot: 'hangar', d: 'Un chat roux qui dort sur une caisse d\'outils' },
@@ -1937,14 +1936,14 @@ CFG.deco = [
   { id: 'musee', n: 'Vitrine du hangar musée', bk: null, c: 50, spot: 'hangar', d: 'Pale fendue, casque et carnet anciens sous vitrine' },
   { id: 'parasols', n: 'Parasols et transats', bk: 0, c: 15, spot: 'jardin', d: 'Transats rayés et parasols face à la mer' },
   { id: 'oliviers', n: 'Oliviers centenaires', bk: 0, c: 25, spot: 'parking', d: 'Oliviers noueux dans de grands pots en terre cuite' },
-  { id: 'chalet', n: 'Chalet d\'accueil', bk: 1, c: 30, spot: 'accueil', d: 'Chalet en bois avec cheminée qui fume' },
+  { id: 'chalet', n: 'Chalet des pilotes', bk: 1, c: 30, spot: 'jardin', d: 'Chalet en bois avec cheminée qui fume' },
   { id: 'sapins', n: 'Sapins illuminés', bk: 1, c: 20, spot: 'jardin', d: 'Sapins enneigés décorés de lumières' },
   { id: 'palmiers', n: 'Palmiers dattiers', bk: 2, c: 18, spot: 'parking', d: 'Allée de palmiers aux pieds éclairés' },
-  { id: 'lanternes', n: 'Lanternes ciselées', bk: 2, c: 22, spot: 'accueil', d: 'Lanternes en laiton suspendues à l\'entrée' },
+  { id: 'lanternes', n: 'Lanternes ciselées', bk: 2, c: 22, spot: 'jardin', d: 'Lanternes en laiton suspendues à l\'entrée' },
   { id: 'phare', n: 'Petit phare', bk: 3, c: 30, spot: 'jardin', d: 'Phare rouge et blanc qui balaie la nuit' },
   { id: 'cabanes', n: 'Cabanes de pêcheurs', bk: 3, c: 20, spot: 'parking', d: 'Cabanes colorées sur pilotis' },
   { id: 'asado', n: 'Coin asado', bk: 4, c: 18, spot: 'jardin', d: 'Grill en plein air et bancs pour l\'équipe' },
-  { id: 'refuge', n: 'Refuge en bois', bk: 4, c: 28, spot: 'accueil', d: 'Refuge au toit de tôle rouge, poêle allumé' },
+  { id: 'refuge', n: 'Refuge en bois', bk: 4, c: 28, spot: 'jardin', d: 'Refuge au toit de tôle rouge, poêle allumé' },
   { id: 'drapeaux', n: 'Drapeaux de prière', bk: 5, c: 15, spot: 'piste', d: 'Guirlandes de drapeaux colorés au vent' },
   { id: 'stupa', n: 'Petit stupa', bk: 5, c: 35, spot: 'jardin', d: 'Stupa blanc aux yeux peints, entouré de pierres mani' }
 ];
@@ -2113,8 +2112,9 @@ function jalonTick(S, now) {
 const jalonList = (S, all) => { S = S || curS; const d = jalonDay(S); let up = 0; return CFG.jalons.map(j => Object.assign({}, j, { got: !!(S && S.jal && S.jal[j.d]), left: Math.max(0, j.d - d) })).filter(j => all === true || j.got || up++ < 4); };
 // petits cadeaux de la première session (temps de jeu, s) : un toutes les 40–90 s au début, au lieu d'une avalanche
 CFG.drip = [{ t: 35, ing: 1, txt: 'Café offert par Camille' }, { t: 95, x2: 60, txt: 'Coup de pouce de Léa : ×2 pendant 1 min' }, { t: 160, ing: 1, txt: 'Pourboire d\'un passager' },
-  { t: 230, xp: 40, txt: 'Félicitations de la tour' }, { t: 300, ing: 2, txt: 'Carte postale d\'un client' }, { t: 380, x2: 90, txt: 'Brise favorable : ×2 pendant 90 s' },
-  { t: 470, ing: 2, txt: 'Prime de mise en service' }, { t: 560, xp: 80, txt: 'Note de service élogieuse' }, { t: 660, ing: 3, txt: 'Cadeau de bienvenue de la mairie' }];
+  { t: 210, xp: 40, txt: 'Félicitations de la tour' }, { t: 300, ing: 2, txt: 'Carte postale d\'un client' }, { t: 380, x2: 90, txt: 'Brise favorable : ×2 pendant 90 s' },
+  { t: 470, ing: 2, txt: 'Prime de mise en service' }, { t: 520, xp: 30, txt: 'Thermos de café de la tour' }, { t: 610, xp: 80, txt: 'Note de service élogieuse' }, { t: 660, ing: 3, txt: 'Cadeau de bienvenue de la mairie' },
+  { t: 705, ing: 1, txt: 'Dessin d\'enfant reçu par la poste' }, { t: 780, xp: 50, txt: 'Bravo des contrôleurs aériens' }]; // v7.4 : deux petits cadeaux de plus (premier quart d'heure sans accueil)
 function dripTick(S, dt, now) {
   const k = S.dripN || 0; if (k >= CFG.drip.length) return; const g = CFG.drip[k]; if ((S.playT || 0) < g.t) return; S.dripN = k + 1;
   let ing = 0; if (g.ing) ing = award(S, g.ing, 'gift'); if (g.x2) grantX2(S, g.x2, 'gift', now); if (g.xp) addXp(S, g.xp);
@@ -2153,7 +2153,7 @@ function nextGoals(S, n) {
 }
 // évolution visible du décor : stade = nombre d'agrandissements (0..∞) ; éléments débloqués aux stades 2, 4, 6, 8, 10
 CFG.stages = [{ at: 1, id: 'balisage', n: 'Balisage neuf' }, { at: 2, id: 'hangar2', n: 'Second hangar' }, { at: 3, id: 'parking', n: 'Parking agrandi' }, { at: 4, id: 'tour', n: 'Tour de contrôle neuve' },
-  { at: 6, id: 'terminal2', n: 'Aile d\'accueil' }, { at: 8, id: 'secours', n: 'Base de secours' }, { at: 10, id: 'signature', n: 'Bâtiment signature' }, { at: 15, id: 'ecole', n: 'École de pilotage' }, { at: 20, id: 'musee', n: 'Hangar musée' }];
+  { at: 6, id: 'terminal2', n: 'Salle d\'embarquement' }, { at: 8, id: 'secours', n: 'Base de secours' }, { at: 10, id: 'signature', n: 'Bâtiment signature' }, { at: 15, id: 'ecole', n: 'École de pilotage' }, { at: 20, id: 'musee', n: 'Hangar musée' }];
 CFG.signature = ['Héliport panoramique sur la mer', 'Chalet-héliport suspendu', 'Tour-héliport de verre', 'Plateforme-hôtel offshore', 'Station australe aux toits rouges', 'Monastère-héliport'];
 function stage(b) { if (typeof b === 'number') b = curS && curS.bases[b]; return Math.max(0, Math.floor((b && b.pres) || 0)); }
 function stageInfo(b) { if (typeof b === 'number') b = curS && curS.bases[b]; const st = stage(b), k = b ? b.k : 0; return { stage: st, items: CFG.stages.filter(x => st >= x.at).map(x => x.id), next: CFG.stages.find(x => st < x.at) || null, signature: st >= 10 ? CFG.signature[k] : '', label: st >= 10 ? 'Base de référence' : st >= 4 ? 'Base régionale' : st >= 1 ? 'Base en extension' : 'Base de départ' }; }
@@ -2161,36 +2161,34 @@ function stageInfo(b) { if (typeof b === 'number') b = curS && curS.bases[b]; co
 // ===================== MISE EN PAGE DU MONDE (partagée par le dessin et les touches) =====================
 // Coordonnées en pixels CSS, y vers le bas, monde défilant verticalement.
 function layout(W, b) {
-  // cycle 7 : interface intégrée au décor. Chaque ligne, de gauche à droite : (v7.2 : allée piétonne, plus de bus ni de voie de service) |
-  // aire de l'hélisurface (nom peint au sol, étiquette de visite sur son potelet) | chef debout | cabine d'exploitation
-  // (= bouton d'amélioration). Les rectangles sont exactement les objets dessinés (zones de toucher), >= 6 px entre eux.
-  const head = 292, row = 128, KW = 56, KH = 42;
-  const n = openRoutes(b), showLocked = n < maxRoutes(b) ? 1 : 0;
+  // v7.4 : plus d'accueil ni d'allée. En haut, une bande de CIEL (sky) où l'interface écrit l'argent et le revenu ; dessous, les lignes en pleine
+  // largeur (band). Chaque ligne, de gauche à droite : aire de l'hélisurface (nom peint au sol, étiquette de visite sur son potelet) | chef debout |
+  // cabine d'exploitation (= bouton d'amélioration). Mêmes x qu'en v7.2/v7.3 ; y décalés de −160 px. Rectangles = zones de toucher, ≥ 6 px entre eux.
+  const head = 132, row = 128, KW = 56, KH = 42;
+  W = +W > 0 ? +W : 390;
+  const n = b ? openRoutes(b) : 1, showLocked = b && n < maxRoutes(b) ? 1 : 0;
   const rows = [];
   for (let i = 0; i < n + showLocked; i++) {
     const y = head + i * row, info = { x: 84, y: y + 92, w: 80, h: 20 }, mx = { x: info.x + info.w + 6, y: info.y + 2, w: 32, h: 32 };
     // v6 phase 2 : 17 px entre le cercle du chef et la cabine « Niv. » (zones de toucher élargies r+8 et ±8 sans recouvrement)
     const mgr = { cx: mx.x + mx.w + 6 + 15, cy: y + 101, r: 15 }, bt = { x: mgr.cx + mgr.r + 17, y: y + 80, w: KW, h: KH };
     rows.push({ i, y, h: row, locked: i >= n, padX: 126, padY: y + row * 0.62, destX: W - 46,
+      band: { x: 0, y, w: W, h: row }, // v7.4 : la rangée occupe toute la largeur (décor naturel continu de la ligne)
       btn: bt, mgr, // chef debout devant sa cabine ; la cabine elle-même est le bouton
       open: { x: Math.round(W / 2 - 78), y: y + 40, w: 156, h: 36 }, // plaque « Ouvrir » sur la barrière de chantier
       info, // nom de la ligne peint au pochoir sur l'aire (une ou deux lignes)
       mx }); // étiquette de visite accrochée à un potelet, à droite du nom
   }
-  // v7.2 : plus de minibus ni de route de service. La bande gauche (ancienne route) et l'ancien poste du minibus deviennent du décor ;
-  // une allée piétonne (walk) mène les passagers de chaque aire (rows[i].gate) jusqu'à la porte de l'accueil. Rangées et accueil inchangés au pixel près.
-  const tBtn = { x: W - 72, y: head - 100, w: KW, h: KH };
-  for (const r of rows) r.gate = { x: 90, y: r.padY };
-  const last = rows.length ? rows[rows.length - 1].padY : head;
-  const OFF = -400; // leurres hors écran (dépréciés) : du code non migré ne plante pas, rien n'apparaît ni ne se touche
-  return { W, head, row, rows, height: head + rows.length * row + 220, noBus: true,
-    terminal: { x: W * 0.40, y: 96, w: W * 0.56, h: 100 },
-    term: { btn: tBtn, mgr: { cx: tBtn.x - 22, cy: tBtn.y + 21, r: 15 } },
-    walk: { x: 48, y0: 200, y1: last, door: { x: W * 0.40 + 20, y: 196 } },
-    deco: [{ id: 'parvis', x: 8, y: 196, w: 172, h: 90 }, { id: 'allee', x: 0, y: head - 6, w: 40, h: rows.length * row }],
-    colX: OFF, shPad: { x: OFF, y: head - 30 }, shY: () => head - 30,
-    shuttle: { btn: { x: OFF - 60, y: head - 48, w: KW, h: KH }, mgr: { cx: OFF - 80, cy: head - 27, r: 14 }, mx: null, gone: true },
-    gone: ['colX', 'shPad', 'shY', 'shuttle'] };
+  const OFF = -1000; // leurres hors écran (dépréciés) : du code non migré ne plante pas, rien n'apparaît ni ne se touche
+  return { W, head, row, rows, height: head + rows.length * row + 220, noBus: true, noTerm: true,
+    sky: { x: 0, y: 0, w: W, h: head, horizon: head - 28, money: { x: 12, y: 8, w: W - 24, h: 64 } },
+    terminal: { x: OFF, y: OFF, w: 1, h: 1, gone: true },
+    term: { btn: { x: OFF, y: OFF, w: KW, h: KH }, mgr: { cx: OFF - 32, cy: OFF + 21, r: 15 }, gone: true },
+    walk: { x: OFF, y0: OFF, y1: OFF, door: { x: OFF, y: OFF }, gone: true },
+    deco: [],
+    colX: -400, shPad: { x: -400, y: -400 }, shY: () => -400,
+    shuttle: { btn: { x: -460, y: -400, w: KW, h: KH }, mgr: { cx: -480, cy: -400, r: 14 }, mx: null, gone: true },
+    gone: ['colX', 'shPad', 'shY', 'shuttle', 'terminal', 'term', 'walk', 'deco', 'rows[].gate'] };
 }
 
 // =====================================================================================================
@@ -2222,7 +2220,7 @@ EVD.push(
   // ---- programme ----
   { id: 'anniv', unl: 'prog', tone: 'pos', w: 1.2, title: 'Anniversaire surprise', text: 'Une passagère fête ses 90 ans au-dessus de {ligne} : toute la famille veut voler. {ligne} ×3 pendant 90 s.', scene: 'Famille avec ballons et gâteau devant l\'aire {ligne}, grand-mère en écharpe rose', acts: {}, pick: 'rand',
     start(S, c, b, now) { runFor(c, now, 90); evM(S, c, 'r', 3, 90, c.i, now); }, end(S, c, b) { return { ing: award(S, 1, 'ev'), xp: 20, txt: 'Joyeux anniversaire !' }; } },
-  { id: 'classe', unl: 'prog', tone: 'pos', w: 1.2, title: 'Visite d\'une classe', text: 'Des écoliers visitent la base : accueil ×2 pendant 2 min. Touche 3 fois l\'accueil pour leur montrer le cockpit.', scene: 'Groupe d\'enfants en gilets jaunes avec leur maîtresse devant l\'accueil, un enfant assis dans un cockpit', acts: { tap: 'Montrer le cockpit (3)' }, need: 3,
+  { id: 'classe', unl: 'prog', tone: 'pos', w: 1.2, title: 'Visite d\'une classe', text: 'Des écoliers visitent la base : recettes ×2 pendant 2 min. Touche 3 fois un hélico pour leur montrer le cockpit.', scene: 'Groupe d\'enfants en gilets jaunes avec leur maîtresse au bord d\'une aire, un enfant assis dans un cockpit', acts: { tap: 'Montrer le cockpit (3)' }, need: 3,
     start(S, c, b, now) { runFor(c, now, 120); evM(S, c, 't', 2, 120, -1, now); },
     act(S, c, b, a) { if (a !== 'tap' || c.done) return false; c.got++; if (c.got >= c.need) { c.done = 1; return { xp: 40, ing: award(S, 1, 'ev'), txt: 'Des vocations sont nées !' }; } return { tap: c.got }; } },
   { id: 'averse', unl: 'prog', tone: 'neg', w: 1.2, title: 'Averse orageuse', text: 'Grain sur la base : lignes ×0,7. Maintiens pour déclencher le plan pluie (bâches, tapis, parapluies).', scene: 'Rideau de pluie, flaques sur les aires, passagers sous des parapluies', acts: { hold: 'Plan pluie' },
@@ -2250,7 +2248,7 @@ EVD.push(
     cond: (S, b) => openRoutes(b) >= 2, start(S, c, b, now) { evOffer()(S, c, b, now); const o = pickOpen(b).sort(() => Math.random() - 0.5); c.i = o[0]; c.j = o[1]; },
     act(S, c, b, a, now) { if (a === 'no') return { txt: '' }; if (a !== 'ok') return false; runFor(c, now, 120); evM(S, c, 'r', 0.6, 120, c.i, now); evM(S, c, 'r', 0.6, 120, c.j, now); c.pay = 1; return { txt: 'Écopages en cours' }; },
     end: evOkPay(14, 2, 90, 'Feu circonscrit', S => cnt(S, 'feu', 1)) },
-  { id: 'jetset', unl: 'lic:vip', tone: 'pos', w: 1.3, bases: [0, 1, 2], title: 'Week-end jet-set', text: 'Les grands hôtels sont complets : VIP ×4 pendant 3 min.', scene: 'Berlines de luxe et valises griffées devant l\'accueil, tapis rouge', acts: {},
+  { id: 'jetset', unl: 'lic:vip', tone: 'pos', w: 1.3, bases: [0, 1, 2], title: 'Week-end jet-set', text: 'Les grands hôtels sont complets : VIP ×4 pendant 3 min.', scene: 'Berlines de luxe et valises griffées au bord des aires, tapis rouge', acts: {},
     start(S, c, b, now) { runFor(c, now, 180); evM(S, c, 'vip', 4, 180, -1, now); } },
   { id: 'brevet', unl: 'lic:ecole', tone: 'pos', w: 1.2, title: 'Remise des brevets', text: 'Les élèves de l\'école reçoivent leur brevet : toute la base ×1,5 pendant 2 min et +60 XP pour l\'équipage présent.', scene: 'Élèves pilotes alignés en uniforme, instructrice qui remet les brevets devant un hélico école', acts: {},
     start(S, c, b, now) { runFor(c, now, 120); evM(S, c, 'all', 1.5, 120, -1, now); if (S.crew) for (const id in S.crew) if (S.crew[id].bk === b.k) crewGainXp(S, id, 60); } },
@@ -2282,21 +2280,21 @@ for (const d of EVD) EVD_BY[d.id] = d; CFG.evList = EVD.map(d => d.id);
 // unl : 'start' | 'prog' | 'camp:<id>' (récompense de campagne) | 'lic:<id>' (récompense de licence)
 const DECO_START = ['jardin', 'manche', 'bancs', 'velos', 'parasols'];
 CFG.deco.push(
-  { id: 'pergola', n: 'Pergola fleurie', bk: null, c: 16, spot: 'accueil', d: 'Pergola en bois couverte de glycine devant l\'entrée' },
+  { id: 'pergola', n: 'Pergola fleurie', bk: null, c: 16, spot: 'jardin', d: 'Pergola en bois couverte de glycine devant l\'entrée' },
   { id: 'ruches', n: 'Ruches de l\'équipe', bk: null, c: 14, spot: 'jardin', d: 'Trois ruches peintes et un massif de fleurs mellifères' },
   { id: 'rose', n: 'Rose des vents', bk: null, c: 22, spot: 'piste', d: 'Grande rose des vents peinte au sol près de l\'aire' },
   { id: 'serre', n: 'Serre d\'agrumes', bk: null, c: 26, spot: 'jardin', d: 'Petite serre vitrée pleine de citronniers' },
-  { id: 'bougain', n: 'Bougainvilliers', bk: 0, c: 20, spot: 'accueil', d: 'Bougainvilliers fuchsia qui grimpent sur la façade' },
+  { id: 'bougain', n: 'Bougainvilliers', bk: 0, c: 20, spot: 'jardin', d: 'Bougainvilliers fuchsia qui grimpent sur la façade' },
   { id: 'bassin', n: 'Bassin à jets d\'eau', bk: 2, c: 30, spot: 'jardin', d: 'Bassin turquoise aux jets d\'eau dansants' },
   { id: 'bouees', n: 'Bouées et casiers', bk: 3, c: 16, spot: 'parking', d: 'Bouées colorées et casiers de pêche empilés' },
   { id: 'corral', n: 'Corral d\'estancia', bk: 4, c: 22, spot: 'parking', d: 'Barrière de bois et chevaux criollos' },
-  { id: 'moulins', n: 'Moulins à prières', bk: 5, c: 24, spot: 'accueil', d: 'Rangée de moulins à prières en cuivre le long de l\'entrée' },
+  { id: 'moulins', n: 'Moulins à prières', bk: 5, c: 24, spot: 'jardin', d: 'Rangée de moulins à prières en cuivre le long de l\'entrée' },
   { id: 'marche', n: 'Marché de Noël', bk: null, c: 0, spot: 'parking', d: 'Chalets illuminés, vin chaud et santons', unl: 'camp:hiver' },
   { id: 'lupins', n: 'Champ de lupins', bk: null, c: 0, spot: 'jardin', d: 'Lupins violets et roses comme en Patagonie', unl: 'camp:austral' },
   { id: 'cairns', n: 'Cairns d\'expédition', bk: null, c: 0, spot: 'piste', d: 'Cairns de pierres plates ornés de drapeaux', unl: 'camp:expe' },
   { id: 'lavande', n: 'Champ de lavande', bk: null, c: 0, spot: 'jardin', d: 'Rangs de lavande en fleur et ruche bleue', unl: 'camp:feux' },
-  { id: 'cloche', n: 'Cloche de quart', bk: null, c: 0, spot: 'accueil', d: 'Cloche de navire en laiton sur un portique en bois', unl: 'camp:tempetes' },
-  { id: 'tapisd', n: 'Salon de tapis', bk: null, c: 0, spot: 'accueil', d: 'Tapis tissés, coussins et théière sous une tente ouverte', unl: 'camp:golfe' },
+  { id: 'cloche', n: 'Cloche de quart', bk: null, c: 0, spot: 'jardin', d: 'Cloche de navire en laiton sur un portique en bois', unl: 'camp:tempetes' },
+  { id: 'tapisd', n: 'Salon de tapis', bk: null, c: 0, spot: 'jardin', d: 'Tapis tissés, coussins et théière sous une tente ouverte', unl: 'camp:golfe' },
   { id: 'simu', n: 'Simulateur de vol', bk: null, c: 40, spot: 'hangar', d: 'Cabine de simulateur sur vérins, porte ouverte', unl: 'lic:ecole' },
   { id: 'bambi', n: 'Seau bombardier exposé', bk: null, c: 30, spot: 'hangar', d: 'Seau bombardier orange suspendu comme une sculpture', unl: 'lic:feu' }
 );
@@ -2501,8 +2499,8 @@ function progState(S) {
 CFG.extFrom = 5;
 CFG.ext = [
   { id: 'vit', n: 'Pistes élargies', d: 'Hélicos de la base 4 % plus rapides', max: 8, icon: 'piste' },
-  { id: 'bus', n: 'Allée couverte', d: 'Accueil de la base +25 % (les passagers arrivent au sec)', max: 6, icon: 'allee' },
-  { id: 'cpt', n: 'Comptoirs supplémentaires', d: 'Accueil de la base +25 %', max: 6, icon: 'accueil' },
+  { id: 'bus', n: 'Billetterie en ligne', d: 'Recettes de la base +10 %', max: 6, icon: 'billet' },
+  { id: 'cpt', n: 'Personnel d\'escale', d: 'Recettes de la base +10 %', max: 6, icon: 'escale' },
   { id: 'pub', n: 'Campagne d\'affichage', d: 'Toute la base +5 %', max: 20, icon: 'affiche' },
   { id: 'vip', n: 'Salon VIP', d: 'VIP 15 % plus fréquents sur cette base', max: 6, icon: 'vip' },
   { id: 'sec', n: 'Hangar de secours', d: 'Sauvetages +30 % sur cette base', max: 6, icon: 'secours' },
@@ -2525,7 +2523,7 @@ function extGrant(S, b) {
 }
 function extApply(S, b, x) {
   if (!b.ext) return; const L = id => extLv(b, id);
-  if (L('vit')) x.spd *= 1 + 0.04 * L('vit'); if (L('bus')) x.t *= 1 + 0.25 * L('bus'); if (L('cpt')) x.t *= 1 + 0.25 * L('cpt');
+  if (L('vit')) x.spd *= 1 + 0.04 * L('vit'); if (L('bus')) x.t *= 1 + 0.1 * L('bus'); if (L('cpt')) x.t *= 1 + 0.1 * L('cpt');
   if (L('pub')) x.all *= 1 + 0.05 * L('pub'); if (L('vip')) x.vip *= 1 + 0.15 * L('vip'); if (L('sec')) x.sar *= 1 + 0.3 * L('sec');
 }
 // {bk, pending (cartes à choisir), pick:[{id, n, d, lv, max}], have:[{id, n, d, lv, max}], from (5)}
@@ -2724,14 +2722,12 @@ CFG.stages.push(
 // ---------- 2. Tutoriel diégétique (premier quart d'heure, porté par Camille) ----------
 // tgt : élément à montrer (voir api-v7 § 2) ; c(S, b) : condition de validation ; ack : la joueuse touche la bulle pour continuer (ou auto après « auto » s)
 // rw : petite récompense à la validation (ing lingots, xp, x2 secondes)
-CFG.tuto = [ // v7.2 : tutoriel guidé sans minibus (10 étapes, Camille et Léa, dans le décor) ; chaque étape non « ack » passe seule après 4 min
-  { id: 'vol', who: 'camille', tgt: 'heli:0', txt: 'Bienvenue chez nous ! Je suis Camille, la cheffe de base. Touche l\'hélico de la Plage de Nice pour lancer ton premier vol.', c: (S, b) => (S.cnt.trip || 0) >= 1, skip: 240 },
-  { id: 'accueil', who: 'camille', tgt: 'terminal', txt: 'Tes passagers ont atterri et filent à pied vers l\'accueil. Touche l\'accueil : il encaisse leurs billets.', c: (S, b) => b.earned > 0, rw: { ing: 1 }, skip: 240 },
+CFG.tuto = [ // v7.4 : tutoriel guidé sans minibus ni accueil (8 étapes, Camille et Léa, dans le décor) ; chaque étape non « ack » passe seule après 4 min
+  { id: 'vol', who: 'camille', tgt: 'heli:0', txt: 'Bienvenue chez nous ! Je suis Camille, la cheffe de base. Touche l\'hélico de la Plage de Nice pour lancer ton premier vol. À chaque retour, les billets tombent directement dans la caisse de la base.', c: (S, b) => (S.cnt.trip || 0) >= 1 || b.earned > 0, rw: { ing: 1 }, skip: 240 },
   { id: 'niv', who: 'camille', tgt: 'line:0', txt: 'Nos premiers euros ! Touche la cabine de la Plage de Nice pour acheter un niveau : chaque vol rapportera davantage.', c: (S, b) => b.rl[0] >= 2, rw: { xp: 20 }, skip: 240 },
   { id: 'chef', who: 'camille', tgt: 'chef:r0', txt: 'Tu ne vas pas toucher l\'hélico toute la journée : embauche la cheffe de ligne, debout devant sa cabine. La ligne volera seule.', c: (S, b) => !!b.mr[0], rw: { ing: 1 }, skip: 240 },
   { id: 'lea', who: 'lea', kind: 'meet', tgt: 'crew:lea', ack: 1, auto: 12, txt: 'Salut, moi c\'est Léa, pilote. Trois mille heures de vol, et toujours le trac au premier décollage du matin. La Plage de Nice, c\'est moi : compte sur moi.', rw: { ing: 1 } },
-  { id: 'ligne2', who: 'camille', tgt: 'open:1', txt: 'Les Îles de Lérins nous font de l\'œil. Touche la barrière « Ouvrir » pour lancer une deuxième ligne.', c: (S, b) => b.rl[1] >= 1, rw: { xp: 30 }, skip: 240 },
-  { id: 'chefacc', who: 'camille', tgt: 'chef:t', txt: 'L\'accueil a besoin de quelqu\'un : embauche sa cheffe, et chaque passager sera encaissé même pendant ta pause café.', c: (S, b) => !!b.mt, rw: { x2: 30 }, skip: 240 },
+  { id: 'ligne2', who: 'camille', tgt: 'open:1', txt: 'Les Îles de Lérins nous font de l\'œil. Touche la barrière « Ouvrir » pour lancer une deuxième ligne.', c: (S, b) => b.rl[1] >= 1, rw: { xp: 30, x2: 30 }, skip: 240 },
   { id: 'visite', who: 'lea', tgt: 'mx:0', txt: 'Mon hélico a ses heures : visite 100 h ! Touche-le pour l\'envoyer au hangar. La mécanicienne fait le reste, et la ligne rapportera ×1,25 ensuite.', c: (S, b) => (b.mxT && b.mxT[0] > 0) || (S.cnt.mx || 0) >= 1 || mxBays(b) > 0, mx: 1, rw: { ing: 1 }, skip: 240 },
   { id: 'agrandir', who: 'camille', tgt: 'pres', ack: 1, auto: 25, dyn: 'pres', txt: 'Le hangar, c\'est « Agrandir » : quand la caisse de la base atteint le prix des travaux, tout ce que la base produit rapporte bien plus et la base grandit à l\'écran. Niveaux et argent repartent de zéro ; tu gardes les cheffes, l\'équipage, les lingots et le décor.', rw: { xp: 30 } },
   { id: 'fin', who: 'camille', kind: 'end', tgt: 'crew:camille', ack: 1, auto: 12, txt: 'Je te laisse les commandes. Désormais, c\'est toi qui décides : je suis au bureau si tu veux bavarder. Bienvenue dans la famille.', rw: { ing: 2 } }
@@ -2844,11 +2840,11 @@ CFG.story = [
   { id: 'pem1', arc: 'pema', d: 36, req: { crew: 'pema' }, kind: 'scene', n: 'Lukla', txt: 'Pema est née au bout de la piste de Lukla. Petite, elle comptait les avions qui se posaient. Aujourd\'hui, ce sont les enfants du village qui comptent ses hélicos.', rw: { ing: 6 } },
   { id: 'ines3', arc: 'ines', d: 40, req: { crew: 'ines' }, kind: 'scene', n: 'L\'oreille', txt: 'En pleine nuit, Inès débarque au hangar, le pyjama sous son blouson : « La turbine de la trois faisait un bruit bizarre hier. » Elle avait raison : un roulement fatigué, trouvé trois cents heures avant qu\'il ne lâche. Elle est repartie se coucher sans un mot de plus.', rw: { ing: 6 } },
   { id: 'pem2', arc: 'pema', d: 45, req: { crew: 'pema' }, kind: 'lettre', n: 'Des cahiers pour l\'école', txt: 'Avec une partie de ma prime, j\'ai acheté des cahiers et des crayons pour l\'école de mon village. Les enfants m\'ont envoyé un dessin : un hélicoptère avec un grand sourire. Je te l\'envoie. Accroche-le au hangar, s\'il te plaît.', sign: 'Pema', rw: { ing: 7 } },
-  { id: 'rose3', arc: 'rose', d: 50, req: { crew: 'rose', story: 'rose2' }, kind: 'scene', emo: 1, n: 'Une visite', txt: 'Une jeune femme en tenue de secouriste se présente à l\'accueil et demande Rose. « Vous ne vous souvenez sûrement pas de moi. Cap d\'Antibes, il y a quinze ans. » Rose ne dit rien. Elle la prend dans ses bras, très longtemps. Sofia, à l\'accueil, a dû aller chercher des mouchoirs pour tout le monde.', rw: { ing: 8 } },
+  { id: 'rose3', arc: 'rose', d: 50, req: { crew: 'rose', story: 'rose2' }, kind: 'scene', emo: 1, n: 'Une visite', txt: 'Une jeune femme en tenue de secouriste se présente à la tour et demande Rose. « Vous ne vous souvenez sûrement pas de moi. Cap d\'Antibes, il y a quinze ans. » Rose ne dit rien. Elle la prend dans ses bras, très longtemps. Sofia, à l\'escale, a dû aller chercher des mouchoirs pour tout le monde.', rw: { ing: 8 } },
   { id: 'mar3', arc: 'margaux', d: 55, req: { crew: 'margaux' }, kind: 'scene', n: 'Risque 4', txt: 'Un matin de risque 4, Margaux refuse une dépose hors-piste malgré un très gros pourboire. Le soir, la pente a lâché. Le client revient le lendemain, sans un mot, avec des croissants pour toute l\'équipe.', rw: { ing: 8 } },
   { id: 'cam5', arc: 'camille', d: 60, req: { story: 'cam4' }, kind: 'lettre', emo: 1, n: 'Mon père', txt: 'Mon père est parti cette nuit, doucement, à l\'hôpital de Nice. La dernière chose qu\'il m\'a demandée, c\'est si les hélicos volaient bien aujourd\'hui. Je lui ai dit que oui, qu\'il y en avait partout dans le ciel, et que c\'était un peu grâce à lui. Je reviens dans quelques jours. L\'équipe sait quoi faire.', sign: 'C.' },
   { id: 'aic3', arc: 'aicha', d: 60, req: { crew: 'aicha', story: 'aic2' }, kind: 'scene', n: 'Le baptême', txt: 'Aïcha a emmené sa petite sœur voler au-dessus des dunes, à l\'heure dorée. Leur père est venu. Il a regardé tout le vol depuis le parking, les bras croisés. Au retour, il a seulement demandé combien coûtait une licence.', rw: { ing: 8 } },
-  { id: 'ing3', arc: 'ingrid', d: 65, req: { crew: 'ingrid' }, kind: 'scene', n: 'Le casque jaune', txt: 'Ingrid a installé un coin enfant dans le hall de l\'accueil, « au cas où ». Les jours de relève, sa fille vient voir maman décoller, un casque anti-bruit jaune sur les oreilles, le pouce levé comme les grands.', rw: { ing: 8 } },
+  { id: 'ing3', arc: 'ingrid', d: 65, req: { crew: 'ingrid' }, kind: 'scene', n: 'Le casque jaune', txt: 'Ingrid a installé un coin enfant dans la salle des pilotes, « au cas où ». Les jours de relève, sa fille vient voir maman décoller, un casque anti-bruit jaune sur les oreilles, le pouce levé comme les grands.', rw: { ing: 8 } },
   { id: 'lea5', arc: 'lea', d: 70, req: { story: 'lea4' }, kind: 'lettre', emo: 1, n: 'Monsieur Ferrand', txt: 'Mon instructeur, Monsieur Ferrand, est venu voir l\'école aujourd\'hui. Il a quatre-vingt-quatre ans. Il s\'est assis au fond, il a écouté tout le cours sans rien dire, puis il m\'a serré la main très longtemps. Il a juste demandé : « Tu as toujours le trac, j\'espère ? » J\'ai dit oui. Il a eu l\'air rassuré. On a reçu un biplace pour l\'école : il est à toi aussi.', sign: 'Léa', rw: { rare: 'ecole' } },
   { id: 'pem3', arc: 'pema', d: 70, req: { crew: 'pema' }, kind: 'scene', emo: 1, n: 'Une petite Pema', txt: 'Un matin de mousson, Pema a posé l\'hélico sur un replat minuscule pour évacuer une femme sur le point d\'accoucher. La petite est née à Katmandou deux heures plus tard. Ses parents l\'ont appelée Pema.', rw: { ing: 10 } },
   { id: 'rose4', arc: 'rose', d: 75, req: { crew: 'rose', story: 'rose3' }, kind: 'lettre', n: 'La relève', txt: 'Elle s\'appelle Maëlle. Elle a terminé sa formation de treuilliste. Je lui ai demandé si elle voulait venir chez nous ; elle a dit oui avant que je finisse ma phrase. Je t\'offre mon vieux gant : il a fait son temps, il a sa place au musée.', sign: 'Rose', rw: { mus: 'gant' } },
@@ -2864,36 +2860,36 @@ CFG.story = [
 CFG.quests = [
   { id: 'greffon', n: 'Le cœur de Lucie', bk: 0, d: 8, who: 'camille', intro: 'L\'hôpital appelle : un cœur arrive de Marseille pour Lucie, douze ans. Il nous faut un appareil prêt, un créneau dégagé et une équipe au complet.',
     steps: [{ t: 'tap', txt: 'Prépare l\'appareil sanitaire : touche le hangar.' }, { t: 'trip', g: 30, txt: 'Libère le créneau : 30 vols sur la base.' }, { t: 'wait', g: 90, txt: 'Le bloc opératoire se prépare…' }, { t: 'tap', txt: 'Feu vert ! Touche l\'hélico pour décoller.' }],
-    end: 'Le cœur est arrivé avec onze minutes d\'avance. Lucie va bien. Sa mère a laissé un dessin à l\'accueil : un hélico avec un cœur à la place du rotor.', rw: { rare: 'ambu', mus: 'glaciere', ing: 10 } },
+    end: 'Le cœur est arrivé avec onze minutes d\'avance. Lucie va bien. Sa mère a laissé un dessin à la tour : un hélico avec un cœur à la place du rotor.', rw: { rare: 'ambu', mus: 'glaciere', ing: 10 } },
   { id: 'tournage', n: 'Silence, on tourne', bk: 0, d: 16, who: 'sofia', intro: 'Une réalisatrice veut tourner la dernière scène de son film au-dessus des calanques, à l\'heure dorée. Elle a besoin d\'un pilote, d\'un appareil et de beaucoup de patience.',
-    steps: [{ t: 'tap', txt: 'Accueille l\'équipe de tournage : touche l\'accueil.' }, { t: 'ev', g: 2, txt: 'La météo fait des siennes : gère 2 événements.' }, { t: 'trip', g: 50, txt: 'Repérages : 50 vols sur la base.' }, { t: 'wait', g: 60, txt: 'On attend la lumière…' }, { t: 'tap', txt: 'Moteur… action ! Touche l\'hélico.' }],
+    steps: [{ t: 'tap', txt: 'Accueille l\'équipe de tournage : touche l\'hélico.' }, { t: 'ev', g: 2, txt: 'La météo fait des siennes : gère 2 événements.' }, { t: 'trip', g: 50, txt: 'Repérages : 50 vols sur la base.' }, { t: 'wait', g: 60, txt: 'On attend la lumière…' }, { t: 'tap', txt: 'Moteur… action ! Touche l\'hélico.' }],
     end: 'La scène est dans la boîte en une seule prise. La réalisatrice vous offre l\'appareil de prise de vue « pour les prochains films ».', rw: { rare: 'camera', mus: 'clap', ing: 10 } },
   { id: 'mariage', n: 'Oui sur la glace', bk: 1, d: 22, who: 'margaux', intro: 'Thibault veut demander Clara en mariage sur le glacier d\'Aletsch, au lever du jour. Margaux connaît le replat parfait, encore faut-il que tout soit prêt.',
-    steps: [{ t: 'tap', txt: 'Rencontre Thibault à l\'accueil (il est très nerveux).' }, { t: 'trip', g: 40, txt: 'Reconnaissances : 40 vols sur la base.' }, { t: 'lvl', i: 2, g: 25, txt: 'Glacier d\'Aletsch au niveau 25.' }, { t: 'tap', txt: 'Lever du soleil : touche l\'hélico.' }],
+    steps: [{ t: 'tap', txt: 'Rencontre Thibault près de l\'hélico (il est très nerveux) : touche l\'hélico.' }, { t: 'trip', g: 40, txt: 'Reconnaissances : 40 vols sur la base.' }, { t: 'lvl', i: 2, g: 25, txt: 'Glacier d\'Aletsch au niveau 25.' }, { t: 'tap', txt: 'Lever du soleil : touche l\'hélico.' }],
     end: 'Elle a dit oui avant même qu\'il ait fini sa phrase. Le bouquet de la mariée est accroché dans le hangar.', rw: { liv: 'xnoc', mus: 'bouquet', ing: 12 } },
   { id: 'evac', n: 'La nuit de la Vésubie', bk: 0, d: 28, who: 'rose', intro: 'Orage historique dans l\'arrière-pays : la rivière est sortie de son lit et des villages sont coupés du monde. Toute la base est mobilisée cette nuit.',
     steps: [{ t: 'tap', txt: 'Alerte ! Touche le hangar pour armer les appareils.' }, { t: 'sar', g: 1, txt: 'Réussis un sauvetage.' }, { t: 'trip', g: 60, txt: 'Ravitaillements : 60 vols sur la base.' }, { t: 'mx', g: 1, txt: 'Fais une visite d\'entretien des appareils.' }, { t: 'tap', txt: 'Dernière rotation au petit matin : touche l\'hélico.' }],
     end: 'Cent douze personnes hélitreuillées en une nuit. La commune vous remet une médaille, et un appareil de sauvetage en mer rejoint la flotte.', rw: { rare: 'garde', mus: 'medaille', ing: 12 } },
   { id: 'releve', n: 'Relève par gros temps', bk: 3, d: 30, who: 'ingrid', intro: 'Une tempête approche de la plateforme Bravo et quarante techniciens doivent rentrer à terre avant la nuit. Ingrid est prête, il lui faut un gros porteur.',
-    steps: [{ t: 'tap', txt: 'Briefing météo avec Ingrid : touche l\'accueil.' }, { t: 'trip', g: 50, txt: 'Rotations : 50 vols sur la base.' }, { t: 'ev', g: 2, txt: 'Gère 2 événements.' }, { t: 'tap', txt: 'Dernier appontage : touche l\'hélico.' }],
+    steps: [{ t: 'tap', txt: 'Briefing météo avec Ingrid : touche l\'hélico.' }, { t: 'trip', g: 50, txt: 'Rotations : 50 vols sur la base.' }, { t: 'ev', g: 2, txt: 'Gère 2 événements.' }, { t: 'tap', txt: 'Dernier appontage : touche l\'hélico.' }],
     end: 'Tout le monde est rentré pour le dîner. L\'exploitant vous confie un biturbine lourd offshore.', rw: { rare: 'lourd', mus: 'lanterne', ing: 12 } },
   { id: 'feu', n: 'L\'été des braises', bk: 0, d: 40, who: 'oceane', intro: 'Le massif des Maures brûle depuis trois jours. La préfecture demande des renforts : chaque rotation compte.',
     steps: [{ t: 'tap', txt: 'Réquisition : touche le hangar.' }, { t: 'wait', g: 120, txt: 'Installation du réservoir ventral…' }, { t: 'trip', g: 80, txt: 'Largages : 80 vols sur la base.' }, { t: 'ev', g: 1, txt: 'Gère un événement.' }, { t: 'tap', txt: 'Le feu est fixé : touche l\'hélico pour rentrer.' }],
     end: 'Le feu est éteint, pas une maison n\'a brûlé. Un bombardier d\'eau reste à la base pour les prochains étés.', rw: { rare: 'bombardier', mus: 'casque', ing: 14 } },
   { id: 'lhotse', n: 'Expédition Lhotse', bk: 5, d: 45, who: 'pema', intro: 'Une cordée de quatre alpinistes prépare le Lhotse. Ils comptent sur vous pour les dépôts de matériel et, peut-être, pour redescendre.',
-    steps: [{ t: 'tap', txt: 'Rencontre la cordée à Katmandou : touche l\'accueil.' }, { t: 'trip', g: 40, txt: 'Dépôts de matériel : 40 vols sur la base.' }, { t: 'lvl', i: 5, g: 25, txt: 'Lhotse au niveau 25.' }, { t: 'wait', g: 120, txt: 'Fenêtre météo : on attend…' }, { t: 'tap', txt: 'Sommet atteint ! Touche l\'hélico pour les redescendre.' }],
+    steps: [{ t: 'tap', txt: 'Rencontre la cordée à Katmandou : touche l\'hélico.' }, { t: 'trip', g: 40, txt: 'Dépôts de matériel : 40 vols sur la base.' }, { t: 'lvl', i: 5, g: 25, txt: 'Lhotse au niveau 25.' }, { t: 'wait', g: 120, txt: 'Fenêtre météo : on attend…' }, { t: 'tap', txt: 'Sommet atteint ! Touche l\'hélico pour les redescendre.' }],
     end: 'Les quatre sont au sommet, et redescendus sains et saufs. Ils vous offrent leur piolet et un appareil de haute altitude.', rw: { rare: 'altitude', mus: 'piolet', ing: 14 } },
   { id: 'antarctique', n: 'Cap au Sud', bk: 4, d: 60, who: 'valentina', intro: 'La base scientifique antarctique attend son ravitaillement d\'hiver. Valentina veut tenter la traversée du passage de Drake.',
     steps: [{ t: 'tap', txt: 'Charge le matériel : touche le hangar.' }, { t: 'trip', g: 60, txt: 'Navettes : 60 vols sur la base.' }, { t: 'lvl', i: 2, g: 50, txt: 'Ushuaïa au niveau 50.' }, { t: 'mx', g: 1, txt: 'Révision complète avant la traversée.' }, { t: 'tap', txt: 'Cap au Sud : touche l\'hélico.' }],
     end: 'La base australe est ravitaillée pour tout l\'hiver. Les scientifiques vous laissent un biturbine polaire à skis.', rw: { rare: 'polaire', mus: 'boussole', ing: 16 } },
   { id: 'gala', n: 'Une nuit à Monaco', bk: 0, d: 70, who: 'sofia', intro: 'Le grand gala de charité de Monaco cherche une compagnie pour accueillir ses invités. Sofia a déjà sorti ses cinq langues.',
-    steps: [{ t: 'tap', txt: 'Rencontre la marraine du gala : touche l\'accueil.' }, { t: 'vip', g: 3, txt: 'Attrape 3 clients VIP.' }, { t: 'trip', g: 100, txt: 'Navettes : 100 vols sur la base.' }, { t: 'tap', txt: 'Le dernier invité : touche l\'hélico.' }],
+    steps: [{ t: 'tap', txt: 'Rencontre la marraine du gala : touche l\'hélico.' }, { t: 'vip', g: 3, txt: 'Attrape 3 clients VIP.' }, { t: 'trip', g: 100, txt: 'Navettes : 100 vols sur la base.' }, { t: 'tap', txt: 'Le dernier invité : touche l\'hélico.' }],
     end: 'Le gala a battu son record de dons. La marraine vous confie un biturbine d\'affaires… et une invitation pour l\'an prochain.', rw: { rare: 'vip', mus: 'affiche', ing: 16 } },
   { id: 'refuge', n: 'Le refuge de l\'Aiguille', bk: 1, d: 80, req: 'mar2', who: 'margaux', intro: 'Le nouveau refuge de Claire est prêt en kit, au fond de la vallée. Il faut le monter à 2 800 mètres, pièce par pièce, avant les premières neiges.',
-    steps: [{ t: 'tap', txt: 'Retrouve Claire à l\'accueil.' }, { t: 'trip', g: 80, txt: 'Héliportages : 80 vols sur la base.' }, { t: 'mx', g: 1, txt: 'Contrôle des élingues : visite d\'entretien.' }, { t: 'wait', g: 90, txt: 'Montage du toit…' }, { t: 'tap', txt: 'Dernière poutre : touche l\'hélico.' }],
+    steps: [{ t: 'tap', txt: 'Retrouve Claire sur l\'aire : touche l\'hélico.' }, { t: 'trip', g: 80, txt: 'Héliportages : 80 vols sur la base.' }, { t: 'mx', g: 1, txt: 'Contrôle des élingues : visite d\'entretien.' }, { t: 'wait', g: 90, txt: 'Montage du toit…' }, { t: 'tap', txt: 'Dernière poutre : touche l\'hélico.' }],
     end: 'Le refuge est debout, la cheminée fume déjà. Claire vous donne la vieille radio du refuge, et la société de levage vous laisse sa grue volante.', rw: { rare: 'grue', mus: 'radio', ing: 16 } },
   { id: 'baleines', n: 'Le chant des baleines', bk: 4, d: 95, who: 'catalina', intro: 'Une biologiste veut enregistrer le chant des baleines franches de la péninsule Valdés, sans les déranger. Il faut voler haut, lentement, et se poser sur l\'eau.',
-    steps: [{ t: 'tap', txt: 'Accueille la biologiste : touche l\'accueil.' }, { t: 'trip', g: 60, txt: 'Survols : 60 vols sur la base.' }, { t: 'ev', g: 2, txt: 'Gère 2 événements.' }, { t: 'wait', g: 90, txt: 'Silence, on écoute…' }, { t: 'tap', txt: 'Enregistrement terminé : touche l\'hélico.' }],
+    steps: [{ t: 'tap', txt: 'Accueille la biologiste : touche l\'hélico.' }, { t: 'trip', g: 60, txt: 'Survols : 60 vols sur la base.' }, { t: 'ev', g: 2, txt: 'Gère 2 événements.' }, { t: 'wait', g: 90, txt: 'Silence, on écoute…' }, { t: 'tap', txt: 'Enregistrement terminé : touche l\'hélico.' }],
     end: 'Une mère et son petit ont chanté pendant vingt minutes. La biologiste vous laisse son hydrophone et un monoturbine à flotteurs.', rw: { rare: 'hydro', liv: 'xbal', mus: 'hydrophone', ing: 16 } },
   { id: 'heritage', n: 'L\'hélico de Camille', bk: 0, d: 100, req: 'cam5', who: 'ines', intro: 'Inès a un plan : remettre en vol l\'appareil du père de Camille, en secret, pour son anniversaire. Toute l\'équipe est dans la confidence.',
     steps: [{ t: 'tap', txt: 'Inès a trouvé un rotor : touche le hangar.' }, { t: 'mx', g: 2, txt: 'Deux visites d\'entretien pour tout vérifier.' }, { t: 'trip', g: 100, txt: 'Financer les pièces : 100 vols sur la base.' }, { t: 'wait', g: 180, txt: 'Peinture aux couleurs d\'origine…' }, { t: 'tap', txt: 'Surprise ! Touche le hangar pour ouvrir les portes.' }],
@@ -2933,7 +2929,7 @@ CFG.postSpecial = [
   { id: 'sp_noel', n: 'Joyeux Noël', txt: 'Toute l\'équipe autour du sapin du hangar.' }, { id: 'sp_an', n: 'Bonne année', txt: 'Feux d\'artifice au-dessus de la base.' },
   { id: 'sp_ete', n: 'Solstice d\'été', txt: 'Le plus long jour de l\'année, en vol jusqu\'au soir.' }, { id: 'sp_hiv', n: 'Solstice d\'hiver', txt: 'La nuit la plus longue, balisage allumé dès quinze heures.' },
   { id: 'sp_mus', n: 'Fête de la musique', txt: 'Un concert improvisé dans le hangar.' }, { id: 'sp_14', n: 'Quatorze juillet', txt: 'Feu d\'artifice vu depuis la tour.' },
-  { id: 'sp_pq', n: 'Printemps', txt: 'Les jardinières de l\'accueil sont en fleurs.' }, { id: 'sp_nat', n: 'Fête nationale', txt: 'Drapeaux et lumières sur la base.' },
+  { id: 'sp_pq', n: 'Printemps', txt: 'Les jardinières des aires sont en fleurs.' }, { id: 'sp_nat', n: 'Fête nationale', txt: 'Drapeaux et lumières sur la base.' },
   { id: 'sp_trad', n: 'Fête de la tradition', txt: 'Asado et guitares chez les gauchos.' }, { id: 'sp_dash', n: 'Fêtes d\'automne', txt: 'Lampes à huile et cerfs-volants sur les toits.' },
   { id: 'sp_mai', n: 'Fête du 17 mai', txt: 'Défilé d\'enfants sur le quai de Bergen.' }, { id: 'sp_cand', n: 'La Chandeleur', txt: 'Crêpes pour tout l\'équipage.' }
 ];
@@ -2952,7 +2948,7 @@ CFG.seasonSub = [
 ];
 // fêtes : m, d (début), len (jours), bases (null = toutes), card (carte postale), ing (cadeau), vip (VIP ×), all (base ×)
 CFG.fetes = [
-  { id: 'noel', n: 'Noël', m: 12, d: 20, len: 7, bases: [0, 1, 3, 4], card: 'sp_noel', ing: 10, mus: 'boule', all: 1.1, vip: 1.3, txt: 'Sapin dans le hangar, guirlandes sur la tour et chocolat chaud à l\'accueil.' },
+  { id: 'noel', n: 'Noël', m: 12, d: 20, len: 7, bases: [0, 1, 3, 4], card: 'sp_noel', ing: 10, mus: 'boule', all: 1.1, vip: 1.3, txt: 'Sapin dans le hangar, guirlandes sur la tour et chocolat chaud à la tour.' },
   { id: 'fdan', n: 'Fêtes de fin d\'année', m: 12, d: 20, len: 7, bases: [2, 5], ing: 6, all: 1.1, vip: 1.3, txt: 'Lumières sur la base et douceurs pour les passagers.' },
   { id: 'an', n: 'Nouvel An', m: 12, d: 31, len: 2, bases: null, card: 'sp_an', ing: 10, all: 1.15, vip: 1.5, txt: 'Vols panoramiques de minuit et feux d\'artifice.' },
   { id: 'cand', n: 'La Chandeleur', m: 2, d: 2, len: 1, bases: [0, 1], card: 'sp_cand', ing: 4, all: 1.05, vip: 1.2, txt: 'Crêpes pour tout l\'équipage.' },
@@ -3026,12 +3022,12 @@ CFG.cafeLines = [
   '{a} lit à voix haute la lettre d\'une passagère. {b} fait semblant d\'avoir une poussière dans l\'œil.',
   'Silence paisible : {a}, {b} et {c} regardent le jour se lever sur l\'aire.'
 ];
-CFG.cat = { n: 'Biscotte', d: 'Chat roux tigré, arrivé un matin de mistral et jamais reparti.', spots: ['accueil', 'piste', 'hangar', 'parking', 'jardin', 'tour'], acts: ['dort', 'marche', 'joue', 'observe', 'se lave'], ing: 1, mul: 1.05, sec: 900, bonds: [{ n: 7, mus: 'collier' }, { n: 30, liv: 'xbis' }, { n: 100, ing: 30 }] };
-CFG.catLines = ['Biscotte ronronne comme une turbine au ralenti.', 'Biscotte s\'étire, puis se rendort aussitôt.', 'Biscotte te suit jusqu\'à l\'accueil, la queue en point d\'interrogation.', 'Biscotte frotte sa tête contre ta main.', 'Biscotte fait semblant de chasser une manche à air.', 'Biscotte s\'installe sur le planning du jour. Personne n\'ose le déranger.'];
+CFG.cat = { n: 'Biscotte', d: 'Chat roux tigré, arrivé un matin de mistral et jamais reparti.', spots: ['piste', 'hangar', 'parking', 'jardin', 'tour'], acts: ['dort', 'marche', 'joue', 'observe', 'se lave'], ing: 1, mul: 1.05, sec: 900, bonds: [{ n: 7, mus: 'collier' }, { n: 30, liv: 'xbis' }, { n: 100, ing: 30 }] };
+CFG.catLines = ['Biscotte ronronne comme une turbine au ralenti.', 'Biscotte s\'étire, puis se rendort aussitôt.', 'Biscotte te suit jusqu\'à la tour, la queue en point d\'interrogation.', 'Biscotte frotte sa tête contre ta main.', 'Biscotte fait semblant de chasser une manche à air.', 'Biscotte s\'installe sur le planning du jour. Personne n\'ose le déranger.'];
 CFG.ret = { min: 3600, capH: 72, ingBase: 2, ingPerH: 0.35, ingCap: 20, x2Base: 300, x2PerH: 90, x2Cap: 3600 };
 CFG.retLines = [
   'L\'équipe t\'a gardé un croissant (Biscotte a voulu le surveiller).', 'Camille a laissé un mot sur le bureau : « Contente de te revoir. »', 'La base a tourné comme une horloge. Bon retour parmi nous !',
-  'Léa t\'a gardé la meilleure place à la fenêtre de la tour.', 'Un passager a laissé un petit colis pour toi à l\'accueil.', 'Les hélicos sont pleins, les tasses aussi. Bon retour !'
+  'Léa t\'a gardé la meilleure place à la fenêtre de la tour.', 'Un passager a laissé un petit colis pour toi à la tour.', 'Les hélicos sont pleins, les tasses aussi. Bon retour !'
 ];
 
 
@@ -3424,7 +3420,7 @@ function questAdvance(S, now) {
   questStepInit(S); fx({ type: 'quest', ph: 'step', id: q.id, n: q.n, bk: q.bk, step: c.st, steps: q.steps.length, txt: q.steps[c.st].txt, tgt: questTgt(q.steps[c.st]), lvl: 1 });
 }
 // cible de l'étape (pour le décor) : 'hangar' | 'terminal' | 'heli' (hélico de la ligne q.i ou 0) | 'line:i' | null
-function questTgt(s) { if (s.t !== 'tap') return s.t === 'lvl' ? 'line:' + s.i : null; return /hangar/.test(s.txt) ? 'hangar' : /accueil/.test(s.txt) ? 'terminal' : 'heli'; }
+function questTgt(s) { if (s.t !== 'tap') return s.t === 'lvl' ? 'line:' + s.i : null; return /hangar/.test(s.txt) ? 'hangar' : 'heli'; } // v7.4 : plus d'accueil
 function questAct(S, now) { S = S || curS; const c = S.quest && S.quest.cur; if (!c) return false; const q = QUEST_BY[c.id], s = q.steps[c.st]; if (s.t !== 'tap') return false; if (S.cur !== q.bk) return false; questAdvance(S, now || Date.now()); return true; }
 function questTick(S, now) {
   if (!v7On(S, 'missions')) return; const z = S.quest;
@@ -3709,11 +3705,11 @@ function presExplain(S, bk) {
   if (P.bonus) gain.push('Palier de base : +' + P.bonusIng + ' lingots');
   const reset = ['L\'argent de la base (' + eur(have) + ') est réinvesti dans les travaux',
     keepN > 1 ? 'Les niveaux des lignes repartent à 1 ; ' + keepN + ' lignes rouvrent d\'office' : 'Les lignes repartent au niveau 1, sauf la première qui reste ouverte',
-    'L\'accueil repart au niveau 1', 'Les chefs de ligne rentrent (sauf ligne 1)'];
-  const keep = ['Cheffes de l\'accueil et de la ligne 1', 'Équipage, décoration, carnet d\'entretien, flotte choisie', 'Lingots, rang, livrées, collections et les autres bases'];
+    'Les chefs de ligne rentrent (sauf ligne 1)'];
+  const keep = ['Cheffe de la ligne 1', 'Équipage, décoration, carnet d\'entretien, flotte choisie', 'Lingots, rang, livrées, collections et les autres bases'];
   // bon moment ? dès qu'on peut payer, on y gagne toujours ; on prévient seulement si une étape très proche (palier ×2, nouvelle ligne) vaut d'attendre quelques secondes
   let k = 'wait', txt;
-  if (!can) { k = eta < 120 ? 'soon' : 'wait'; txt = eta < 120 ? 'Presque : encore ' + durTxt(eta) + ' de recettes' : eta < 3 * 86400 ? 'Pas encore : environ ' + durTxt(eta) + ' de recettes (' + Math.floor(f * 100) + ' %)' : 'Pas encore : fais d\'abord grandir tes lignes et ton accueil (' + Math.floor(f * 100) + ' %)'; }
+  if (!can) { k = eta < 120 ? 'soon' : 'wait'; txt = eta < 120 ? 'Presque : encore ' + durTxt(eta) + ' de recettes' : eta < 3 * 86400 ? 'Pas encore : environ ' + durTxt(eta) + ' de recettes (' + Math.floor(f * 100) + ' %)' : 'Pas encore : fais d\'abord grandir tes lignes (' + Math.floor(f * 100) + ' %)'; }
   else { k = 'now'; txt = 'C\'est le bon moment : tu repars ' + P.mulTxt + ' plus fort et tu retrouves ton revenu actuel en quelques minutes'; }
   const short = can ? 'Agrandir : ' + P.mulTxt + ' sur tout' : 'Agrandir ' + Math.floor(f * 100) + ' %';
   return { bk, p, can, cost, have, f, eta: eta < 1e12 ? eta : -1, mul: P.mul, mulTxt: P.mulTxt, mulTot, title: 'Agrandir ' + BASES[bk].n + ' (n° ' + p + ')',
@@ -3813,7 +3809,7 @@ CFG.bossTitles = ['Patronne', 'Patron', 'Directrice', 'Directeur', 'Fondatrice',
 CFG.careers = {
   pilote: [[1, 'Pilote stagiaire', 'Pilote stagiaire'], [3, 'Copilote', 'Copilote'], [6, 'Pilote', 'Pilote'], [10, 'Commandante de bord', 'Commandant de bord'], [15, 'Instructrice', 'Instructeur'], [20, 'Cheffe pilote', 'Chef pilote']],
   meca: [[1, 'Apprentie mécanicienne', 'Apprenti mécanicien'], [3, 'Mécanicienne', 'Mécanicien'], [6, 'Mécanicienne licenciée B1', 'Mécanicien licencié B1'], [10, 'Technicienne B1/B2', 'Technicien B1/B2'], [15, 'Cheffe d\'atelier', 'Chef d\'atelier'], [20, 'Responsable navigabilité', 'Responsable navigabilité']],
-  accueil: [[1, 'Agente d\'escale stagiaire', 'Agent d\'escale stagiaire'], [4, 'Agente d\'escale', 'Agent d\'escale'], [8, 'Cheffe d\'escale', 'Chef d\'escale'], [15, 'Responsable de l\'accueil', 'Responsable de l\'accueil']],
+  accueil: [[1, 'Agente d\'escale stagiaire', 'Agent d\'escale stagiaire'], [4, 'Agente d\'escale', 'Agent d\'escale'], [8, 'Cheffe d\'escale', 'Chef d\'escale'], [15, 'Responsable d\'escale', 'Responsable d\'escale']],
   chef: [[1, 'Adjointe de base', 'Adjoint de base'], [6, 'Cheffe de base', 'Chef de base'], [15, 'Directrice des opérations', 'Directeur des opérations']],
   treuil: [[1, 'Treuilliste stagiaire', 'Treuilliste stagiaire'], [5, 'Treuilliste', 'Treuilliste'], [10, 'Treuilliste-sauveteuse', 'Treuilliste-sauveteur'], [18, 'Cheffe treuilliste', 'Chef treuilliste']]
 };
@@ -3829,13 +3825,13 @@ CFG.quals = [
   { id: 'instr', n: 'Instruction', jobs: ['pilote', 'meca'], c: 20, lv: 10, eff: 'Toute l\'équipe de sa base gagne 25 % d\'expérience en plus', xp: 1.25 },
   { id: 'b1', n: 'Licence B1 (mécanique)', jobs: ['meca'], c: 12, lv: 1, eff: 'Visites d\'entretien 15 % plus courtes', mx: 0.85 },
   { id: 'b2', n: 'Licence B2 (avionique)', jobs: ['meca'], c: 15, lv: 5, eff: 'Bonus après visite +0,1 de plus', mxb: 0.1 },
-  { id: 'lang', n: 'Langues étrangères', jobs: ['accueil', 'chef'], c: 8, lv: 1, eff: 'Accueil +8 %', t: 1.08 },
+  { id: 'lang', n: 'Langues étrangères', jobs: ['accueil', 'chef'], c: 8, lv: 1, eff: 'Recettes +3 %', t: 1.03 },
   { id: 'cargo', n: 'Travail sous élingue', jobs: ['pilote'], c: 12, lv: 4, eff: 'Lignes de fret et de chantier +10 %', on: ['cargo', 'sci'], mul: 1.1 }
 ];
 const QUAL_BY = {}; for (const q of CFG.quals) QUAL_BY[q.id] = q;
 // binômes (bonus quand les deux sont affecté·es à la même base)
 CFG.pairs = [
-  { a: 'lea', b: 'ines', n: 'Copines de promo', mul: 1.05 }, { a: 'camille', b: 'sofia', n: 'Le duo de l\'accueil', mul: 1.05 }, { a: 'margaux', b: 'aurore', n: 'Les montagnardes', mul: 1.05 },
+  { a: 'lea', b: 'ines', n: 'Copines de promo', mul: 1.05 }, { a: 'camille', b: 'sofia', n: 'Le duo de l\'escale', mul: 1.05 }, { a: 'margaux', b: 'aurore', n: 'Les montagnardes', mul: 1.05 },
   { a: 'aicha', b: 'yasmine', n: 'Dunes et cardamome', mul: 1.05 }, { a: 'ingrid', b: 'freya', n: 'Les filles du Nord', mul: 1.05 }, { a: 'valentina', b: 'lucia', n: 'Brousse et échecs', mul: 1.05 },
   { a: 'pema', b: 'dawa', n: 'Enfants de Lukla', mul: 1.05 }, { a: 'rose', b: 'hugo', n: 'Les anciens de la mer', mul: 1.05 }, { a: 'thomas', b: 'nadia', n: 'Grand froid', mul: 1.05 },
   { a: 'karim', b: 'mei', n: 'Planning et calculateurs', mul: 1.05 }, { a: 'erik', b: 'ingrid', n: 'Fil frein et appontages', mul: 1.04 }, { a: 'juliette', b: 'lea', n: 'L\'élève et la prof', mul: 1.05 }
@@ -3904,7 +3900,7 @@ function crewCard(S, id) { S = S || curS; if (id === 'boss') return Object.assig
   const stories = CFG.story.filter(c => c.arc === id && S.story && S.story.got && S.story.got[c.id]).map(c => ({ id: c.id, n: c.n, read: !!(S.story.read && S.story.read[c.id]) }));
   const at = crewAt(S, m ? m.bk : S.cur).find(p => p.id === id);
   return { id, n: crewNm(S, id), n0: d.n, job: d.job, jobN: crewJobN(d), f: !!d.f, grade: G.n, nextGrade: G.next, nextAt: G.nextAt, lv, xp: m ? m.xp || 0 : 0, need: m ? crewNeed(lv) : 0, have: !!m, bio: d.bio, look: crewLook(S, id), quals, pairs: pairState(S, m ? m.bk : S.cur).filter(p => p.a === id || p.b === id), bk: m ? m.bk : -1, base: m ? BASES[m.bk].n : '', post: at ? at.post : 'rest', i: at ? at.i : -1, stories, gen: !!d.gen, bonus: CFG.crewBonus[d.job] || '' }; }
-// qui est où dans la scène de la base bk : [{id, n, job, post 'pad'|'cabin'|'desk'|'hangar'|'rest' (v7.2 : plus de 'bus'), i (ligne ; desk : 0/1 = guichet ; -1), look, lv, grade, f}]
+// qui est où dans la scène de la base bk : [{id, n, job, post 'pad'|'cabin'|'hangar'|'rest' (v7.2 : plus de 'bus' ; v7.4 : plus de 'desk'), i (ligne ; -1), slot (rang sur l'aire), look, lv, grade, f}]
 // pilotes (du plus expérimenté) en cabine des lignes ouvertes ; mécanicienne au hangar pendant une visite, sinon tour du mécano sur une aire ;
 // accueil au comptoir puis au minibus et en agent de piste ; chef·fe au bureau ; treuillistes sur l'aire pendant un sauvetage ; patron·ne au bureau (base affichée)
 const CAT = { v: -1, bk: -1, t: 0, S: null, r: null };
@@ -3918,10 +3914,13 @@ function crewAt(S, bk, now) {
   const put = (id, lv, post, i) => { const d = crewDef(id); out.push({ id, n: crewNm(S, id), job: d.job, post, i, look: crewLook(S, id), lv, grade: crewGrade(id, lv, d).n, f: !!d.f }); };
   by.pilote.forEach(([id, lv], k) => k < lines.length ? put(id, lv, 'cabin', lines[k]) : put(id, lv, 'rest', -1));
   const mk = mxBusy(b); by.meca.forEach(([id, lv], k) => k === 0 ? (mk >= 0 ? put(id, lv, 'hangar', mk) : put(id, lv, 'pad', lines.length ? lines[(slot + k) % lines.length] : -1)) : put(id, lv, k === 1 && mk >= 0 ? 'hangar' : 'rest', k === 1 && mk >= 0 ? mk : -1));
-  by.accueil.forEach(([id, lv], k) => put(id, lv, k === 0 ? 'desk' : k === 1 ? 'desk' : k === 2 ? 'pad' : 'rest', k === 1 ? 1 : k === 2 && lines.length ? lines[(slot + 1) % lines.length] : -1));
-  by.chef.forEach(([id, lv], k) => put(id, lv, k === 0 ? 'desk' : 'rest', -1));
+  // v7.4 : plus d'accueil (poste 'desk' supprimé) : cheffe·chef de base sur l'aire de la ligne 1, agents d'escale sur les aires (accueil des passagers)
+  const L0 = lines.length ? lines[0] : 0;
+  by.chef.forEach(([id, lv], k) => put(id, lv, k === 0 ? 'pad' : 'rest', k === 0 ? L0 : -1));
+  by.accueil.forEach(([id, lv], k) => k < 3 && lines.length ? put(id, lv, 'pad', lines[(slot + k + 1) % lines.length]) : put(id, lv, 'rest', -1));
   const sarOn = !!(S.sar && S.sar.cur && S.cur === bk); by.treuil.forEach(([id, lv], k) => put(id, lv, sarOn && k === 0 ? 'pad' : 'rest', -1));
-  if (bk === S.cur) { const B = boss(S); out.push({ id: 'boss', n: B.n, job: 'boss', post: 'desk', i: -1, look: B.look, lv: S.rank || 1, grade: B.title, f: !/Patron$|Directeur|Fondateur|Chef d/.test(B.title) }); }
+  if (bk === S.cur) { const B = boss(S); out.push({ id: 'boss', n: B.n, job: 'boss', post: 'pad', i: lines.length > 1 ? lines[1] : L0, look: B.look, lv: S.rank || 1, grade: B.title, f: !/Patron$|Directeur|Fondateur|Chef d/.test(B.title) }); }
+  { const nb = {}; for (const m of out) { const key = m.post + ':' + m.i; m.slot = nb[key] || 0; nb[key] = m.slot + 1; } } // v7.4 : rang sur l'aire (0, 1, 2…) pour étaler les personnes
   Object.assign(CAT, { S, v: bxV, bk, t: slot, mx: mk, no: openRoutes(b), r: out }); return out;
 }
 const pilotOf = (S, b, i) => { const A = crewAt(S, b.k); for (const p of A) if (p.post === 'cabin' && p.i === i) return p.id; return ''; };
@@ -3984,7 +3983,7 @@ CFG.buses = [
   { id: 'van9', n: 'Minibus 9 places', mul: 1, bases: null, unl: {}, d: 'Le fidèle minibus de piste.' },
   { id: 'bus20', n: 'Bus de piste 20 places', mul: 1.15, bases: null, unl: { d: 2, r: 10 }, d: 'Plus de places, plus de bagages.' },
   { id: 'ebus', n: 'Bus électrique', mul: 1.1, bases: null, unl: { d: 4, r: 16 }, d: 'Silencieux et propre : les passagers adorent.' },
-  { id: 'vipcar', n: 'Navette VIP', mul: 1.1, bases: null, t: 1.05, unl: { d: 8, r: 25 }, d: 'Berline allongée : l\'accueil gagne 5 %.' },
+  { id: 'vipcar', n: 'Navette VIP', mul: 1.1, bases: null, t: 1.05, unl: { d: 8, r: 25 }, d: 'Berline allongée (retirée).' },
   { id: 'snow', n: 'Navette chenillée', mul: 1.2, bases: [1, 5], unl: { d: 3 }, d: 'Passe partout dans la neige.' },
   { id: '4x4', n: 'Tout-terrain 4×4', mul: 1.2, bases: [4], unl: { d: 3 }, d: 'Pistes de gravier et gués : aucun souci.' }
 ];
@@ -4052,7 +4051,7 @@ EVD.push(
   ev71({ id: 'fenetre', tone: 'choice', w: 1.1, title: 'Fenêtre météo', text: 'Un grain approche de {ligne}. Partir tout de suite (×2 pendant 1 min) ou attendre l\'éclaircie (×1,4 pendant 3 min) ?', scene: 'Ciel coupé en deux au-dessus de {ligne} : soleil d\'un côté, rideau de pluie de l\'autre ; pilote qui consulte sa tablette', acts: { ok: 'Partir maintenant', alt: 'Attendre l\'éclaircie', no: 'Plus tard' }, pick: 'rand',
     start(S, c, b, now) { c.st = 'offer'; c.exp = now + CFG.ev.accept * 1000; c.def = 'no'; },
     act(S, c, b, a, now) { if (a === 'no') return { txt: '' }; if (a === 'ok') { runFor(c, now, 60); evM(S, c, 'r', 2, 60, c.i, now); return { xp: 20, txt: 'Décollage avant le grain' }; } if (a === 'alt') { runFor(c, now, 180); evM(S, c, 'r', 1.4, 180, c.i, now); return { xp: 20, txt: 'Patience récompensée' }; } return false; } }, 5),
-  ev71({ id: 'peur', tone: 'choice', w: 1, title: 'Passagère inquiète', text: 'Une passagère a peur de voler vers {ligne}. La faire rassurer par la pilote (ligne ×1,5 pendant 2 min) ou lui offrir une visite de la base avec l\'hôtesse (accueil ×1,6 pendant 2 min) ?', scene: 'Dame âgée serrant son sac près de l\'aire {ligne}, pilote accroupie qui lui montre le casque', acts: { ok: 'La rassurer', alt: 'Visite de la base', no: 'Plus tard' }, pick: 'rand',
+  ev71({ id: 'peur', tone: 'choice', w: 1, title: 'Passagère inquiète', text: 'Une passagère a peur de voler vers {ligne}. La faire rassurer par la pilote (ligne ×1,5 pendant 2 min) ou lui offrir une visite de la base avec l\'hôtesse d\'escale (recettes ×1,6 pendant 2 min) ?', scene: 'Dame âgée serrant son sac près de l\'aire {ligne}, pilote accroupie qui lui montre le casque', acts: { ok: 'La rassurer', alt: 'Visite de la base', no: 'Plus tard' }, pick: 'rand',
     start(S, c, b, now) { c.st = 'offer'; c.exp = now + CFG.ev.accept * 1000; c.def = 'no'; },
     act(S, c, b, a, now) { if (a === 'no') return { txt: '' }; if (a === 'ok') { runFor(c, now, 120); evM(S, c, 'r', 1.5, 120, c.i, now); const p = pilotOf(S, b, c.i); if (p) { crewGainXp(S, p, 15); crewXpVis(S, p, 15, b.k, c.i); } return { xp: 25, txt: 'Elle a adoré : « Je reviendrai ! »' }; }
       if (a === 'alt') { runFor(c, now, 120); evM(S, c, 't', 1.6, 120, -1, now); return { xp: 20, txt: 'Balade panoramique au ras des vagues' }; } return false; } }, 6),
@@ -4065,7 +4064,7 @@ EVD.push(
   ev71({ id: 'pneu', tone: 'neg', w: 1, title: 'Patin de train à resserrer', text: 'La mécanicienne a repéré un jeu sur le train de {ligne} : touche l\'appareil 2 fois pour l\'aider (sinon la ligne patiente 40 s).', scene: 'Mécanicienne allongée sous l\'appareil de {ligne}, clé dynamométrique en main, caisse à outils ouverte', acts: { tap: 'Passer la clé (2)' }, need: 2, pick: 'rand',
     start(S, c, b, now) { const d = negDur(S, 40); runFor(c, now, d); evM(S, c, 'pause', 0, d, c.i, now); },
     act(S, c, b, a, now) { if (a !== 'tap' || c.done) return false; c.got++; if (c.got >= c.need) { c.done = 1; evClearM(S, c.uid); c.end = now + 500; const M = mxMech(S, b.k); if (M.id) { crewGainXp(S, M.id, 10); crewXpVis(S, M.id, 10, b.k, c.i); } return { xp: 25, txt: 'Serré au couple, merci !' }; } return { tap: c.got }; } }, 8),
-  ev71({ id: 'candidate', tone: 'pos', w: 0.8, title: 'Candidature spontanée', text: 'Une jeune pilote passe la tête à l\'accueil avec son CV. Touche-la pour l\'accueillir : toute l\'équipe de la base gagne de l\'expérience.', scene: 'Jeune femme en blouson d\'aviateur, CV à la main, devant le comptoir d\'accueil', acts: { tap: 'L\'accueillir' },
+  ev71({ id: 'candidate', tone: 'pos', w: 0.8, title: 'Candidature spontanée', text: 'Une jeune pilote passe la tête à la tour avec son CV. Touche-la pour l\'accueillir : toute l\'équipe de la base gagne de l\'expérience.', scene: 'Jeune femme en blouson d\'aviateur, CV à la main, au pied de la tour', acts: { tap: 'L\'accueillir' },
     start(S, c, b, now) { runFor(c, now, 45); },
     act(S, c, b, a, now) { if (a !== 'tap' || c.done) return false; c.done = 1; c.end = now + 500; if (S.crew) for (const id in S.crew) if (S.crew[id].bk === b.k) { crewGainXp(S, id, 20); crewXpVis(S, id, 20, b.k, -1); } if (S.rec71) S.rec71.day = ''; return { xp: 30, txt: 'Nouvelles candidatures reçues' }; } }, 9)
 );
@@ -4114,12 +4113,44 @@ function v72Fix(S, tuOld) {
   if (Array.isArray(S.ct)) S.ct = S.ct.filter(c => !(c && c.t === 'lvl' && c.kind === 's')); // contrats « minibus » remplacés
   // tutoriel v7 en cours → repris à l'étape équivalente, sans re-verser les récompenses des étapes déjà faites
   if (S.tuto && !S.tuto.done && !S.tuto.skip && tuOld > 0) {
-    const z = S.tuto, b0 = S.bases[0]; z.st = TUTO_MAP[Math.min(TUTO_MAP.length - 1, tuOld)] || 0; z.ev = 0; z.t0 = S.playT || 0;
+    const z = S.tuto, b0 = S.bases[0]; z.st = TUTO74[TUTO_MAP[Math.min(TUTO_MAP.length - 1, tuOld)] || 0] || 0; z.ev = 0; z.t0 = S.playT || 0;
     for (let g = 0; g < CFG.tuto.length && b0; g++) { const st = CFG.tuto[z.st]; if (!st || st.ack || !st.c || !st.c(S, b0)) break; z.st++; }
     if (z.st >= CFG.tuto.length) { z.done = 1; z.at = Date.now(); }
   }
   S.v72 = 1; S.v72r = { cash, n };
   if (n > 0) fx({ type: 'v72', refund: cash, n, txt: 'Le minibus a pris sa retraite : son prix et ses niveaux sont rendus en caisse', lvl: 2 });
+}
+// ---------- v7.4 : accueil passagers supprimé — conversion équitable d'une ancienne partie (une seule fois) ----------
+// S.v74 = 1 ; S.v74r = {cash: [rendu par base], n: nombre de bases concernées}
+const TUTO74 = [0, 1, 1, 2, 3, 4, 5, 5, 6, 7]; // index du tutoriel v7.2/v7.3 (10 étapes) → index v7.4 (8 étapes)
+function tlRefund(b) { // somme exacte des niveaux d'accueil achetés (de 1 à b.tl)
+  const L = Math.max(1, Math.floor(num(b.tl, 1))); if (!(L > 1)) return 0;
+  const lg = LG(CFG.tcg), l = LG(CFG.baseF[b.k] * CFG.tcc / (CFG.tcg - 1)) + ((L - 1) * lg > 15 ? (L - 1) * lg : LG(Math.expm1((L - 1) * Math.log(CFG.tcg))));
+  return l >= LMAX ? MAXN : fin(10 ** l);
+}
+function v74Fix(S, tu72) {
+  if (!Array.isArray(S.bases)) return;
+  if (S.v74) { for (const b of S.bases) if (b) { b.mt = 0; b.tl = 1; if (b.ts > 0) { b.cash = fin((+b.cash || 0) + b.ts); } b.ts = 0; b.trun = 0; b.tt = 0; if (isObj(b.bo)) delete b.bo.t; if (isObj(b.cd)) delete b.cd.t; } return; }
+  const cash = [0, 0, 0, 0, 0, 0]; let n = 0;
+  S.bases.forEach((b, k) => {
+    if (!b || k > 5) return; let g = 0;
+    if (b.mt) g = fin(g + mgrCost('t', b, 0, S)); // cheffe de l'accueil : son prix est rendu
+    g = fin(g + tlRefund(b));                     // niveaux de l'accueil : tout l'argent investi est rendu
+    const q = fin(Math.max(0, +b.ts || 0));      // passagers en file à l'accueil : encaissés
+    b.mt = 0; b.tl = 1; b.ts = 0; b.trun = 0; b.tt = 0; if (isObj(b.bo)) delete b.bo.t; if (isObj(b.cd)) delete b.cd.t;
+    if (b.open && g + q > 0) { b.cash = fin((+b.cash || 0) + g + q); if (q > 0) { b.earned = fin((+b.earned || 0) + q); S.life = fin((+S.life || 0) + q); } }
+    if (g > 0 && b.open) { cash[k] = g; n++; }
+  });
+  if (Array.isArray(S.ct)) S.ct = S.ct.filter(c => !(c && c.t === 'lvl' && c.kind !== 'r')); // contrats « accueil » remplacés
+  if (S.tuto && !S.tuto.done && !S.tuto.skip && tu72 >= 0) { // tutoriel v7.2/v7.3 en cours → étape équivalente, sans re-verser les récompenses
+    const z = S.tuto, b0 = S.bases[0]; z.st = TUTO74[Math.min(TUTO74.length - 1, tu72)] || 0; z.ev = 0; z.t0 = S.playT || 0;
+    if (tu72 === 1) award(S, 1, 'tuto'); if (tu72 === 6) grantX2(S, 30, 'tuto', Date.now()); // récompenses d'étapes déplacées : rien de perdu
+    for (let g = 0; g < CFG.tuto.length && b0; g++) { const st = CFG.tuto[z.st]; if (!st || st.ack || !st.c || !st.c(S, b0)) break; z.st++; }
+    if (z.st >= CFG.tuto.length) { z.done = 1; z.at = Date.now(); }
+  }
+  { const d = Math.floor(num(S.dripN, 0)); S.dripN = d >= 9 ? CFG.drip.length : d >= 7 ? d + 1 : Math.max(0, d); } // cadeaux de première session : deux de plus en v7.4 (index décalés)
+  S.v74 = 1; S.v74r = { cash, n };
+  if (n > 0) fx({ type: 'v74', refund: cash, n, txt: 'L\'accueil passagers a fermé ses portes : sa cheffe et ses niveaux sont rendus en caisse', lvl: 2 });
 }
 let v71T = 0;
 function v71Tick(S, dt, now) {

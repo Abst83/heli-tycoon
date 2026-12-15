@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Heli Tycoon</title>
-<meta name="claude:search" content="Heli Tycoon est un jeu idle mobile de gestion d'une compagnie d'hélicoptères. Des lignes d'hélicos ramènent des passagers, qui rejoignent à pied l'accueil passagers où ils se transforment en argent ; on améliore chaque étape par paliers, on embauche des chefs qui automatisent, on agrandit sa base et on ouvre de nouvelles bases de la Côte d'Azur à l'Himalaya. Jeu de gestion façon tycoon, clicker ou incremental, avec chaîne de production.">
+<meta name="claude:search" content="Heli Tycoon est un jeu idle mobile de gestion d'une compagnie d'hélicoptères. Des lignes d'hélicos ramènent des passagers, dont chaque rotation est encaissée directement dans la caisse de la base ; on améliore chaque étape par paliers, on embauche des chefs qui automatisent, on agrandit sa base et on ouvre de nouvelles bases de la Côte d'Azur à l'Himalaya. Jeu de gestion façon tycoon, clicker ou incremental, avec chaîne de production.">
 <style>
 /* Heli Tycoon : le monde animé occupe l'écran, l'interface flotte dessus.
    Interface : police système, bleu nuit, blanc cassé, accent orange aviation #e4580b réservé à l'actionnable. */
@@ -1651,6 +1651,9 @@ body.mqA #nav button.u7tg b{color:#fde7b0}
  body.mqA #modeChip b{width:28px;height:28px;font-size:12px}
  body.mqA #nav .dot{bottom:37px;right:calc(50% - 16px)}
  body.mqA #nav small.u72ing{font-size:9.5px}}
+/* v7.4 · sans accueil : la consigne de Camille tient au-dessus de la 1re ligne ; à défaut de place, le portrait s'efface */
+body.u72tuto #goal.u74tight .who{display:none}
+body.u72tuto #goal.u74tight{padding-left:12px}
 </style>
 <!-- PWA (heli-tycoon-pwa/build.py) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -1663,7 +1666,7 @@ body.mqA #nav button.u7tg b{color:#fde7b0}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="2c0248432d65">
+<meta name="ht-build" content="c50dbb5d5ba6">
 <script id="ht-pwa">
 /* PWA (ajouté par heli-tycoon-pwa/build.py) : service worker, stockage persistant, bandeau de mise à jour. */
 (function(){
@@ -1766,6 +1769,7 @@ body.mqA #nav button.u7tg b{color:#fde7b0}
 
  <symbol id="l-runway" viewBox="0 0 24 24"><path d="M8 21 10 3M16 21 14 3"/><path d="M12 5v2M12 10v2M12 15v2"/></symbol>
  <symbol id="l-bus" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="11" rx="2.5"/><path d="M3 11.5h18M8.5 6v5.5M15.5 6v5.5"/><circle cx="7.5" cy="18.5" r="1.6"/><circle cx="16.5" cy="18.5" r="1.6"/></symbol>
+ <symbol id="l-ticket" viewBox="0 0 24 24"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/></symbol>
  <symbol id="l-desk" viewBox="0 0 24 24"><path d="M3 11h18v9H3z"/><path d="M3 15h18"/><circle cx="12" cy="6" r="2.5"/><path d="M8 11c0-2 1.8-3 4-3s4 1 4 3"/></symbol>
  <symbol id="l-poster" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="1.5"/><path d="M8 14l3-4 2 2.5 1.5-1.5L17 14"/><circle cx="14.5" cy="7" r="1.3"/><path d="M9 21h6M12 18v3"/></symbol>
  <symbol id="l-sofa" viewBox="0 0 24 24"><path d="M5 12V9a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 12.5a2 2 0 0 1 4 0V15h10v-2.5a2 2 0 0 1 4 0V18H3z"/><path d="M5 18v2M19 18v2"/></symbol>
@@ -1926,7 +1930,7 @@ function doBuy(kind,i,quiet){lastAct=performance.now();const b=B(),lv0=lvOf(kind
  if(hold)hold.tot=(hold.tot||0)+n;
  return n}
 function btnAt(x,y){const b=B(),L=G.layout(W,b);for(const r of L.rows){if(!r.locked&&inBtn(x,y,r.btn,r.mgr))return{kind:'r',i:r.i}}
- if(!(G.CFG&&G.CFG.noBus)&&inBtn(x,y,L.shuttle.btn,L.shuttle.mgr))return{kind:'s',i:0};if(inBtn(x,y,L.term.btn,L.term.mgr))return{kind:'t',i:0};return null}
+ if(!(G.CFG&&G.CFG.noBus)&&inBtn(x,y,L.shuttle.btn,L.shuttle.mgr))return{kind:'s',i:0};if(!u74NT()&&inBtn(x,y,L.term.btn,L.term.mgr))return{kind:'t',i:0};return null}
 let hold=null,holdUsed=0,tapCb=0,tapCt=0; // tapCb : touchers « rush » enchaînés (son de collecte en chaîne)
 // achat maintenu : première répétition à 550 ms, annulé si le doigt bouge de plus de 8 px
 world.addEventListener('pointerdown',e=>{const x=e.clientX,y=e.clientY-WT+world.scrollTop,t=btnAt(x,y);if(!t)return;holdUsed=0;
@@ -1956,6 +1960,7 @@ world.addEventListener('click',e=>{const x=e.clientX,sy=e.clientY-WT,y=sy+world.
  if(!(G.CFG&&G.CFG.noBus)){if(L.shuttle.mx&&inR(x,y,L.shuttle.mx,6)&&mxTapOk(MXK)){mxTap(MXK,L.shuttle.mx);return}
  if(inC(x,y,L.shuttle.mgr)){mgrTap('s');return}}
  if(!(G.CFG&&G.CFG.noBus)&&inBtn(x,y,L.shuttle.btn,L.shuttle.mgr)){if(!holdUsed)doBuy('s',0);holdUsed=0;return}
+ if(u74NT())return;// v7.4 : plus d'accueil, le ciel (y < head) ne se touche pas
  if(inC(x,y,L.term.mgr)){mgrTap('t');return}
  if(inBtn(x,y,L.term.btn,L.term.mgr)){if(!holdUsed)doBuy('t',0);holdUsed=0;return}
  if(y<L.head&&x<W*.36){if(G.tapStage(S,'s')){sndOr('bus_go','tap');S.taps++}return}
@@ -1972,16 +1977,16 @@ function openRouteUI(i){const b=B();if(G.openRoute(S,i)){snd('buy');toast(G.BASE
 let sel=null,mode=1,lastSheet='',flashSel='';
 const MODES=[1,10,50,'max'];function syncChip(){const t=mode==='max'?'Max':'×'+mode;$('modeV').textContent=t;$('modeChip').setAttribute('aria-label',"Quantité d'achat : "+t)}
 $('modeChip').onclick=()=>{mode=MODES[(MODES.indexOf(mode)+1)%4];syncChip();snd('tap')};
-function openSheet(kind,i){sel={kind,i};lastSheet='';$('sheet').scrollTop=0;renderSheet();$('sheet').classList.add('open');$('sheetBg').style.display='block';snd('tap')}
+function openSheet(kind,i){if(kind==='t'&&u74NT())return;sel={kind,i};lastSheet='';$('sheet').scrollTop=0;renderSheet();$('sheet').classList.add('open');$('sheetBg').style.display='block';snd('tap')}
 function closeSheet(){livMarkSeen();carMarkSeen();sel=null;$('sheet').classList.remove('open');$('sheetBg').style.display='none'}
 $('sheetBg').onclick=closeSheet;
 function stat(kind,b,i,dl){const now=Date.now();let o;if(kind==='r'){b.rl[i]+=dl;o=G.route(S,b,i,now);b.rl[i]-=dl}else if(kind==='s'){b.sl+=dl;o=G.shuttle(S,b,now);b.sl-=dl}else{b.tl+=dl;o=G.terminal(S,b,now);b.tl-=dl}return o}
 function stageSheet(){const b=B(),{kind,i}=sel,lv=kind==='r'?b.rl[i]:kind==='s'?b.sl:b.tl;
  let n=mode==='max'?Math.max(1,G.maxAfford(kind,b,i)):mode;n=Math.min(n,C.maxLevel-lv);const cost=G.lvlCost(kind,b,i,n);
- const cur=stat(kind,b,i,0),nx=n>0?stat(kind,b,i,n):cur,rt=G.rates(S,b),bott={r:'routes',s:'shuttle',t:'terminal'}[kind]===rt.bottleneck;
- const away=!bott&&rt.income<{r:rt.routes,s:rt.shuttle,t:rt.terminal}[kind]*.5?`<div class="card warn"><b style="color:#8a5a00">Ça bloque ailleurs : ${{routes:'tes lignes',shuttle:'le minibus de piste',terminal:'l\'accueil passagers'}[rt.bottleneck]}</b><div class="sub">Ta chaîne ne rapporte que ${eur(rt.income)}/s : elle va au rythme de son étape la plus lente.</div>${rt.bottleneck!=='routes'?`<div class="btns"><button class="b gold" data-goto="${rt.bottleneck[0]}">Améliorer ${rt.bottleneck==='shuttle'?'le minibus':'l\'accueil'}</button></div>`:''}</div>`:'';
+ const cur=stat(kind,b,i,0),nx=n>0?stat(kind,b,i,n):cur,rt=G.rates(S,b),bott=!u74NT()&&{r:'routes',s:'shuttle',t:'terminal'}[kind]===rt.bottleneck;
+ const away=!u74NT()&&!bott&&rt.income<{r:rt.routes,s:rt.shuttle,t:rt.terminal}[kind]*.5?`<div class="card warn"><b style="color:#8a5a00">Ça bloque ailleurs : ${{routes:'tes lignes',shuttle:'le minibus de piste',terminal:'l\'accueil passagers'}[rt.bottleneck]}</b><div class="sub">Ta chaîne ne rapporte que ${eur(rt.income)}/s : elle va au rythme de son étape la plus lente.</div>${rt.bottleneck!=='routes'?`<div class="btns"><button class="b gold" data-goto="${rt.bottleneck[0]}">Améliorer ${rt.bottleneck==='shuttle'?'le minibus':'l\'accueil'}</button></div>`:''}</div>`:'';
  const title=kind==='r'?G.BASES[b.k].routes[i]:kind==='s'?'Minibus de piste':'Accueil passagers';
- const sub=kind==='r'?'Ligne '+(i+1)+' · ses hélicos ramènent des passagers sur leur hélisurface':kind==='s'?'Roule sur la piste de service, dessert chaque hélisurface et conduit les passagers à l\'accueil':'Les agents d\'accueil enregistrent les passagers et encaissent leurs billets';
+ const sub=kind==='r'?'Ligne '+(i+1)+(u74NT()?' · chaque rotation de ses hélicos est encaissée directement en caisse':' · ses hélicos ramènent des passagers sur leur hélisurface'):kind==='s'?'Roule sur la piste de service, dessert chaque hélisurface et conduit les passagers à l\'accueil':'Les agents d\'accueil enregistrent les passagers et encaissent leurs billets';
  let stats='';const up=(a,c)=>c>a*1.0001?`<i> → ${fmt(c)}</i>`:'';
  if(kind==='r')stats=`<div class="st">Hélicos<b>${cur.helis}${nx.helis>cur.helis?`<i> → ${nx.helis}</i>`:''}</b></div><div class="st">Par aller-retour<b>${eur(cur.trip)}${up(cur.trip,nx.trip)}</b></div><div class="st">Production<b>${eur(cur.rate)}/s${up(cur.rate,nx.rate)}</b></div><div class="st">Durée du vol<b>${fmtT(cur.T)}</b></div>`;
  else if(kind==='s')stats=`<div class="st">Places à bord<b>${eur(cur.cap)}${up(cur.cap,nx.cap)}</b></div><div class="st">Vitesse sur piste<b>×${dec(cur.speed,2)}${nx.speed>cur.speed?`<i> → ×${dec(nx.speed,2)}</i>`:''}</b></div><div class="st">Débit<b>${eur(cur.rate)}/s${up(cur.rate,nx.rate)}</b></div><div class="st">Tournée<b>${dec(cur.round,1)} s</b></div>`;
@@ -2046,7 +2051,7 @@ function mapSheet(){const nextK=S.bases.findIndex(x=>!x.open),rich=S.bases.filte
   return`<div class="card dim"><div class="base"><span class="bi lk">${I('lock')}</span><div style="flex:1"><b>${nm}</b><div class="sub">Ouvre d'abord la base précédente</div></div></div></div>`}).join('')}
 const ACH=[
  ['lv10','Ligne 1 au niveau 10',s=>s.bases[0].rl[0]>=10],['m1','Embaucher ton premier chef',s=>s.bases.some(b=>b.mr.some(x=>x))],['o2','Ouvrir une 2e ligne',s=>s.bases.some(b=>G.openRoutes(b)>=2)],
- ['auto',(G.CFG&&G.CFG.noBus)?'Ligne et accueil automatisés':'Minibus et accueil automatisés',s=>s.bases.some(b=>(G.CFG&&G.CFG.noBus)?(b.mr[0]&&b.mt):(b.ms&&b.mt))],['lv25','Une ligne au niveau 25',s=>s.bases.some(b=>b.rl.some(x=>x>=25))],['g1','Attraper un client VIP doré',s=>s.gold>=1],
+ ['auto',u74NT()?'Première ligne automatisée':(G.CFG&&G.CFG.noBus)?'Ligne et accueil automatisés':'Minibus et accueil automatisés',s=>s.bases.some(b=>u74NT()?!!b.mr[0]:(G.CFG&&G.CFG.noBus)?(b.mr[0]&&b.mt):(b.ms&&b.mt))],['lv25','Une ligne au niveau 25',s=>s.bases.some(b=>b.rl.some(x=>x>=25))],['g1','Attraper un client VIP doré',s=>s.gold>=1],
  ['o5','5 lignes ouvertes',s=>s.bases.some(b=>G.openRoutes(b)>=5)],['c1m','Gagner 1 M € au total',s=>s.life>=1e6],['full','Une base entièrement automatisée',s=>s.bases.some(b=>G.fullyManaged(b)&&G.openRoutes(b)>=3)],
  ['p1','Premier agrandissement',s=>s.bases.some(b=>b.pres>=1)],['lv100','Une ligne au niveau 100',s=>s.bases.some(b=>b.rl.some(x=>x>=100))],['c1b','Gagner 1 Md € au total',s=>s.life>=1e9],
  ['p3','Agrandir 3 fois une base',s=>s.bases.some(b=>b.pres>=3)],['b2','Ouvrir la base des Alpes',s=>s.bases[1].open],['g10','10 clients VIP dorés',s=>s.gold>=10],['o10','10 lignes dans une base',s=>s.bases.some(b=>G.openRoutes(b)>=10)],
@@ -2504,12 +2509,12 @@ function hint(){const b=B();
 function tutHint(b){
  if(!b.mr[0]&&!b.rr[0]&&b.rs[0]<1&&b.sh.st==='idle'&&b.ts<1)return'Ton premier vol t\'attend : touche la ligne';
  if(!b.ms&&b.sh.st==='idle'&&b.rs.some(x=>x>0))return'Des passagers attendent le minibus';
- if(!b.mt&&!b.trun&&b.ts>0)return'L\'accueil peut enregistrer les passagers';
+ if(!u74NT()&&!b.mt&&!b.trun&&b.ts>0)return'L\'accueil peut enregistrer les passagers';
  if(!b.mr[0]&&b.cash>=G.mgrCost('r',b,0,S))return'Un chef peut faire voler cette ligne pour toi';
  if(!b.ms&&b.cash>=G.mgrCost('s',b,0,S))return'Zoé, cheffe de piste, est disponible';
- if(!b.mt&&b.cash>=G.mgrCost('t',b,0,S))return'Omar peut tenir l\'accueil pour toi';
+ if(!u74NT()&&!b.mt&&b.cash>=G.mgrCost('t',b,0,S))return'Omar peut tenir l\'accueil pour toi';
  const rt=G.rates(S,b);if(rt.bottleneck==='shuttle'&&b.rs.reduce((a,x)=>a+x,0)>G.shuttle(S,b).cap*3)return'Le minibus déborde de passagers';
- if(rt.bottleneck==='terminal'&&b.ts>G.terminal(S,b).thr*3)return'File d\'attente à l\'accueil';
+ if(!u74NT()&&rt.bottleneck==='terminal'&&b.ts>G.terminal(S,b).thr*3)return'File d\'attente à l\'accueil';
  const no=G.openRoutes(b);if(no<G.maxRoutes(b)&&b.cash>=G.routeOpenCost(b,no))return'Une nouvelle ligne peut ouvrir';
  if(b.rl[0]<5&&b.cash>=G.lvlCost('r',b,0,1))return'La cabine « Niv. » fait grandir la ligne';
  return''}
@@ -3007,7 +3012,7 @@ function feel(lv,o={}){lv=+lv||0;
  if(lv>=2)pulse($('top'),'tier');
  if(lv>=3){pulse($('top'),'big');const y=o.y!=null?o.y:world.scrollTop+Math.min(170,H*.25),x=o.x!=null?o.x:W/2;try{R&&R.burst&&R.burst(x,y,'confetti')}catch(e){}}
  if(lv>=4&&o.ban){try{R&&typeof R.record==='function'&&R.record(o.ban)}catch(e){}}}
-function padXY(kind,i){try{const L=G.layout(W,B());if(kind==='r'&&L.rows[i])return{x:L.rows[i].padX,y:L.rows[i].padY};if(kind==='s')return{x:L.shPad.x,y:L.shPad.y};return{x:L.terminal.x+L.terminal.w/2,y:L.terminal.y+50}}catch(e){return{x:W/2,y:world.scrollTop+160}}}
+function padXY(kind,i){try{const L=G.layout(W,B());if(kind==='r'&&L.rows[i])return{x:L.rows[i].padX,y:L.rows[i].padY};if(kind==='s')return{x:L.shPad.x,y:L.shPad.y};if(u74NT()&&L.rows[0])return{x:L.rows[0].padX,y:L.rows[0].padY};return{x:L.terminal.x+L.terminal.w/2,y:L.terminal.y+50}}catch(e){return{x:W/2,y:world.scrollTop+160}}}
 const kindA=k=>k==='s'?'bus':k==='t'?'term':'rotor';
 
 // ---------- son : progression musicale, paliers de trésorerie, niveau d'alerte ----------
@@ -3269,7 +3274,7 @@ function fxV6(e){const t=e.type,lv=+e.lvl||0;
  return false}
 
 // ---------- v6 · phase 3 : courrier de la compagnie, campagnes de saison, calendrier, plans d'extension, licences ----------
-const EXTI={piste:'runway',minibus:'bus',accueil:'desk',affiche:'poster',vip:'sofa',secours:'cross',atelier:'wrench',briefing:'clip',bureau:'case',nuit:'moon'};
+const EXTI={piste:'runway',minibus:'bus',accueil:'desk',billet:'ticket',escale:'cap',allee:'flower',affiche:'poster',vip:'sofa',secours:'cross',atelier:'wrench',briefing:'clip',bureau:'case',nuit:'moon'};
 const PROGI={ev:'star',deco:'flower',sar:'cross',crew:'wings',liv:'heli',mech:'flag',bonus:'mail'};
 const HRS='<svg class="hr" viewBox="0 0 24 24" aria-hidden="true"><circle class="bg" cx="12" cy="12" r="9"/><circle class="fg" cx="12" cy="12" r="9"/></svg>';
 const jours=n=>{n=Math.max(0,Math.round(+n||0));return n===0?'aujourd\'hui':n===1?'demain':'dans '+n+' jours'};
@@ -3447,8 +3452,9 @@ function u7Box(tgt){let L;try{L=G.layout(W,B())}catch(e){return null}if(!L)retur
  if((k==='heli'||k==='mx')&&row)return{x:row.padX,y:row.padY,r:30,round:1};
  if(k==='line'&&row)return RC(row.btn);
  if(k==='open'&&row)return RC(row.open);
- if(k==='chef'||k==='boost'){if(v==='s'||v==='bus')return (G.CFG&&G.CFG.noBus)?null:C2(L.shuttle&&L.shuttle.mgr);if(v==='t'||v==='terminal')return C2(L.term&&L.term.mgr);return C2(row&&row.mgr)}
+ if(k==='chef'||k==='boost'){if(v==='s'||v==='bus')return (G.CFG&&G.CFG.noBus)?null:C2(L.shuttle&&L.shuttle.mgr);if(v==='t'||v==='terminal')return u74NT()?null:C2(L.term&&L.term.mgr);return C2(row&&row.mgr)}
  if(k==='shuttle'||k==='bus')return (G.CFG&&G.CFG.noBus)?null:SH();
+ if(k==='terminal'&&u74NT())return null;
  if(k==='terminal'){const t=L.terminal;if(t&&isFinite(+t.x)&&isFinite(+t.y))return isFinite(+t.w)?RC(t,4):{x:+t.x,y:+t.y,r:40,round:1};const b=L.term&&L.term.btn;return b?{x:b.x-70,y:b.y-10,r:40,round:1}:null}
  return null}
 let u7HaloK='',u7TgEl=null;
@@ -3467,8 +3473,8 @@ function u7Lst(a,ic,cls=''){a=u7arr(a).map(u7txt).filter(Boolean);return a.lengt
 function u7Pres(b){const pv=u7g('presPreview',S.cur)||{},ex=u7g('presExplain',S.cur),E=ex&&typeof ex==='object'?ex:{},pc=G.presCost(b),ok=b.cash>=pc,nm=G.BASES[b.k].n,pct=Math.min(100,Math.floor(b.cash/pc*100));
  const mulT=u7txt(E.mulTxt||pv.mulTxt)||presMulT(b.pres+1),tot=E.mulTot!=null?E.mulTot:pv.mulTot;
  const gain=u7arr(E.gain||E.win||E.perks).length?(E.gain||E.win||E.perks):u7arr(pv.perks).length?pv.perks:['Revenus de la base '+mulT,'Une base plus grande, visible sur la piste'];
- const st=+pv.start||1,reset=u7arr(E.reset||E.lose).length?(E.reset||E.lose):[((G.CFG&&G.CFG.noBus)?'Niveaux des lignes et de l\'accueil de ':'Niveaux des lignes, du minibus et de l\'accueil de ')+nm,'Caisse de la base (elle repart à zéro)',st>1?st+' lignes rouvertes d\'office, au niveau 1':'Les lignes se rouvrent une à une, plus vite qu\'avant'];
- const keep=u7arr(E.keep).length?E.keep:[(G.CFG&&G.CFG.noBus)?'Les chefs de l\'accueil et de la ligne 1':'Les chefs du minibus, de l\'accueil et de la ligne 1','Les plans d\'extension, l\'équipage et les livrées','Les autres bases, les lingots et ton rang'];
+ const st=+pv.start||1,reset=u7arr(E.reset||E.lose).length?(E.reset||E.lose):[(u74NT()?'Niveaux des lignes de ':(G.CFG&&G.CFG.noBus)?'Niveaux des lignes et de l\'accueil de ':'Niveaux des lignes, du minibus et de l\'accueil de ')+nm,'Caisse de la base (elle repart à zéro)',st>1?st+' lignes rouvertes d\'office, au niveau 1':'Les lignes se rouvrent une à une, plus vite qu\'avant'];
+ const keep=u7arr(E.keep).length?E.keep:[u74NT()?'Le chef de la ligne 1':(G.CFG&&G.CFG.noBus)?'Les chefs de l\'accueil et de la ligne 1':'Les chefs du minibus, de l\'accueil et de la ligne 1','Les plans d\'extension, l\'équipage et les livrées','Les autres bases, les lingots et ton rang'];
  let when=E.when!=null?E.when:E.moment;let wOk=ok,wTxt='';
  if(when&&typeof when==='object'){wOk=when.ok!=null?!!when.ok:ok;wTxt=u7txt(when.txt||when.n)}else if(when)wTxt=u7txt(when);
  if(!wTxt){const inc=+pv.inc||0,left=pc-b.cash,eta=inc>0?left/inc:-1;
@@ -3577,7 +3583,7 @@ function u7PostTop(){let h='';const ss=u7g('storyState');
    if(!av.length)h+=`<p class="d-nt">${qs.next&&qs.next.n?'Prochaine mission : « '+u7q(qs.next.n)+' »'+(+qs.next.inDays>0?' dans '+plur(+qs.next.inDays,'jour'):'')+'.':'Pas de mission pour l\'instant.'}</p>`}}
  const rg=u7g('regState');
  if(Array.isArray(rg)&&rg.some(r=>r.have)){const cur=u7g('regCur'),hv=rg.filter(r=>r.have);h+=DSEC('F','Clientes et clients fidèles',fmt(hv.length)+' / '+fmt(rg.length));
-  if(cur&&cur.id){const r=rg.find(x=>x.id===cur.id)||cur;h+=`<div class="u7-c ink"><div class="u7-row"><div class="f"><b>${u7q(r.n)} attend à l'accueil</b><small>Vol vers ${u7q(cur.dest||r.dest||'')}${+cur.left>0?' · encore '+LV(fmtT(+cur.left)):''}</small></div><button class="u7-b" data-u7reg="${u7q(cur.id)}">Accueillir</button></div></div>`}
+  if(cur&&cur.id){const r=rg.find(x=>x.id===cur.id)||cur;h+=`<div class="u7-c ink"><div class="u7-row"><div class="f"><b>${u7q(r.n)} attend ${u74NT()?'sur l\'aire':'à l\'accueil'}</b><small>Vol vers ${u7q(cur.dest||r.dest||'')}${+cur.left>0?' · encore '+LV(fmtT(+cur.left)):''}</small></div><button class="u7-b" data-u7reg="${u7q(cur.id)}">Accueillir</button></div></div>`}
   h+=hv.map(r=>`<div class="u7-c"><div class="u7-row"><div class="f"><b>${u7q(r.n)}</b><small>${u7q(r.dest)} · ${u7q(r.moodN)}${+r.visits>0?' · '+plur(+r.visits,'visite'):''}</small></div></div>${u7Bar('reg'+r.id,(+r.mood||0)/100)}${u7arr(r.revs).slice(-1).map(t=>`<small>« ${u7q(t)} »</small>`).join('')}</div>`).join('')}
  return h}
 
@@ -3761,6 +3767,7 @@ $('sheet').addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dat
 // ---------- FX v7 : son + retour visuel gradué (jamais de fenêtre) ----------
 function fxV7(e){const t=e.type,lv=+e.lvl||0;
  if(t==='v72')return u72Fx(e);
+ if(t==='v74')return u74Fx(e);
  switch(t){
  case'tuto':goalHtml='';if(e.ph==='done'){u7au('tutorial','fin');feel(3);toast('Tutoriel terminé · bienvenue dans la famille',{ic:'star',ing:+e.ing||0,lv:3,pri:3})}else{u7au('tutorial',+e.n||0);pulse($('goal'),'pop')}return true;
  case'meet':au('crew',e.id,{lvl:0});feel(2);toast('Rencontre · '+u7txt(e.n)+(e.job?', '+lc(e.job):''),{ic:'wings',lv:2,pri:2});return true;
@@ -3775,7 +3782,7 @@ function fxV7(e){const t=e.type,lv=+e.lvl||0;
  case'story':{lastSheet='';u7au('story',e.emo?'tender':e.kind==='scene'?'chapter':'letter',{id:e.who});feel(e.emo?3:2,{el:document.querySelector('#nav [data-nav=ach]')});toast((e.kind==='scene'?'Une scène':'Une lettre')+' de '+u7txt(e.whoN||e.who)+' · Carnet › Courrier',{ic:'mail',lv:2,pri:2});return true}
  case'storyRw':lastSheet='';return true;
  case'quest':{lastSheet='';const ph=e.ph;if(ph==='offer'){sndOr('notify');toast('Mission proposée · '+u7txt(e.n)+' (Carnet › Courrier)',{ic:'flag',lv:2,pri:2})}else if(ph==='start'){u7au('mission','start');toast('Mission · '+u7txt(e.n),{ic:'flag',lv:2})}else if(ph==='step'){u7au('mission','step',{step:+e.step||1});toast(u7txt(e.n)+' · '+u7txt(e.txt||'étape franchie'),{ic:'check',lv:1})}else if(ph==='done'){u7au('mission','done');feel(4,{ban:u7txt(e.n)});toast('Mission accomplie · '+u7txt(e.n)+(e.rw?' · '+u7txt(typeof e.rw==='string'?e.rw:''):''),{ic:'star',lv:4,pri:3})}return true}
- case'regular':{lastSheet='';const ph=e.ph;if(ph==='new'){au('regular',e.id);toast('Nouvelle habituée · '+u7txt(e.n),{ic:'star',lv:2})}else if(ph==='arrive'){u7au('regular',e.id);toast(u7txt(e.n)+' arrive à l\'accueil · touche pour l\'accueillir',{ic:'star',lv:1})}else if(ph==='review'){au('achievement',1);feel(2);toast(u7txt(e.n)+' · « '+u7txt(e.txt)+' »',{ic:'star',ing:+e.ing||0,lv:2,pri:2})}return true}
+ case'regular':{lastSheet='';const ph=e.ph;if(ph==='new'){au('regular',e.id);toast('Nouvelle habituée · '+u7txt(e.n),{ic:'star',lv:2})}else if(ph==='arrive'){u7au('regular',e.id);toast(u7txt(e.n)+(u74NT()?' arrive sur la base':' arrive à l\'accueil')+' · touche pour l\'accueillir',{ic:'star',lv:1})}else if(ph==='review'){au('achievement',1);feel(2);toast(u7txt(e.n)+' · « '+u7txt(e.txt)+' »',{ic:'star',ing:+e.ing||0,lv:2,pri:2})}return true}
  case'post':sndOr('notify');toast('Carte postale · '+u7txt(e.n),{ic:'mail',lv:1});lastSheet='';return true;
  case'postPack':au('achievement',1);toast(plur(+e.n||1,'carte postale')+' dans ta boîte aux lettres',{ic:'mail',lv:2});lastSheet='';return true;
  case'cat':if(e.ph==='bond'){feel(2);toast(u7txt(e.txt||'Biscotte t\'adore'),{ic:'star',lv:2})}return true;
@@ -3801,9 +3808,10 @@ function fxV7(e){const t=e.type,lv=+e.lvl||0;
 
 // position d'un membre d'équipage dans le décor (crewAt) pour le « +XP » flottant
 function u7CrewXY(id,i0){let L;try{L=G.layout(W,B())}catch(e){return null}const a=u7arr(u7g('crewAt',S.cur)),c=a.find(x=>x.id===id),post=c?c.post:'cabin',i=c&&isFinite(+c.i)?+c.i:+i0;
- const row=isFinite(i)&&i>=0&&i<MXK?L.rows[i]:null;
+ const row=isFinite(i)&&i>=0&&i<MXK?L.rows[i]:null;{const q=u74CrewQ(id);if(q)return{x:q.x+q.w/2,y:q.y}}
  if((post==='cabin'||post==='pad'||post==='hangar')&&row)return{x:row.padX,y:row.padY-34};
  if(!(G.CFG&&G.CFG.noBus)&&(post==='bus'||i===MXK)){const p=L.shPad;return p?{x:p.x,y:p.y-34}:null}
+ if(u74NT()){const r0=L.rows[isFinite(i)&&L.rows[i]?i:0];return r0?{x:r0.padX,y:r0.padY-34}:null}
  const t=L.term&&L.term.btn;return t?{x:t.x-60,y:t.y-40}:null}
 // ---------- tick v7.1 (toutes les 0,25 s, depuis la boucle) ----------
 function u7Tick(){u7MuSync();u72Tick();if(sel){u7MixPaint();u7Bars()}}
@@ -3831,8 +3839,11 @@ function u72GoalPost(g){const on=!!(g&&g.kind==='tuto'&&u72New());
  if(on&&el){// la consigne ne descend jamais sur les commandes de l'accueil (cabine Niv., cheffe) : texte resserré si besoin
   const b=el.querySelector('.tx b'),key=g.label+'|'+innerWidth+'|'+innerHeight;
   if(b&&key!==u72FitK){u72FitK=key;b.style.fontSize='';b.style.lineHeight='';let L=null;try{L=G.layout(W,B())}catch(e){}
-   const lim=WT+(L&&L.term&&L.term.btn?Math.min(L.term.btn.y,L.term.mgr?L.term.mgr.cy-L.term.mgr.r:1e9):192)-4;let fs=12.5;
-   for(let k=0;k<6&&el.getBoundingClientRect().bottom>lim&&fs>10.5;k++){fs-=.5;b.style.fontSize=fs+'px';b.style.lineHeight=Math.round(fs*1.25)+'px'}}}
+   const lim=WT+(u74NT()&&L&&L.rows&&L.rows[0]?u74Lim(L,g.tgt):L&&L.term&&L.term.btn?Math.min(L.term.btn.y,L.term.mgr?L.term.mgr.cy-L.term.mgr.r:1e9):192)-4;let fs=12.5;
+   const bot=()=>u74NT()?el.offsetTop+el.offsetHeight:el.getBoundingClientRect().bottom;el.classList.remove('u74tight');
+   for(let k=0;k<6&&bot()>lim&&fs>10.5;k++){fs-=.5;b.style.fontSize=fs+'px';b.style.lineHeight=Math.round(fs*1.25)+'px'}
+   if(u74NT()&&bot()>lim){el.classList.add('u74tight');fs=12.5;b.style.fontSize='';b.style.lineHeight='';for(let k=0;k<6&&bot()>lim&&fs>10.5;k++){fs-=.5;b.style.fontSize=fs+'px';b.style.lineHeight=Math.round(fs*1.25)+'px'}}
+   u74LimV=lim;if(!el.offsetHeight)u72FitK=''}}
  const sk=$('tutoSkip');if(sk){const d=u7f('tutoSkip')?'':'none';if(sk.style.display!==d)sk.style.display=d;
   if(on&&el){const t=Math.round(el.getBoundingClientRect().bottom+4)+'px';if(sk.style.top!==t)sk.style.top=t}}
  if(!on)return;const w=document.querySelector('#goal .who');if(!w||!g.whoId||!R||typeof R.portrait!=='function')return;
@@ -3842,7 +3853,7 @@ $('tutoSkip').addEventListener('click',e=>{e.stopPropagation();let r=false;try{r
  goalHtml='';u7GC=null;u72GoalPost(null);u7Halo(null);if(r!==false)toast('Tutoriel passé · bon vol !',{ic:'check'});save()});
 // cible du tutoriel dans le décor : un membre d'équipage (Léa, Camille) là où il se tient
 function u72Box(tgt){const[k,v]=u7txt(tgt).split(':');if(k!=='crew'||!v)return null;
- const a=u7arr(u7g('crewAt',S.cur));if(!a.some(x=>x&&x.id===v))return null;const p=u7CrewXY(v);return p?{x:p.x,y:p.y+30,r:28,round:1}:null}
+ const a=u7arr(u7g('crewAt',S.cur));if(!a.some(x=>x&&x.id===v))return null;const q=u74CrewQ(v);if(q)return{x:q.x+q.w/2,y:q.y+q.h/2,r:26,round:1};const p=u7CrewXY(v);return p?{x:p.x,y:p.y+30,r:28,round:1}:null}
 // FX v7.2 : le minibus prend sa retraite (argent rendu en caisse), une seule fois
 function u72Fx(e){const r=u7arr(e.refund).map(x=>+x||0),t=r.reduce((a,x)=>a+x,0);lastSheet='';
  if(t>0)toast('Le minibus a pris sa retraite · '+eur(t)+' rendus en caisse',{ic:'coin',lv:2,pri:2});else toast('Le minibus a pris sa retraite · les passagers vont à pied à l\'accueil',{ic:'desk',lv:1});return true}
@@ -3851,8 +3862,32 @@ let u72Sc='';
 function u72Tick(){
  // l'argent et le revenu, écrits dans le ciel, ne sont jamais rognés (la pastille du contrat change de largeur)
  {const mb=$('mny'),bx=mb&&mb.parentNode;if(bx&&bx.scrollWidth>bx.clientWidth+.5)fitBox(mb,bx,25,11);const r=$('rate');if(r&&r.parentNode&&r.parentNode.parentNode){const p=r.parentNode.parentNode;if(p.scrollWidth>p.clientWidth+.5){rateL=-1;rateFit()}}}
+ u74FitTick();
+ // « Passer » reste juste sous la carte de Camille (la carte change de hauteur : portrait, texte, animation d'entrée)
+ {const sk=$('tutoSkip'),g=$('goal');if(sk&&g&&document.body.classList.contains('u72tuto')&&g.offsetHeight){const t=Math.round(g.offsetTop+g.offsetHeight+4)+'px';if(sk.style.top!==t)sk.style.top=t}}
  const k=nkOf(S.cur),n=k==null?'':k>.5?'nt':k>.05?'tw':'',key=S.cur+':'+n;if(key===u72Sc)return;u72Sc=key;
  const bd=document.body;bd.dataset.base=String(S.cur);bd.classList.toggle('nt',n==='nt');bd.classList.toggle('tw',n==='tw')}
+
+// =====================================================================================================
+// v7.4 · sans Accueil passagers ni allée (HTG.CFG.noTerm) : plus aucune commande, fiche ni texte de l'accueil,
+// les lignes encaissent directement ; remboursement annoncé une seule fois (FX v74). Tout est testé avant usage.
+// =====================================================================================================
+function u74NT(){try{return!!(G&&G.CFG&&G.CFG.noTerm)}catch(e){return false}}
+// haut des commandes de la 1re ligne (cabine Niv., chef, nom peint, étiquette de visite, hélico posé) : la consigne reste au-dessus
+// (l'hélico posé et son rotor ~36 px au-dessus de l'aire ; quand l'hélico de la 1re ligne est la cible, la bulle « Touche » de l'art monte jusqu'à y + 31)
+function u74Lim(L,tgt){const r=L.rows[0],v=[];if(r.btn)v.push(+r.btn.y);if(r.mgr)v.push(+r.mgr.cy-(+r.mgr.r||15));if(r.info)v.push(+r.info.y);if(r.mx)v.push(+r.mx.y);if(isFinite(+r.padY))v.push(+r.padY-36);
+ if(/^heli:0$/.test(String(tgt||''))&&isFinite(+r.y))v.push(+r.y+29);
+ const m=Math.min(...v.filter(x=>isFinite(x)));return isFinite(m)?m:192}
+// figure d'équipage dessinée (HTR.pickList, coordonnées écran) → coordonnées monde ; seulement sans accueil
+function u74CrewQ(id){if(!u74NT()||!R||typeof R.pickList!=='function'||!id)return null;try{const q=R.pickList().find(o=>o&&o.id===id&&isFinite(+o.x)&&isFinite(+o.y)&&+o.w<60);
+ return q?{x:+q.x,y:+q.y+world.scrollTop,w:+q.w,h:+q.h}:null}catch(e){return null}}
+let u74Shown=0,u74LimV=0,u74FitN=0,u74FitL='';
+// la consigne est remesurée si elle descend sous sa limite (polices chargées après coup, carte affichée en retard) : 3 essais par consigne
+function u74FitTick(){if(!u74NT()||!u74LimV||!document.body.classList.contains('u72tuto')||!u7G)return;const el=$('goal');if(!el||!el.offsetHeight)return;
+ if(u74FitL!==u7G.label){u74FitL=u7G.label;u74FitN=0}if(el.offsetTop+el.offsetHeight>u74LimV+.5&&u74FitN<3){u74FitN++;u72FitK='';u72GoalPost(u7G)}}
+function u74Fx(e){const r=u7arr(e&&e.refund).map(x=>+x||0),t=r.reduce((a,x)=>a+x,0);lastSheet='';
+ // une partie neuve (rien d'investi dans l'accueil) n'a rien à apprendre ; sinon une seule annonce, même si le FX revient
+ if(t>0&&!u74Shown){u74Shown=1;toast('L\'accueil a fermé ses portes · '+eur(t)+' rendus en caisse',{ic:'coin',lv:2,pri:2})}return true}
 
 // ---------- boucle ----------
 const events=[];let eCur=-1,eLast=0,ema=0,clock=0,lt=performance.now()/1000,acc=0,pAcc=0,shown=0,lastCur=-1;

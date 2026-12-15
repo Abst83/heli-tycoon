@@ -11,6 +11,11 @@ let DPR = 1, errLogged = false, depth = 0;
    ni de marquage « BUS » : une allée piétonne à tapis roulant mène les passagers débarqués jusqu'à l'Accueil, et la place libérée
    sert au décor (jardins, équipage au repos, chariots à bagages). Avec un ancien moteur (noBus absent), le rendu v7.1 est intact. */
 let NOBUS = false;
+/* v7.4 : sans Accueil passagers ni allée (HTG.CFG.noTerm === true ou layout().noTerm, relu à chaque image). Le haut du monde devient le ciel
+   de la base (dégradé, nuages en couches, soleil ou lune, étoiles, horizon lointain propre à chaque base), les lignes occupent toute la largeur
+   avec un décor naturel continu à gauche, les passagers débarqués s'éloignent à pied par un sentier, la recette d'une rotation s'envole vers
+   l'argent écrit dans le ciel. Avec un moteur v7.2/v7.3 (noTerm absent), le rendu précédent est intact. */
+let NOTERM = false;
 /* bandes calmes réservées à l'interface dans le décor (px CSS, bord de l'écran) : en haut l'argent écrit dans le ciel,
    en bas les entrées-objets en HTML. Aucun texte canvas (gains flottants, étiquettes, bulles) n'y est posé. */
 const SAFE = { top: 70, bottom: 70 };
@@ -699,7 +704,7 @@ const LM = {
 const PM = 8; // marge verticale du calque lointain (parallaxe)
 let padRec = null; const rowPad = [];
 let cacheKey = '', rowCache = [], rowAnim = [], headCache = null, cloudSpr = null, spr = new Map(), lockCache = null;
-function resetCaches(key) { if (typeof lvSpr !== "undefined") lvSpr.clear(); vigO = null; cacheKey = key; rowCache = []; rowAnim = []; headCache = null; spr.clear(); cloudSpr = null; lockCache = null; btnCache.clear(); pillCache.clear(); }
+function resetCaches(key) { skyCache = null; if (typeof lvSpr !== "undefined") lvSpr.clear(); vigO = null; cacheKey = key; rowCache = []; rowAnim = []; headCache = null; spr.clear(); cloudSpr = null; lockCache = null; btnCache.clear(); pillCache.clear(); }
 
 function softCloud(c, x, y, s, a) {
   c.fillStyle = 'rgba(255,255,255,' + a + ')';
@@ -728,7 +733,8 @@ function buildFar(W, th, P, i, R) {
   { const g = c.createLinearGradient(0, -PM, 0, GY + 4); g.addColorStop(0, mix(P.sky[0], P.sky[1], 0.15 + tint)); g.addColorStop(0.6, mix(P.sky[1], P.sky[2], 0.5)); g.addColorStop(1, P.sky[3]); c.fillStyle = g; c.fillRect(0, -PM, W, RH + 2 * PM); }
   // lueur du soleil couchant (hors champ à gauche) qui baigne le ciel de la ligne
   c.fillStyle = rg(c, -30, GY - 10, W * 0.6, [hexA(P.sun, 0.22), hexA(P.sun, 0.06), hexA(P.sun, 0)]); c.fillRect(0, -PM, W, RH + 2 * PM);
-  c.fillStyle = vgrad(c, GY - 22, GY + 2, [hexA(P.sky[3], 0), hexA(mix(P.sky[3], '#ffffff', 0.3), 0.35)]); c.fillRect(0, GY - 22, W, 24); }
+  c.fillStyle = vgrad(c, GY - 22, GY + 2, [hexA(P.sky[3], 0), hexA(mix(P.sky[3], '#ffffff', 0.3), 0.35)]); c.fillRect(0, GY - 22, W, 24);
+  if (NOTERM && i === 0) { const hc = ntHaze(P); c.fillStyle = vgrad(c, -PM, 30, [hc, hexA(hc, 0.45), hexA(hc, 0)]); c.fillRect(0, -PM, W, 30 + PM); } } // raccord avec la brume du bas du ciel
   { const nc = 1 + (R() < 0.6 ? 1 : 0); for (let k = 0; k < nc; k++) goldCloud(c, 120 + R() * (W - 190), 16 + R() * 16, 0.42 + R() * 0.28, R, NSKY ? 0.5 : 1, hzC);
     c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineCap = 'round'; for (let k = 0; k < 2; k++) { const cx = R() * W, cy = 8 + R() * 16, L = 30 + R() * 50; c.lineWidth = 0.8 + R(); c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + L * 0.5, cy - 3, cx + L, cy + 1); c.stroke(); } }
   const hz = P.kind === 'coast' || P.kind === 'ocean' ? 64 : GY;
@@ -858,7 +864,8 @@ function buildRow(W, th, P, i, nm) {
   // voie de service du minibus + arrêt devant l'hélisurface
   const g = rowGeo(i);
   if (P.kind !== 'ocean') { const g0 = rowGeo(i), vx0 = g0.px + 40, vx1 = Math.min(g0.bt.x - 6, W - 130, P.kind === 'coast' ? 214 : W); if (vx1 - vx0 > 14) backVeg(c, th, P, rng(i * 71 + THK.indexOf(th) * 5 + 3), vx0, vx1); }
-  if (NOBUS) nbRowStatic(c, P, R, i, g, th);
+  if (NOTERM) ntRowStatic(c, P, rng(i * 89 + THK.indexOf(th) * 7 + 5), i, g, th);
+  else if (NOBUS) nbRowStatic(c, P, R, i, g, th);
   else { shelterStatic(c, P, R, i); serviceRoad(c, 0, RH, 292 + i * RH, false); busStop(c); }
   // aire de l'hélisurface, nom peint, potelet de l'étiquette, cabine d'exploitation
   // destination d'abord : son eau et son décor ne recouvrent jamais l'aire, le nom peint ni la cabine
@@ -871,7 +878,7 @@ function buildRow(W, th, P, i, nm) {
   rowStage(c, g, W, th, P, i);
   // ombres longues des volumes de la ligne (abri, cabine) + lumière rasante sur le sol
   if (!NOBUS) longShadow(c, SHEL.x + 2, SHEL.gy + 0.5, SHEL.w - 2, SHEL.gy - SHEL.top, 0.16, 0.5);
-  c.fillStyle = vgrad(c, 0, 8, ['rgba(30,20,40,.22)', 'rgba(30,20,40,0)']); c.fillRect(0, 0, W, 8);
+  if (!(NOTERM && i === 0)) { c.fillStyle = vgrad(c, 0, 8, ['rgba(30,20,40,.22)', 'rgba(30,20,40,0)']); c.fillRect(0, 0, W, 8); }
   rowAnim[i] = A;
   gradeLayer(far, W, RH + 2 * PM, true); gradeLayer(o, W, RH, false);
   return o;
@@ -1775,6 +1782,193 @@ function nbHeadStatic(c, g, Lo, W, H, th, P, R, px0, ty) {
   }
   walkway(c, N, yL - 10, H, yL - 10, th, true);
 }
+/* ===================== v7.4 sans accueil : ciel de la base, décor naturel continu, passagers qui s'éloignent ===================== */
+function ntHz(Lo) { const s = Lo && Lo.sky, h = (Lo && Lo.head) || 132; return Math.round(clamp(s && +s.horizon > 0 ? +s.horizon : h - 28, 40, h - 8)); }
+function ntHaze(P) { return mix(P.sky[2], P.sky[3], 0.3); } // brume lumineuse du lointain (bas du ciel, haut de la 1re ligne)
+let skyCache = null, coinAll = -9, lastCoin = new Float32Array(10).fill(-9);
+// lointain propre à chaque base, posé sur l'horizon du ciel (coordonnées du calque, base des reliefs noyée dans la brume)
+function skyHorizon(c, W, th, P, R, hz, H, o) {
+  const hzc = ntHaze(P), A = mix(P.far2, hzc, 0.42), B = mix(P.far, hzc, 0.3), bot = H + 30, VLs = o.vl = [], BL = o.blink = [];
+  if (th === 'sea') { // Esterel et caps de la Riviera, villages perchés, phare sur la pointe
+    ridge(c, W, hz + 8, 20 + R() * 6, mix(A, '#b9879a', 0.12), hzc, R, false, bot);
+    VL = VLs; coastFar(c, W, hz + 14, P, R, 1, 1.05, false); coastFar(c, W, hz + 16, P, R, -1, 0.8, false); VL = null;
+    const lx = W * 0.86; c.fillStyle = '#f2eee6'; c.fillRect(lx - 1.2, hz + 2, 2.4, 9); c.fillStyle = '#d0453a'; c.fillRect(lx - 1.2, hz + 5, 2.4, 1.4); c.fillStyle = '#fff4c8'; c.fillRect(lx - 1.2, hz + 1, 2.4, 1.2); BL.push(lx, hz + 1.6, 1);
+  } else if (th === 'mount') { // Mont-Blanc et aiguilles enneigées, deux plans
+    ridge(c, W, hz + 4, 34 + R() * 8, A, hzc, R, true, bot);
+    ridge(c, W, hz + 16, 20 + R() * 6, B, hzc, R, true, bot);
+    for (let k = 0; k < 5; k++) { const x = 14 + R() * (W - 28), y = hz + 13 + R() * 6; c.fillStyle = mix('#f3ead8', hzc, 0.35); c.fillRect(x, y - 1.6, 2.2, 1.6); VLs.push(x + 1, y - 0.8); } // hameaux
+  } else if (th === 'city') { // ligne des tours de la ville, la grande aiguille, dunes au premier plan
+    ridge(c, W, hz + 18, 8 + R() * 4, mix(P.far2, hzc, 0.5), hzc, R, false, bot);
+    const tc = mix(mix('#7f9cb8', P.sky[2], 0.3), hzc, 0.25), x0 = W * 0.18, n = Math.round((W - x0) / 15);
+    for (let k = 0; k < n; k++) { const bx = x0 + k * 14 + R() * 6, bh = 10 + R() * 30 * (1 - Math.abs(k / n - 0.45)), bw = 6 + R() * 6, ty = hz + 12 - bh;
+      c.fillStyle = vgrad(c, ty, hz + 20, [mix(tc, '#ffe2b0', 0.22), tc]); c.fillRect(bx, ty, bw, bh + 20); c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(bx, ty, bw * 0.3, bh + 20);
+      for (let yy = ty + 2.5; yy < hz + 8; yy += 3.2) for (let xx = bx + 1.2; xx < bx + bw - 1; xx += 2.4) if (R() < 0.3) VLs.push(xx, yy);
+      if (bh > 26) BL.push(bx + bw / 2, ty - 0.5, 0); }
+    const nx = W * 0.7, nb = hz + 14; c.fillStyle = mix(tc, P.sky[1], 0.1);
+    poly(c, [nx - 6, nb, nx + 6, nb, nx + 3.4, nb - 30, nx + 1.6, nb - 50, nx + 0.5, nb - 66, nx - 0.5, nb - 66, nx - 1.6, nb - 50, nx - 3.4, nb - 30]); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.32)'; poly(c, [nx - 6, nb, nx - 2, nb, nx - 0.6, nb - 50, nx - 0.5, nb - 66, nx - 1.6, nb - 50, nx - 3.4, nb - 30]); c.fill();
+    for (let yy = nb - 60; yy < nb - 4; yy += 4) VLs.push(nx - 0.4 + (yy % 2), yy); BL.push(nx, nb - 66, 0);
+  } else if (th === 'north') { // mer du Nord au large : plateformes, éoliennes, navire de ravitaillement
+    c.fillStyle = vgrad(c, hz + 6, bot, [mix(P.water[1], hzc, 0.55), mix(P.water[0], hzc, 0.45)]); c.fillRect(0, hz + 6, W, bot - hz - 6);
+    c.fillStyle = hexA(mix(hzc, '#ffffff', 0.4), 0.7); c.fillRect(0, hz + 6, W, 0.9);
+    const rig = (x, s) => { const col = mix('#4a5866', hzc, 0.35), by = hz + 6;
+      c.fillStyle = col; for (const lx of [-9, -3, 3, 9]) c.fillRect(x + lx * s - 0.6, by - 8 * s, 1.2, 8 * s + 1); c.fillRect(x - 12 * s, by - 11 * s, 24 * s, 3 * s); c.fillRect(x - 10 * s, by - 15 * s, 13 * s, 4 * s);
+      poly(c, [x + 4 * s, by - 11 * s, x + 6 * s, by - 26 * s, x + 7 * s, by - 26 * s, x + 9 * s, by - 11 * s]); c.fill();
+      c.strokeStyle = col; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x - 12 * s, by - 10 * s); c.lineTo(x - 19 * s, by - 20 * s); c.stroke();
+      o.flare = o.flare || []; o.flare.push(x - 19 * s, by - 20 * s); BL.push(x + 6.5 * s, by - 26 * s, 0); for (let k = 0; k < 4; k++) VLs.push(x - 10 * s + k * 5 * s, by - 9.5 * s); };
+    rig(W * 0.22, 1); rig(W * 0.64, 0.75);
+    o.turb = []; for (let k = 0; k < 4; k++) { const x = W * 0.38 + k * 11, by = hz + 6, h = 16 - k * 0.8; c.fillStyle = mix('#e6ecf0', hzc, 0.45); c.fillRect(x - 0.4, by - h, 0.8, h); o.turb.push(x, by - h, 5.5 - k * 0.2); BL.push(x, by - h - 0.6, 0); }
+    { const x = W * 0.86, by = hz + 7, col = mix('#2f4858', hzc, 0.3); c.fillStyle = col; poly(c, [x - 14, by - 3, x + 12, by - 3, x + 9, by, x - 12, by]); c.fill(); c.fillRect(x + 4, by - 8, 6, 5); c.fillStyle = mix('#e0a800', hzc, 0.3); c.fillRect(x - 10, by - 5, 10, 2); VLs.push(x + 7, by - 6); }
+  } else if (th === 'south') { // Fitz Roy et Cerro Torre : aiguilles de granit, glaciers
+    ridge(c, W, hz + 16, 16 + R() * 6, B, hzc, R, true, bot);
+    const sp = (x, h, w) => { const col = mix(P.far, hzc, 0.22), by = hz + 14; c.fillStyle = col; c.beginPath(); c.moveTo(x - w, by);
+      const n = 5; for (let k = 0; k <= n; k++) { const u = k / n, px = x - w + u * 2 * w, py = by - h * (0.35 + 0.65 * Math.pow(Math.sin(u * PI), 3)) * (0.82 + 0.18 * Math.sin(k * 2.3 + x)); c.lineTo(px, py); if (k < n) c.lineTo(px + w / n, by - h * 0.32 * (0.7 + R() * 0.4)); }
+      c.lineTo(x + w, by); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.55)'; poly(c, [x - w * 0.5, by - h * 0.45, x - w * 0.15, by - h * 0.92, x + w * 0.05, by - h * 0.5]); c.fill(); };
+    sp(W * 0.3, 50, 22); sp(W * 0.55, 38, 16); sp(W * 0.8, 30, 14);
+    ridge(c, W, hz + 22, 8 + R() * 4, mix(B, P.ground, 0.25), hzc, R, false, bot);
+  } else { // Himalaya : géants enneigés, drapeaux de prières sur un col
+    ridge(c, W, hz + 2, 44 + R() * 8, A, hzc, R, true, bot);
+    ridge(c, W, hz + 18, 22 + R() * 6, B, hzc, R, true, bot);
+    const FL = ['#2f6fd4', '#f4f2ec', '#d1495b', '#3f9e55', '#e8c32a'], fx = W * 0.12; c.strokeStyle = mix('#3a3f46', hzc, 0.4); c.lineWidth = 0.5; c.beginPath(); c.moveTo(fx, hz + 10); c.quadraticCurveTo(fx + 20, hz + 16, fx + 42, hz + 12); c.stroke();
+    for (let k = 0; k < 9; k++) { const u = (k + 0.5) / 9, x = fx + u * 42, y = hz + 10 + 6 * 4 * u * (1 - u) * 0.9 + (12 - 10) * u; c.fillStyle = mix(FL[k % 5], hzc, 0.35); c.fillRect(x - 1, y, 2, 2.4); }
+  }
+}
+// ciel de la bande du haut (jour) ; NSKY : variante sans ciel ni soleil (la nuit est peinte dessous)
+function buildSky(W, th, P, Lo) {
+  const H = Lo.head, hz = ntHz(Lo), o = mk(W, H + 30), c = o.c, R = rng(THK.indexOf(th) * 37 + 11), hzc = ntHaze(P);
+  o.hz = hz; o.H = H;
+  if (!NSKY) {
+    c.fillStyle = vgrad(c, 0, H, [shade(P.sky[0], -0.04), mix(P.sky[0], P.sky[1], 0.55), mix(P.sky[1], P.sky[2], 0.72), hzc]); c.fillRect(0, 0, W, H + 30);
+    const sx = W * 0.15, sy = hz - 12; o.sun = [sx, sy];
+    c.fillStyle = rg(c, sx, sy, W * 0.75, [hexA(P.sun, 0.36), hexA(P.sun, 0.1), hexA(P.sun, 0)]); c.fillRect(0, 0, W, H + 30);
+    c.fillStyle = rg(c, sx, sy, 44, ['rgba(255,248,226,.9)', 'rgba(255,224,170,.42)', 'rgba(255,214,150,0)']); c.fillRect(sx - 50, sy - 50, 100, 100);
+    circ(c, sx, sy, 10.5); c.fillStyle = '#fff2d2'; c.fill(); circ(c, sx, sy, 8); c.fillStyle = '#fffbf1'; c.fill();
+  }
+  // cirrus d'altitude, puis petits cumulus voilés posés sur le lointain (les grands nuages dérivent, dessinés à part)
+  c.strokeStyle = 'rgba(255,255,255,' + (NSKY ? 0.12 : 0.3) + ')'; c.lineCap = 'round';
+  for (let k = 0; k < 4; k++) { const cx = R() * W, cy = 14 + R() * (hz - 50), L = 40 + R() * 60; c.lineWidth = 0.7 + R() * 1.2; c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + L * 0.5, cy - 2 - R() * 3, cx + L, cy + 1); c.stroke(); }
+  for (let k = 0; k < 3; k++) goldCloud(c, W * (0.32 + k * 0.27) + R() * 16, hz - 8 + R() * 6, 0.32 + R() * 0.12, R, NSKY ? 0.35 : 0.7, P.sky[2], mix('#ffffff', P.sun, 0.25));
+  skyHorizon(c, W, th, P, R, hz, H, o);
+  if (!NSKY) { c.fillStyle = vgrad(c, hz - 2, H, [hexA(hzc, 0), hexA(hzc, 0.3), hexA(hzc, 0.95)]); c.fillRect(0, hz - 2, W, H - hz + 2); c.fillStyle = hzc; c.fillRect(0, H, W, 30); }
+  punch(o.cv, 1.12, 1);
+  return o;
+}
+// couleur du bas du ciel de nuit (raccord avec le haut de la 1re ligne)
+function ntNightHz(u) { const s = clamp((u - 0.58) / 0.42, 0, 1); return mix(mix(LT.eve ? '#ec9f86' : '#f2aba6', '#2c3a6c', s), '#16214a', 0.25 * s); }
+function skyNightV(W, Lo, q, th, P) {
+  const sc = skyCache; if (!sc) return null;
+  let v = sc.nv; const ek = q * 2 + LT.eve; if (v && v.q === ek) return v;
+  const H = Lo.head, hz = sc.hz, Gr = gradeAt(q, LT.eve), k = NK;
+  if (!v) v = sc.nv = { q: -1, cv: null, bg: mk(W, H + 30), t: mk(W, H + 30) };
+  v.q = ek; v.cv = v.bg.cv;
+  let c;
+  if (q >= 12) {
+    if (!sc.ns) { NSKY = 1; try { sc.ns = buildSky(W, th, P, Lo); } finally { NSKY = 0; } }
+    gradeInto(v.t, sc.ns, W, H + 30, Gr, 0, hz - 10, H + 40, W * 0.12);
+    c = clearCv(v.bg); skyNight(c, W, 0, H + 30, H + 4, Gr.u, THK.indexOf(th) * 19 + 5, [W * 0.8, 62], 120); c.drawImage(v.t.cv, 0, 0, W, H + 30);
+    const nh = ntNightHz(Gr.u); c.fillStyle = vgrad(c, hz - 2, H, [hexA(nh, 0), hexA(nh, 0.55), hexA(nh, 0.97)]); c.fillRect(0, hz - 2, W, H - hz + 2); c.fillStyle = nh; c.fillRect(0, H, W, 30);
+  } else {
+    c = gradeInto(v.bg, sc, W, H + 30, Gr, 0, H * 8, H * 9, W * 0.12).c;
+    if (Gr.glow > 0.01) { c.globalCompositeOperation = 'screen'; c.fillStyle = rg(c, W * (LT.eve ? 0.12 : 0.88), hz, W * 0.8, [hexA(Gr.gc, 0.36 * Gr.glow), hexA(Gr.gc, 0.1 * Gr.glow), hexA(Gr.gc, 0)]); c.fillRect(0, 0, W, H + 30); c.globalCompositeOperation = 'source-over'; }
+  }
+  if (k > 0.01) { // fenêtres des villes et des villages, feux des plateformes
+    const vl = sc.vl || []; sv(c); c.globalCompositeOperation = 'lighter';
+    for (let s = 0; s < vl.length; s += 2) { if (th === 'city') { c.fillStyle = (s / 2) % 3 ? 'rgba(255,206,120,' + (0.8 * k) + ')' : 'rgba(200,230,255,' + (0.6 * k) + ')'; c.fillRect(vl[s] - 0.5, vl[s + 1] - 0.6, 1.1, 1.3); }
+      else { nDot(c, vl[s], vl[s + 1], (s / 2) % 3 ? '#ffc870' : '#fff0c8', 2.4, 0.8 * k); c.fillStyle = 'rgba(255,236,190,' + (0.9 * k) + ')'; c.fillRect(vl[s] - 0.45, vl[s + 1] - 0.45, 0.9, 0.9); } }
+    rs(c);
+  }
+  return v;
+}
+function drawSkyHead(c, Lo, W, th, P, sy, clock) {
+  if (!skyCache) skyCache = buildSky(W, th, P, Lo);
+  const H = Lo.head, hz = skyCache.hz, par = Math.round(Math.max(0, sy) * 0.22 * DPR) / DPR; // parallaxe : le ciel défile moins vite
+  const V = GQ > 0 ? skyNightV(W, Lo, GQ, th, P) : skyCache, cv = V ? V.cv : skyCache.cv;
+  if (par > 0) c.drawImage(cv, 0, 0, cv.width, Math.max(1, Math.round(DPR)), 0, 0, W, par + 1);
+  c.drawImage(cv, 0, par, W, H + 30);
+  sv(c); c.beginPath(); c.rect(0, 0, W, H); c.clip(); c.translate(0, par);
+  const nt = LT.star, k = NK;
+  // grands nuages qui dérivent lentement (trois plans) ; plus discrets sous l'argent écrit dans le ciel
+  const cs = tintOf(cloudSprite());
+  for (let q = 0; q < 4; q++) {
+    const s = 0.42 + (q % 3) * 0.2, sp = 1.6 + s * 4, span = W + 120, x = ((q * 151 + clock * sp) % span) - 100, y = 26 + ((q * 37) % Math.max(8, hz - 58));
+    const a = (y < 72 ? 0.5 : 0.75) * (0.75 + s * 0.3) * (1 - 0.55 * nt); if (a < 0.03) continue;
+    c.globalAlpha = a; c.drawImage(cs.cv, x, y, 90 * s, 36 * s);
+  }
+  c.globalAlpha = 1;
+  if (GQ < 12) for (let q = 0; q < 2; q++) { const x = ((clock * (10 + q * 4) + q * 210) % (W + 80)) - 40, y = hz - 26 + q * 9 + Math.sin(clock * 1.1 + q) * 3; birds(c, x, y, 2 + q, clock + q * 3, 1); }
+  // éoliennes au large (Mer du Nord), torchère des plateformes
+  if (skyCache.turb) { const T = skyCache.turb, col = GQ > 0 ? 'rgba(170,180,195,.6)' : 'rgba(240,244,247,.75)'; c.strokeStyle = col; c.lineWidth = 0.6;
+    for (let q = 0; q < T.length; q += 3) { const a0 = clock * 1.4 + q; c.beginPath(); for (let b = 0; b < 3; b++) { const a = a0 + b * TAU / 3; c.moveTo(T[q], T[q + 1]); c.lineTo(T[q] + Math.cos(a) * T[q + 2], T[q + 1] + Math.sin(a) * T[q + 2]); } c.stroke(); } }
+  if (skyCache.flare) { const F = skyCache.flare; for (let q = 0; q < F.length; q += 2) { const f = 0.75 + 0.25 * Math.sin(clock * 9 + q) * Math.sin(clock * 5.3); glowAt(c, '#ff9a3c', F[q], F[q + 1] - 1.5, 3.4 + 1.6 * k, (0.55 + 0.4 * k) * f); c.fillStyle = '#ffd27a'; ell(c, F[q], F[q + 1] - 1.4, 0.9, 1.6 * f); c.fill(); } }
+  // feux d'obstacle rouges qui clignotent (tours, aiguille, plateformes, phare)
+  if (k > 0.05) { const B = skyCache.blink || [], on = (clock * 0.8) % 1 < 0.5; for (let q = 0; q < B.length; q += 3) { if (B[q + 2]) { const f = (clock * 0.25 + q * 0.1) % 1; glowAt(c, '#fff2c0', B[q], B[q + 1], 7, k * (f < 0.12 ? 1 : 0.25)); } else if (on) glowAt(c, '#ff3b30', B[q], B[q + 1], 3.2, 0.9 * k); } }
+  // étoile filante, de loin en loin
+  if (nt > 0.5 && !REDUCED) { const per = 19, u = (clock % per) / 0.8; if (u < 1) { const n = Math.floor(clock / per), x0 = W * (0.3 + 0.5 * ((n * 0.618) % 1)), y0 = 16 + ((n * 23) % 30), x = x0 - u * 46, y = y0 + u * 18;
+    c.strokeStyle = 'rgba(230,238,255,' + (0.8 * (1 - u) * nt) + ')'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 16, y - 6); c.stroke(); } }
+  rs(c);
+}
+// bande gauche d'une ligne (ancienne allée) : décor naturel continu propre à la base, sentier par lequel les passagers s'éloignent
+function ntPath(c, ax, col, edge) {
+  const path = () => { c.beginPath(); c.moveTo(ax + 4, 90); c.bezierCurveTo(ax - 26, 89, ax - 40, 96, ax - 60, 97); c.bezierCurveTo(ax - 72, 98, ax - 82, 95, -4, 96); };
+  c.lineCap = 'round'; path(); c.strokeStyle = 'rgba(30,24,16,.16)'; c.lineWidth = 9; c.stroke();
+  path(); c.strokeStyle = col; c.lineWidth = 7; c.stroke();
+  path(); c.strokeStyle = edge; c.lineWidth = 2.2; c.stroke(); c.lineCap = 'butt';
+}
+function ntRowStatic(c, P, R, i, g, th) {
+  const ax = Math.round(g.inf.x + 4); if (ax < 24) return;
+  const v = i % 3, flw = th === 'city' ? '#f08ab0' : th === 'peak' ? '#e9b949' : th === 'south' ? '#f2c230' : th === 'mount' ? '#c79be8' : '#e2458f';
+  sv(c); c.beginPath(); c.rect(-2, 0, ax + 2, RH); c.clip();
+  if (th === 'north') { // la mer à gauche du pont : bord peint, garde-corps, échelle de coupée et vedette de relève amarrée
+    const top = GY - 4, de = ax - 16;
+    c.fillStyle = vgrad(c, top, RH, [mix(P.water[1], P.sky[3], 0.3), P.water[0], mix(P.water[0], P.water[1], 0.4)]); c.fillRect(-2, top, de + 2, RH - top);
+    waterDetail(c, 0, de, top, RH, R, -40);
+    c.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < 6; k++) { const yy = top + 8 + R() * (RH - top - 10), xx = R() * (de - 12); c.fillRect(xx, yy, 6 + R() * 8, 0.7); }
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(de, top, 6, RH - top); c.fillStyle = '#56616b'; c.fillRect(de + 1, top, 5, RH - top); c.fillStyle = '#e0a800'; for (let yy = top + 2; yy < RH; yy += 12) c.fillRect(de + 1, yy, 5, 6);
+    c.strokeStyle = '#d9a400'; c.lineWidth = 1; c.beginPath(); c.moveTo(de + 3, top - 6); c.lineTo(de + 3, RH); c.stroke(); c.fillStyle = '#c99a00'; for (let yy = top - 6; yy < RH; yy += 9) c.fillRect(de + 1.6, yy, 2.8, 1.4);
+    if (v !== 2) { const bx = 18, by = 104 + v * 8; c.fillStyle = 'rgba(255,255,255,.55)'; ell(c, bx + 2, by + 3, 22, 2); c.fill(); c.fillStyle = v ? '#2f4858' : '#b33a2e'; poly(c, [bx - 18, by - 4, bx + 20, by - 4, bx + 16, by + 2, bx - 15, by + 2]); c.fill();
+      c.fillStyle = '#eef2f5'; c.fillRect(bx - 4, by - 11, 13, 7); c.fillStyle = '#2b3a46'; c.fillRect(bx - 2, by - 9.6, 9, 2.4); c.fillStyle = '#e0a800'; c.fillRect(bx - 16, by - 6, 8, 2); c.strokeStyle = 'rgba(30,30,30,.5)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(bx + 18, by - 3); c.lineTo(de, by - 8); c.stroke(); }
+    else { for (let k = 0; k < 3; k++) { const x = 10 + k * 18, y = 108 + (k % 2) * 8; ell(c, x, y, 3.2, 1.3); c.fillStyle = k % 2 ? '#e0a800' : '#d3262e'; c.fill(); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(x - 0.4, y - 5, 0.8, 4); } } // bouées
+    rs(c); return;
+  }
+  const pc = th === 'city' ? '#e6c690' : th === 'mount' ? '#ddd2b6' : th === 'south' ? '#d6bd86' : th === 'peak' ? '#cbb99c' : '#eadbb8';
+  ntPath(c, ax, pc, hexA(shade(pc, 0.18), 0.7));
+  const st = () => { for (let k = 0; k < 9; k++) { const x = 4 + R() * (ax - 8), y = 96 + (R() - 0.5) * 3; c.fillStyle = 'rgba(90,70,50,.22)'; ell(c, x, y, 1.2 + R(), 0.6); c.fill(); } };
+  st(); if (i % 2 === 0) retroLamp(c, ax - 24, 100, 13);
+  const gr = th === 'city' ? '#b4a060' : th === 'peak' ? '#8a8f55' : th === 'south' ? '#a7a656' : P.grass;
+  for (let k = 0; k < 12; k++) tuft(c, R() * ax, 102 + R() * 24, shade(gr, -0.3));
+  if (th === 'sea') { // garrigue : pins parasols, cyprès, lentisques en fleurs, rochers
+    if (v === 0) { stonePine(c, 22, 86, 38, R); cypress(c, 64, 84, 22); shrub(c, 12, 118, 4, '#5e8f3e', flw, R); shrub(c, 56, 122, 3.4, '#4f8a45', '#ffffff', R); }
+    else if (v === 1) { cypress(c, 14, 86, 26); cypress(c, 24, 85, 20); stonePine(c, 58, 86, 32, R); shrub(c, 30, 116, 4.2, '#5e8f3e', flw, R); rock(c, [62, 124, 65, 118, 72, 117, 76, 124], shade(P.rock, -0.05)); }
+    else { stonePine(c, 40, 85, 36, R); shrub(c, 10, 120, 3.8, '#4f8a45', flw, R); shrub(c, 68, 116, 3.6, '#5e8f3e', '#f2c230', R); rock(c, [8, 108, 11, 103, 17, 102, 20, 108], shade(P.rock, -0.08)); }
+  } else if (th === 'mount') { // alpage : épicéas, rochers, fleurs, clôture de bois le long du sentier
+    pine(c, 18 + v * 6, 86, 34 - v * 3, mix(P.grass, '#1f4f33', 0.55), false); pine(c, 58 - v * 8, 84, 24, mix(P.grass, '#1f4f33', 0.5), false);
+    if (v !== 1) pine(c, 36, 83, 16, mix(P.grass, '#1f4f33', 0.45), false);
+    rock(c, [ax - 26, 124, ax - 22, 116, ax - 14, 115, ax - 10, 124], P.rock);
+    c.fillStyle = '#7a5a3c'; for (let x = 6; x < ax - 6; x += 14) { c.fillRect(x, 99, 1.4, 7); } c.fillRect(4, 101, ax - 10, 1); c.fillRect(4, 104, ax - 10, 0.8);
+    const fl = ['#ffffff', '#ffe066', '#c79be8', '#ff8aa0']; for (let k = 0; k < 24; k++) { c.fillStyle = fl[k % 4]; circ(c, R() * ax, 108 + R() * 18, 0.75); c.fill(); }
+  } else if (th === 'city') { // désert : dattiers, ghaf, dunes ridées
+    c.lineWidth = 0.8; for (let k = 0; k < 8; k++) { const yy = 104 + R() * 20, xx = R() * ax, L = 12 + R() * 18; c.strokeStyle = 'rgba(140,90,40,.2)'; c.beginPath(); c.moveTo(xx, yy); c.bezierCurveTo(xx + L * 0.3, yy - 2, xx + L * 0.6, yy + 2, xx + L, yy); c.stroke(); }
+    palm(c, 20 + v * 10, 86, 32 - v * 3, -3); if (v !== 2) palm(c, 60, 84, 22, 4); else shrub(c, 62, 84, 6, '#7d8a3c', null, R);
+    shrub(c, 14, 120, 3.4, '#8a9645', null, R); shrub(c, ax - 18, 122, 3, '#7d8a3c', flw, R);
+  } else if (th === 'south') { // steppe patagonne : lengas couchées par le vent, calafates, rochers
+    pine(c, 20 + v * 8, 86, 26, '#3f5f3a', false); shrub(c, 52, 84, 5, '#5a6b3a', '#f2c230', R); if (v !== 1) pine(c, 64, 85, 18, '#46603a', false);
+    shrub(c, 12, 118, 4, '#6b7440', '#f2c230', R); rock(c, [ax - 30, 124, ax - 26, 117, ax - 17, 116, ax - 13, 124], P.rock); shrub(c, 40, 124, 3, '#6b7440', null, R);
+  } else { // haute vallée : rochers, genévriers, chorten blanc et drapeaux de prières
+    rock(c, [6, 88, 10, 76, 22, 72, 30, 80, 32, 88], shade(P.rock, 0.05)); rock(c, [ax - 34, 124, ax - 28, 112, ax - 16, 110, ax - 10, 124], P.rock);
+    shrub(c, 44, 84, 4.6, '#5d6b3a', null, R); shrub(c, 16, 120, 4, '#6a7440', '#e9b949', R);
+    if (v === 1) { const x = 54; c.fillStyle = '#efe9dc'; c.fillRect(x - 6, 80, 12, 5); c.fillRect(x - 4, 74, 8, 6); poly(c, [x - 3, 74, x + 3, 74, x, 66]); c.fill(); c.fillStyle = '#c9a24a'; c.fillRect(x - 0.6, 62, 1.2, 4); c.fillStyle = 'rgba(60,50,40,.2)'; c.fillRect(x + 2, 74, 2, 11); }
+    else { const FL = ['#2f6fd4', '#f4f2ec', '#d1495b', '#3f9e55', '#e8c32a']; c.strokeStyle = '#4a4036'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(10, 72); c.lineTo(10, 88); c.moveTo(70, 70); c.lineTo(70, 86); c.stroke(); c.lineWidth = 0.4; c.beginPath(); c.moveTo(10, 72); c.quadraticCurveTo(40, 82, 70, 70); c.stroke();
+      for (let k = 0; k < 10; k++) { const u = (k + 0.5) / 10, x = 10 + u * 60, y = 72 + 2 * u * (1 - u) * 10 * 2 - u * 2; c.fillStyle = FL[k % 5]; c.fillRect(x - 1.4, y, 2.8, 3.4); } }
+  }
+  rs(c);
+}
+// équipage posté sur l'aire : patron·ne et agents d'escale supplémentaires (rang `slot`), au bord du sentier
+function ntRowAnim(c, row, clock) {
+  const i = row.i, y = row.y; let n = 0;
+  if (CW.boss && CW.bossI === i) { const bx = 66, by = y + 114; drawFig(c, CW.boss, 'idle', (clock / 4.2) % 1, 8, bx, by, PH, 1, 1.05); crewSeen(CW.boss, bx, by, 1.05); n++; }
+  const X = CW.padX[i]; if (X) for (let k = 0; k < X.length && n < 3; k++, n++) { const f = X[k], bx = 66 - n * 16, by = y + 116 + (n % 2) * 4; drawFig(c, f, 'idle', (clock / 3.8 + k * 0.3) % 1, 8, bx, by, PH, 1, 0.98); crewSeen(f, bx, by, 0.98); }
+}
 // voie de service : enrobé, lignes de rive blanches, tirets jaunes axiaux (calés sur le monde), bordures béton
 const RD0 = 40, RD1 = 84, LANE_D = 51, LANE_U = 73, BUS_G = 10;
 function serviceRoad(c, y0, y1, wy0, top) {
@@ -1868,9 +2062,9 @@ function hudTarget() {
     if (mnyEl) { const r = mnyEl.getBoundingClientRect(); if (r.width > 0) { hudX = r.left + Math.min(r.width * 0.5, 50); hudY = r.top + r.height / 2; } }
   } catch (_) { /* rien */ }
 }
-function flyCoin(sx, sy, delay) {
+function flyCoin(sx, sy, delay, small) {
   const f = fly[fNext]; fNext = (fNext + 1) % FMAX;
-  f.on = 1; f.sx = sx + (Math.random() - 0.5) * 30; f.sy = sy + (Math.random() - 0.5) * 16;
+  f.on = 1; f.sm = small ? 1 : 0; f.sx = sx + (Math.random() - 0.5) * 30; f.sy = sy + (Math.random() - 0.5) * 16;
   f.cx = sx - 30 - Math.random() * 90; f.cy = Math.min(sy, 200) - 70 - Math.random() * 70; f.t = -delay; f.d = 0.6 + Math.random() * 0.2;
 }
 const WMAX = 24, walkers = [];
@@ -1916,7 +2110,7 @@ function trackState(G, b, Lo) {
   const hidden = !!(sheetEl && sheetEl.classList.contains('open'));
   if (!hidden && sheetWas) { // la fiche vient de se fermer : on rejoue les rebonds
     for (let k = 0; k < 12; k++) if (pendPop[k]) {
-      const U = k < 10 ? Lo.rows[k] : k === 10 ? Lo.shuttle : Lo.term;
+      const U = k < 10 ? Lo.rows[k] : NOTERM ? null : k === 10 ? Lo.shuttle : Lo.term;
       if (U) { popT[k] = nowClock + 0.08; if (pendTier[k]) { tierT[k] = nowClock + 0.08; shake(4); } spark(U.btn.x + U.btn.w / 2, U.btn.y + U.btn.h / 2); }
       pendPop[k] = 0; pendTier[k] = 0;
     }
@@ -1950,7 +2144,7 @@ function trackState(G, b, Lo) {
     if (b.mr[i] && !prev.mr[i] && Lo.rows[i]) { hireT[i] = nowClock; burst(Lo.rows[i].mgr.cx, Lo.rows[i].mgr.cy, 'ring'); burst(Lo.rows[i].mgr.cx, Lo.rows[i].mgr.cy, 'confetti'); burst(Lo.rows[i].mgr.cx, Lo.rows[i].mgr.cy, 'sparkle'); }
     prev.rl[i] = L; prev.mr[i] = b.mr[i];
   }
-  const st = NOBUS ? [['t', b.tl, prev.tl, Lo.term, 11]] : [['s', b.sl, prev.sl, Lo.shuttle, 10], ['t', b.tl, prev.tl, Lo.term, 11]];
+  const st = NOTERM ? [] : NOBUS ? [['t', b.tl, prev.tl, Lo.term, 11]] : [['s', b.sl, prev.sl, Lo.shuttle, 10], ['t', b.tl, prev.tl, Lo.term, 11]];
   for (const [kind, L, P0, U, k] of st) {
     if (L > P0) {
       const up = stageTiers(G, kind, L) > stageTiers(G, kind, P0);
@@ -1959,7 +2153,7 @@ function trackState(G, b, Lo) {
     }
   }
   if (!NOBUS && b.ms && !prev.ms) { hireT[10] = nowClock; burst(Lo.shuttle.mgr.cx, Lo.shuttle.mgr.cy, 'ring'); burst(Lo.shuttle.mgr.cx, Lo.shuttle.mgr.cy, 'confetti'); burst(Lo.shuttle.mgr.cx, Lo.shuttle.mgr.cy, 'sparkle'); }
-  if (b.mt && !prev.mt) { hireT[11] = nowClock; burst(Lo.term.mgr.cx, Lo.term.mgr.cy, 'ring'); burst(Lo.term.mgr.cx, Lo.term.mgr.cy, 'confetti'); burst(Lo.term.mgr.cx, Lo.term.mgr.cy, 'sparkle'); }
+  if (b.mt && !prev.mt && !NOTERM) { hireT[11] = nowClock; burst(Lo.term.mgr.cx, Lo.term.mgr.cy, 'ring'); burst(Lo.term.mgr.cx, Lo.term.mgr.cy, 'confetti'); burst(Lo.term.mgr.cx, Lo.term.mgr.cy, 'sparkle'); }
   prev.sl = b.sl; prev.tl = b.tl; prev.ms = b.ms; prev.mt = b.mt;
 }
 function spark(x, y) { for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + Math.random() * 0.3, v = 70 + Math.random() * 60; addP(x, y, Math.cos(a) * v, Math.sin(a) * v, 0.45 + Math.random() * 0.2, 2, 0, 3 + Math.random() * 2.5); } }
@@ -1975,6 +2169,7 @@ function hitStage(x, y) {
     return -1;
   }
   if (!NOBUS && inC(Lo.shuttle.mgr)) return 110;
+  if (NOTERM) return -1;
   if (inC(Lo.term.mgr)) return 111;
   if (!NOBUS && inR(Lo.shuttle.btn, 8)) return 10;
   if (inR(Lo.term.btn, 8)) return 11;
@@ -2992,7 +3187,7 @@ function pick(x, y, world) {
   x = +x; y = +y; if (!(x === x) || !(y === y) || !PKlast.length) return null;
   const r = world === true ? pickAt(x, y) : pickAt(x, y + lastSY) || (world === false ? null : pickAt(x, y));
   if (r && r.kind === 'crew') { // prénom discret au toucher
-    let n = ''; for (const F of [CW.boss].concat(CW.pad, CW.mech, CW.cabin, CW.desk, [CW.hangar])) if (F && F.cid === r.id) { n = F.cn; break; }
+    let n = ''; for (const F of [CW.boss].concat(CW.pad, CW.mech, CW.cabin, CW.desk, [CW.hangar], ...CW.padX.filter(Boolean))) if (F && F.cid === r.id) { n = F.cn; break; }
     if (n) { TAG.id = r.id; TAG.n = n; TAG.t = nowClock; }
   }
   return r;
@@ -3418,6 +3613,13 @@ function xwDraw(c, row, padX) {
   const y = row.y, i = row.i, ax = padX - 32, bx = RD1 + 2, cx = RD0 - 2, sp = 24;
   for (let k = 0; k < XW.length; k++) {
     const w = XW[k]; if (!w.on || w.i !== i) continue;
+    if (NOTERM) { // v7.4 : ils quittent l'aire et s'éloignent par le sentier (ou par l'échelle de coupée vers la vedette, en mer du Nord)
+      const north = curTh === 'north', ex = north ? Math.round(rowGeo(i).inf.x) - 14 : -8, L = ax - ex, T = L / sp, t = nowClock - w.t0 - w.d;
+      if (t < 0) continue; if (t > T) { w.on = 0; continue; }
+      const d = t * sp, fx = ax - d, u = clamp(d / Math.max(1, L), 0, 1), p0 = Math.round(rowGeo(i).inf.x + 4), fy = y + (north ? lerp(86, 90, u) : fx >= p0 ? lerp(86, 90, clamp((ax - fx) / Math.max(1, ax - p0), 0, 1)) : fx > p0 - 60 ? 90 + 7 * sstep((p0 - fx) / 60) : 97 - Math.min(1, (p0 - 60 - fx) / 28));
+      const a = clamp(Math.min(t / 0.25, (T - t) / (north ? 0.5 : 0.35)), 0, 1);
+      qFig(paxOf(w.c % PAX.length), fx, fy, -1, (t * 1.6) % 1, a, 1 - 0.1 * u); continue;
+    }
     if (NOBUS) { // vers l'allée, puis sur le tapis roulant
       const N = nbX(rowGeo(i)), ex = N.ok ? N.bx + ((w.c % 3) - 1) * 3 : -12, L = ax - ex, T = L / sp, t = nowClock - w.t0 - w.d;
       if (t < 0) continue; if (t > T) { w.on = 0; if (N.ok) rideAdd(ex, y + 90, w.c); continue; }
@@ -4006,7 +4208,7 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   if (crewWave) drawFig(c, mz, 'marsh', (clock * 1.3 + i * 0.27) % 1, 8, padX + 40, y + 86, PH, 1);
   else drawFig(c, mz, 'rest', (clock / 4 + i * 0.31) % 1, 8, padX + 40, y + 86, PH, 1);
   xwDraw(c, row, padX);
-  if (NOBUS) nbRowAnim(c, row, clock);
+  if (NOTERM) ntRowAnim(c, row, clock); else if (NOBUS) nbRowAnim(c, row, clock);
   drawFigs(c);
   // chef de ligne, debout devant sa cabine (à la radio pendant le boost)
   if (b.mr[i]) chefDraw(c, row.mgr, 'r', i, 1, (b.bo['r' + i] || 0) > now, clock, -1);
@@ -4517,15 +4719,15 @@ function stepFly(c, dt) {
   for (let k = 0; k < FMAX; k++) {
     const f = fly[k]; if (!f.on) continue;
     f.t += dt; if (f.t < 0) continue;
-    const u = f.t / f.d; if (u >= 1) { f.on = 0; hudPulse = Math.min(1.4, hudPulse + 0.45); continue; }
+    const u = f.t / f.d; if (u >= 1) { f.on = 0; hudPulse = Math.min(f.sm ? 0.8 : 1.4, hudPulse + (f.sm ? 0.22 : 0.45)); continue; }
     const ex = hudX, ey = hudY; // accélère vers le HUD
     const x = bz(u, f.sx, f.cx, ex), y = bz(u, f.sy, f.cy, ey), u2 = Math.max(0, u - 0.09);
-    c.strokeStyle = 'rgba(255,230,120,.55)'; c.lineWidth = 3 * (1 - u * 0.5); c.lineCap = 'round'; c.beginPath(); c.moveTo(bz(u2, f.sx, f.cx, ex), bz(u2, f.sy, f.cy, ey)); c.lineTo(x, y); c.stroke();
-    const s = 6 * (1 - u * 0.4), w = Math.abs(Math.cos(f.t * 12 + k)) * s + 1;
+    c.strokeStyle = f.sm ? 'rgba(255,236,160,.28)' : 'rgba(255,230,120,.55)'; c.lineWidth = (f.sm ? 1.6 : 3) * (1 - u * 0.5); c.lineCap = 'round'; c.beginPath(); c.moveTo(bz(u2, f.sx, f.cx, ex), bz(u2, f.sy, f.cy, ey)); c.lineTo(x, y); c.stroke();
+    const s = (f.sm ? 4.2 : 6) * (1 - u * 0.4), w = Math.abs(Math.cos(f.t * 12 + k)) * s + 1; if (f.sm) c.globalAlpha = u < 0.15 ? u / 0.15 : 0.9;
     c.fillStyle = '#b86e00'; ell(c, x, y + 1.2, w, s); c.fill();
     c.fillStyle = '#ffc21a'; ell(c, x, y, w, s); c.fill();
     if (w > s * 0.5) { c.strokeStyle = 'rgba(184,110,0,.6)'; c.lineWidth = 0.9; ell(c, x, y, w * 0.62, s * 0.62); c.stroke(); }
-    c.fillStyle = '#fff6c4'; ell(c, x - w * 0.3, y - s * 0.32, w * 0.35, s * 0.3); c.fill();
+    c.fillStyle = '#fff6c4'; ell(c, x - w * 0.3, y - s * 0.32, w * 0.35, s * 0.3); c.fill(); c.globalAlpha = 1;
   }
 }
 // halo derrière le montant du HUD + petite pulsation du montant quand les pièces arrivent
@@ -4633,7 +4835,7 @@ function drawSar(c, o, G, S, b, Lo, now, clock, dt) {
   const C = (G.CFG && G.CFG.sar) || {}, W = o.W, st = cur.st, el = clock - SARV.at, rem = sarRem(cur, now);
   const pd = rowPad[cur.i] || { x: W - 46, y: LY, r: 13 };
   const gy = row.y + pd.y + 7, vx = clamp(pd.x - 46, W * 0.5, W - 74), hx = vx - 6, hy = row.y + 16;
-  const sx0 = NOBUS ? nbHead(Lo).wk1 + 36 : Lo.colX + 10, sy0 = NOBUS ? Lo.head - 56 : Lo.shPad.y - 26, sc = W < 360 ? 1.18 : 1.3; // appareil de secours plus grand que le trafic
+  const sx0 = NOTERM ? -30 : NOBUS ? nbHead(Lo).wk1 + 36 : Lo.colX + 10, sy0 = NOTERM ? Lo.head - 30 : NOBUS ? Lo.head - 56 : Lo.shPad.y - 26, sc = W < 360 ? 1.18 : 1.3; // appareil de secours plus grand que le trafic
   const P = TH[curTh] || TH.sea, lk = (LMK[curTh] || LMK.sea)[cur.i], mode = SNOWY[lk] ? 'snow' : WATERY[lk] ? 'spray' : P.kind === 'desert' ? 'sand' : 'dust';
   const prog = dur => clamp(rem != null ? 1 - rem / dur : el / dur, 0, 1);
   const sw = Math.sin(clock * 0.9) * 2.4, swy = Math.sin(clock * 1.3 + 1) * 1.4;
@@ -4741,7 +4943,7 @@ function sarArrow(c, W, H, sy, clock) {
   if (yS >= top - 10 && yS <= bot + 10) return;
   const up = yS < top, ay0 = up ? top : bot, pul = 0.5 + 0.5 * Math.sin(clock * 6);
   // pastille posée contre la voie du minibus (jamais sur une cabine) : place libre cherchée dans la grille de collision
-  const cx0 = NOBUS && lastLo ? nbHead(lastLo).bx : (lastLo && lastLo.colX) || 62, xs = [cx0, clamp(SARV.x, 24, W - 24), 24, W - 24, W / 2];
+  const cx0 = NOTERM ? 42 : NOBUS && lastLo ? nbHead(lastLo).bx : (lastLo && lastLo.colX) || 62, xs = [cx0, clamp(SARV.x, 24, W - 24), 24, W - 24, W / 2];
   let ax = -1, ay = ay0;
   for (let q = 0; q < xs.length * 3 && ax < 0; q++) { const xx = xs[q % xs.length], yy = ay0 + (up ? 1 : -1) * 22 * Math.floor(q / xs.length);
     if (!lbHit(xx - 17, yy - 17 + LBOY, 34, 34, 3)) { ax = xx; ay = yy; } }
@@ -5035,7 +5237,9 @@ function rowLit(i, W, th, P, q) {
   if (q >= 12) { // nuit : ciel peint (étoiles) derrière le lointain étalonné (ciel transparent, sans soleil)
     if (!rc.farN) { NSKY = 1; try { rc.farN = buildFar(W, th, P, i, rng(THK.indexOf(th) * 97 + i * 13 + 7)); punch(rc.farN.cv, 1.12, 1); } finally { NSKY = 0; } }
     const tmp = rc.farT || (rc.farT = mk(W, RH + 2 * PM)); gradeInto(tmp, rc.farN, W, RH + 2 * PM, Gr, 0, hz + PM, GY + 14 + PM, W * 0.1);
-    const c = clearCv(n.far); skyNight(c, W, 0, RH + 2 * PM, hz + PM, Gr.u, THK.indexOf(th) * 41 + i * 7 + 3, null, 16); c.drawImage(tmp.cv, 0, 0, W, RH + 2 * PM);
+    const c = clearCv(n.far); skyNight(c, W, 0, RH + 2 * PM, hz + PM, Gr.u, THK.indexOf(th) * 41 + i * 7 + 3, null, 16);
+    if (NOTERM && i === 0) { const nh = ntNightHz(Gr.u); c.fillStyle = vgrad(c, 0, PM + 40, [nh, hexA(nh, 0.5), hexA(nh, 0)]); c.fillRect(0, 0, W, PM + 40); }
+    c.drawImage(tmp.cv, 0, 0, W, RH + 2 * PM);
   } else gradeInto(n.far, rc.far, W, RH + 2 * PM, Gr, 0, hz + PM, GY + 14 + PM, W * 0.1);
   gradeInto(n.row, rc, W, RH, Gr, -PM, hz, GY + 18, W * 0.1);
   const c = clearCv(n.lit); if (k <= 0.01) return n;
@@ -5046,7 +5250,10 @@ function rowLit(i, W, th, P, q) {
   ringLights(c, px, py, 24 * 0.99, 12, '#3dff78', '#e6ffe9', 4.6, 0.62 * k, 0.3);
   ringLights(c, px, py, 24 * 0.6, 8, '#ffd84a', '#fff8d0', 3, 0.42 * k, 0.2);
   ringLights(c, pd.x, pd.y, pd.r * 1.02, 8, '#3dff78', '#e6ffe9', 3.6, 0.6 * k, 0.1);
-  if (NOBUS) { // allée : bornes lumineuses, tapis éclairé, lampadaire du jardin
+  if (NOTERM) { // sentier : lanterne basse au bord du chemin (une ligne sur deux), feux de pont en mer du Nord
+    if (curTh === 'north') { const de = Math.round(g.inf.x + 4) - 16; for (let yy = GY + 4; yy < RH - 4; yy += 18) nDot(c, de + 3, yy, '#ffb347', 3.4, 0.7 * k); }
+    else if (i % 2 === 0) { const lx = Math.round(g.inf.x + 4) - 24, ly = 85; nDot(c, lx, ly, '#ffd27a', 8, 0.75 * k); pool(c, lx + 2, 100, 18, 5, '#ffc77a', 0.32 * k); }
+  } else if (NOBUS) { // allée : bornes lumineuses, tapis éclairé, lampadaire du jardin
     const N = nbX(g);
     if (N.ok) { const ph2 = (((292 + i * RH) % 32) + 32) % 32; for (let yy = -ph2 + 16; yy < RH - 2; yy += 32) if (yy > 2) for (const bx of [N.wk0 + 2.4, N.wk1 - 2.4]) { nDot(c, bx, yy, '#ffd9a0', 3.6, 0.5 * k); pool(c, bx, yy + 1, 5, 2.4, '#ffcf8a', 0.25 * k); }
       c.fillStyle = 'rgba(140,200,255,' + (0.1 * k) + ')'; c.fillRect(N.b0, 0, N.b1 - N.b0, RH);
@@ -5458,7 +5665,7 @@ function lbStatic(Lo, G, b, sy, H, HG) {
     lbAdd(inf.x, inf.y, inf.w, inf.h, 'nom' + row.i, 1);
     if (!NOBUS) lbAdd(LANE_D - 7, row.y + 53, 18, 14, 'marquageBus' + row.i, 1); // « BUS » peint sur la voie
   }
-  if (Lo.head > y0) {
+  if (Lo.head > y0 && !NOTERM) {
     const S = Lo.shuttle, T = Lo.term;
     if (!NOBUS) { lbAdd(S.btn.x, S.btn.y, S.btn.w, S.btn.h, 'kioskBus', 0);
       lbAdd(S.mgr.cx - S.mgr.r, S.mgr.cy - S.mgr.r - 7, S.mgr.r * 2, S.mgr.r * 2 + 7, 'chefBus', 0);
@@ -5485,6 +5692,7 @@ const SH0 = { st: 'idle', pos: -1, load: 0, run: 0, stop: 0, t: 0 };
 function drawInner(c, o) {
   const W = o.W, H = o.H, sy = o.scrollY || 0, b = o.b, G = o.G, S = o.S;
   const Lo0 = o.L || G.layout(W, b); NOBUS = !!((G && G.CFG && G.CFG.noBus) || (Lo0 && Lo0.noBus));
+  NOTERM = !!((G && G.CFG && G.CFG.noTerm) || (Lo0 && Lo0.noTerm)); if (NOTERM) NOBUS = true;
   const Lo = normLo(Lo0), now = Date.now();
   const tr = c.getTransform ? c.getTransform() : null;
   DPR = Math.min(3, tr ? Math.abs(tr.a) || 1 : (window.devicePixelRatio || 1));
@@ -5493,7 +5701,7 @@ function drawInner(c, o) {
   const HG = headGeo(Lo), T = HG.T, tp = HG.tp;
   p2Read(G, S, b, now);
   if (!SNAP) lastS = S; if (b.k !== SZN.bk || nowSz(now)) seasonApply(b.k);
-  const key = th + '|' + b.k + '|' + W + '|' + DPR + '|' + (NOBUS ? 'nb' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) : 'bus') + '|' + Lo.head + '|' + Lo.term.btn.y + '|' + Lo.shPad.y + '|' + T.y + '|' + P2.key + '|' + SZN.key;
+  const key = th + '|' + b.k + '|' + W + '|' + DPR + '|' + (NOTERM ? 'nt' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) + '|' + ntHz(Lo) : NOBUS ? 'nb' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) : 'bus') + '|' + Lo.head + '|' + Lo.term.btn.y + '|' + Lo.shPad.y + '|' + T.y + '|' + P2.key + '|' + SZN.key;
   if (key !== cacheKey) resetCaches(key);
   const clock = o.clock != null ? o.clock : performance.now() / 1000;
   const dt = lastClock < 0 ? 0 : clamp(clock - lastClock, 0, 0.1); lastClock = clock;
@@ -5522,6 +5730,9 @@ function drawInner(c, o) {
         text(Lo.colX - SH_PARK + 18, Lo.shPad.y - 57, '+' + eur(e.amount), '#ffffff', false, 14);
         const nw = 3 + Math.min(5, Math.floor(Math.log10(1 + e.amount) / 2));
         for (let q = 0; q < nw; q++) addWalker(q * 0.28);
+      } else if (e.type === 'cash' && NOTERM) { // v7.4 : la recette de la rotation s'envole de l'aire vers l'argent écrit dans le ciel
+        const row = Lo.rows[e.i]; if (!row || REDUCED || clock - lastCoin[e.i | 0] < 1.6 || clock - coinAll < 0.45) continue; lastCoin[e.i | 0] = clock; coinAll = clock;
+        if (row.padY - sy > SAFE.top && row.padY - sy < H - SAFE.bottom) { hudTarget(); flyCoin(row.padX + 6, row.padY - 14 - sy, 0.15, 1); }
       } else if (e.type === 'cash') {
         const cx = T.x + T.w / 2, cy = T.y + tp.ctY - 10;
         // le gain monte du comptoir sans recouvrir le panneau « À encaisser »
@@ -5543,7 +5754,8 @@ function drawInner(c, o) {
   const y0 = sy, y1 = sy + H;
   // en-t\u00eate
   TINT = 1;
-  if (y0 < Lo.head) {
+  if (NOTERM) { if (y0 < Lo.head) drawSkyHead(c, Lo, W, th, P, sy, clock); for (let k = 0; k < WMAX; k++) walkers[k].on = 0; }
+  else if (y0 < Lo.head) {
     if (!headCache) headCache = buildHead(W, th, P, Lo);
     const par = Math.round(Math.max(0, sy) * 0.22 * DPR) / DPR; // parallaxe : le panorama défile moins vite
     if (par > 0) { c.fillStyle = P.sky[0]; c.fillRect(0, 0, W, par + 1); }
@@ -5590,14 +5802,15 @@ function drawInner(c, o) {
     c.fillStyle = vgrad(c, fy, fy + 10, ['rgba(10,20,40,.22)', 'rgba(10,20,40,0)']); c.fillRect(0, fy, W, 10);
     footDraw(c, W, fy, P, th, b, G, clock);
   }
-  { const pn = HG.tp.pn; WEX[0] = pn.x; WEX[1] = pn.y; WEX[2] = pn.w; WEX[3] = pn.h; }
+  if (NOTERM) WEX[0] = WEX[1] = WEX[2] = WEX[3] = -999; else { const pn = HG.tp.pn; WEX[0] = pn.x; WEX[1] = pn.y; WEX[2] = pn.w; WEX[3] = pn.h; }
   weather(c, P.wx, W, H, sy, clock);
   // une seule indication « Touche » à la fois, dans l'ordre naturel du circuit
   { const sh = b.sh || SH0; tipK = -1;
     let stock = 0; for (let q = 0; q < rows.length; q++) if (!rows[q].locked && b.rs[rows[q].i] > 0) { stock = 1; break; }
-    if (!b.mt && !b.trun && b.ts > 0 && since(cashFlash) > 1.6) tipK = 11;
+    if (NOTERM) { /* plus d'accueil à toucher */ }
+    else if (!b.mt && !b.trun && b.ts > 0 && since(cashFlash) > 1.6) tipK = 11;
     else if (!NOBUS && stock && !b.ms && !sh.run && sh.st === 'idle' && since(unloadT) > 1.3 && !walkNear) tipK = 10;
-    else if (!b.mt && !b.trun && b.ts > 0) tipK = -2; // le gain encaissé finit de monter
+    else if (!NOTERM && !b.mt && !b.trun && b.ts > 0) tipK = -2; // le gain encaissé finit de monter
     else for (let q = 0; q < rows.length; q++) { const ii = rows[q].i; if (!rows[q].locked && !b.mr[ii] && !b.rr[ii]) { tipK = ii; break; } }
     if (NOBUS && clock - helpAt > 1) { helpAt = clock; const gd = typeof G.guide === 'function' ? gcall(G, 'guide', S) : 1; helpOff = gd === null || gd === undefined ? 1 : 0; if (typeof G.helpOn === 'function') helpOff = gcall(G, 'helpOn', S) === false ? 1 : 0; }
     if (NOBUS && helpOff) tipK = -1; // v7.2 : tutoriel fini ou passé, plus aucune aide permanente
@@ -5610,9 +5823,9 @@ function drawInner(c, o) {
     if (!row.locked) { drawRow(c, o, row, G, S, b, P, now, clock, base); if (MX.on[row.i] && row.y + RH > y0 && row.y < y1) MX.vis = 1; }
   }
   // navette (ou, sans minibus, flux de passagers vers l'accueil)
-  if (NOBUS) paxFlow(c, Lo, W, y0, y1, clock, dt); else drawShuttle(c, o, G, S, b, Lo, now, clock);
-  if (y0 < Lo.head + 20) presDecor(c, G, S, b, Lo, clock);
-  if (CW.boss && y0 < Lo.head + 20) { const HGb = headGeo(Lo), bx = HGb.T.x + 42, by = HGb.base + 30; drawFig(c, CW.boss, 'idle', (clock / 4.2) % 1, 8, bx, by, PH, 1, 1.08); crewSeen(CW.boss, bx, by, 1.08); } // la/le patron·ne, devant son accueil
+  if (NOTERM) { for (let k = 0; k < RIDE.length; k++) RIDE[k].on = 0; } else if (NOBUS) paxFlow(c, Lo, W, y0, y1, clock, dt); else drawShuttle(c, o, G, S, b, Lo, now, clock);
+  if (!NOTERM && y0 < Lo.head + 20) presDecor(c, G, S, b, Lo, clock);
+  if (CW.boss && !NOTERM && y0 < Lo.head + 20) { const HGb = headGeo(Lo), bx = HGb.T.x + 42, by = HGb.base + 30; drawFig(c, CW.boss, 'idle', (clock / 4.2) % 1, 8, bx, by, PH, 1, 1.08); crewSeen(CW.boss, bx, by, 1.08); } // la/le patron·ne, devant son accueil
   evScene(c, G, S, b, Lo, W, now, clock);
   if (MX.on[10] && Lo.head > y0) MX.vis = 1;
   // mission de secours (au-dessus des lignes et de la navette)
@@ -5623,7 +5836,8 @@ function drawInner(c, o) {
     const row = rows[r], i = row.i; if (row.locked || row.y + RH < y0 || row.y > y1) continue;
     if (WX.a[i] > 0) wxFx(c, WX.fx, WX.a[i], row.y, W, RH, clock, i, P.kind === 'coast' || P.kind === 'ocean');
   }
-  if (y0 < Lo.head && (WX.a[10] > 0 || WX.r[10] > 0)) { // en-tête : bandes rectangulaires autour de l'accueil (découpes simples, rapides)
+  if (NOTERM && y0 < Lo.head && (WX.a[10] > 0 || WX.r[10] > 0)) { if (WX.a[10] > 0) wxFx(c, WX.fx, WX.a[10], 0, W, Lo.head, clock, 10, false); wxRays(c, WX.r[10], 0, W, Lo.head, clock); }
+  else if (y0 < Lo.head && (WX.a[10] > 0 || WX.r[10] > 0)) { // en-tête : bandes rectangulaires autour de l'accueil (découpes simples, rapides)
     const wet = P.kind === 'coast' || P.kind === 'ocean', tY = Math.max(0, Td.y), bY = Math.min(Lo.head, Td.y + Td.h);
     const band = (cx, cy, cw, ch, fy0, fh) => { if (cw < 2 || ch < 2) return; sv(c); c.beginPath(); c.rect(cx, cy, cw, ch); c.clip();
       if (WX.a[10] > 0) wxFx(c, WX.fx, WX.a[10], fy0, W, fh, clock, 10, wet);
@@ -5636,8 +5850,8 @@ function drawInner(c, o) {
   if (GQ > 0 && fy < y1) { const Gr = gradeAt(GQ, LT.eve); c.globalCompositeOperation = 'multiply'; c.fillStyle = Gr.gr; c.fillRect(0, fy, W, y1 - fy); // pied de page (décor non mis en cache)
     if (Gr.lift > 0.01) { c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,62,130,' + Gr.lift.toFixed(3) + ')'; c.fillRect(0, fy, W, y1 - fy); } c.globalCompositeOperation = 'source-over'; }
   lightPass(c, clock);
-  decoNight(c, Lo, W, clock);
-  if (SZN.fete && y0 < Lo.head) festDeco(c, Lo, W, clock);
+  if (!NOTERM) { decoNight(c, Lo, W, clock);
+  if (SZN.fete && y0 < Lo.head) festDeco(c, Lo, W, clock); }
   vignette(c, W, H, -shx, sy - shy); // vignettage sous l'interface (les plaques et enseignes restent pleines)
   // interface : lignes verrouillées, pastilles, boutons, chefs (jamais assombris)
   TINT = 0;
@@ -5651,7 +5865,7 @@ function drawInner(c, o) {
   if (!UIOFF && !NOBUS) drawShuttleUI(c, b, clock, Lo);
   if (!UIOFF && !SNAP) { crewFxStep(); crewTagDraw(c); }
   // boutons de l'en-tête
-  if (!UIOFF && y0 < Lo.head + 10) {
+  if (!UIOFF && !NOTERM && y0 < Lo.head + 10) {
     const C = G.CFG;
     if (!NOBUS) kioskLights(c, Lo.shuttle.btn, ((b.bo && b.bo.s) || 0) > now, clock); kioskLights(c, Lo.term.btn, ((b.bo && b.bo.t) || 0) > now, clock);
     if (!NOBUS) upBtn(c, Lo.shuttle.btn, buyInfo(G, b, 's', 0, o.buyMode), clock, 10, G.tiers(b.sl, C.shMile));
@@ -5952,14 +6166,16 @@ function presDecor(c, G, S, b, Lo, clock) {
 }
 const PPK = { kind: 'pres', id: '', i: -1, bk: 0 };
 // v7.1 (B11) : qui est où (crewAt), figures reconnaissables, prénom au toucher, « +XP » flottant, montée de niveau
-const CW = { pad: [], mech: [], cabin: [], padAny: null, mechAny: null, hangar: null, boss: null, bossN: '', desk: [], lv: new Map(), xp: new Map(), fxF: -1e9 };
+const CW = { bossI: -1, padX: [], pad: [], mech: [], cabin: [], padAny: null, mechAny: null, hangar: null, boss: null, bossN: '', desk: [], lv: new Map(), xp: new Map(), fxF: -1e9 };
 const CPOS = new Map(), CPK = new Map(), TAG = { id: '', t: -9, n: '' };
 function crewAtRead(G, S, b) {
+  CW.bossI = -1; for (let q = 0; q < CW.padX.length; q++) if (CW.padX[q]) CW.padX[q].length = 0;
   CW.pad.length = 0; CW.mech.length = 0; CW.cabin.length = 0; CW.padAny = CW.mechAny = CW.hangar = CW.boss = null; CW.desk.length = 0;
   const at = gcall(G, 'crewAt', S, b.k);
   if (Array.isArray(at)) for (const m of at) {
     if (!m || !m.id) continue; const f = memberFig(G, S, m); if (!f) continue; f.cn = m.n || ''; const i = m.i | 0;
-    if (m.id === 'boss') { CW.boss = f; continue; }
+    if (m.id === 'boss') { CW.boss = f; if (m.post === 'pad') CW.bossI = i; continue; }
+    if (m.post === 'pad' && NOTERM && m.job !== 'meca' && (m.slot | 0) > 0 && i >= 0 && i < 10) { (CW.padX[i] || (CW.padX[i] = [])).push(f); continue; } // v7.4 : escale et cheffe·chef de base étalés sur l'aire
     if (m.post === 'pad') { if (m.job === 'meca') { CW.mech[i] = f; CW.mechAny = CW.mechAny || f; } else { CW.pad[i] = f; CW.padAny = CW.padAny || f; } }
     else if (m.post === 'cabin' && i >= 0 && i < 10) CW.cabin[i] = f;
     else if (m.post === 'hangar') CW.hangar = CW.hangar || f;
@@ -6537,10 +6753,12 @@ function evScene(c, G, S, b, Lo, W, now, clock) {
   if (e.done && EVV.doneAt < 0) EVV.doneAt = clock;
   if (e.got !== EVV.got) { EVV.got = e.got; EVV.gotAt = clock; }
   const age = clock - EVV.t0, gone = EVV.doneAt >= 0 ? clock - EVV.doneAt : -1, offer = e.st === 'offer';
-  const g = headGeo(Lo), T = g.T, gy = g.base, ZW = 94 + g.tx;
   const rowOf = i => { const r = Lo.rows[i]; return r && !r.locked ? r : null; };
   const row = rowOf(e.i), row2 = e.j >= 0 ? rowOf(e.j) : null;
-  const pvA = T.x + 36, pvB = Lo.term.mgr.cx - Lo.term.mgr.r - 6, pvY = gy + 26; // parvis libre
+  // v7.4 sans accueil : les scènes qui se jouaient sur le parvis se jouent dans la bande naturelle (à gauche) de la ligne concernée
+  const NR = NOTERM ? (row || rowOf(0)) : null; if (NOTERM && !NR) return;
+  const g = NOTERM ? { T: { x: -10, y: NR.y + 40, w: 0, h: 30 }, base: NR.y + 70, tx: -70, dy: NR.y - 10, plY1: NR.y + 96, tp: { roofH: 0, glassY: 0 } } : headGeo(Lo), T = g.T, gy = g.base, ZW = 94 + g.tx;
+  const pvA = NOTERM ? 6 : T.x + 36, pvB = NOTERM ? 80 : Lo.term.mgr.cx - Lo.term.mgr.r - 6, pvY = NOTERM ? NR.y + 122 : gy + 26; // parvis libre
   const P = TH[curTh] || TH.sea, id = e.id, sl = (S && S.ev && S.ev.cur) || null; void sl;
   const mech = crewOrStaff('mech', 0, STAFF.mech), pil = crewOrStaff('pilot', 0, STAFF.pilot), agent = crewOrStaff('agent', 0, STAFF.ramp2), chief = crewOrStaff('ops', 0, STAFF.ramp);
   switch (id) {
@@ -6629,7 +6847,7 @@ function evScene(c, G, S, b, Lo, W, now, clock) {
     case 'baleines': { if (!row) break; for (let k = 0; k < 3; k++) whale(c, W * (0.42 + k * 0.13), row.y + 58 + (k % 2) * 5, clock, k); break; }
     case 'dunes': { if (!row) break; sv(c); c.fillStyle = 'rgba(255,170,80,.14)'; c.fillRect(0, row.y, W, GY - 4); rs(c);
       for (let k = 0; k < 4; k++) { const x = (W * 0.3 + clock * 3 + k * 9) % (W * 0.5) + W * 0.3, y = row.y + 56; c.fillStyle = '#5a3a22'; ell(c, x, y - 3, 3, 1.6); c.fill(); c.fillRect(x + 2, y - 6, 1, 3); circ(c, x + 3, y - 6, 0.9); c.fill(); c.fillRect(x - 2, y - 2, 0.6, 2.4); c.fillRect(x + 1.6, y - 2, 0.6, 2.4); } break; }
-    case 'aurores': { auroraBand(c, 0, W, Math.max(0, g.T.y - 40), gy - 20, clock, 1); for (let r = 0; r < Lo.rows.length; r++) { const rw = rowOf(r); if (rw) auroraBand(c, 0, W, rw.y, rw.y + 50, clock + r, r === e.i ? 1 : 0.5); } break; }
+    case 'aurores': { if (NOTERM) auroraBand(c, 0, W, 0, Lo.head - 30, clock, 1); else auroraBand(c, 0, W, Math.max(0, g.T.y - 40), gy - 20, clock, 1); for (let r = 0; r < Lo.rows.length; r++) { const rw = rowOf(r); if (rw) auroraBand(c, 0, W, rw.y, rw.y + 50, clock + r, r === e.i ? 1 : 0.5); } break; }
     case 'ciel': { const L = e.lines || [e.i]; for (const i of L) { const rw = rowOf(i); if (!rw) continue; sv(c); c.fillStyle = 'rgba(30,90,200,.12)'; c.fillRect(0, rw.y, W, GY - 6); rs(c); for (let k = 0; k < 2; k++) softCloud(c, (W * (0.3 + k * 0.4) + clock * 4) % W, rw.y + 16 + k * 10, 0.5, 0.7); } break; }
     case 'feu': { const rs2 = [row, row2]; for (let q = 0; q < 2; q++) { const rw = rs2[q]; if (!rw) continue; const x = W * (0.5 + q * 0.12), y = rw.y + 60;
         glowAt(c, '#ff7a28', x, y, 16, 0.8); c.fillStyle = 'rgba(255,150,50,.8)'; for (let k = 0; k < 4; k++) { const f = Math.sin(clock * 9 + k * 2) * 1.5; poly(c, [x - 9 + k * 5, y + 2, x - 6 + k * 5, y - 6 - f, x - 4 + k * 5, y + 2]); c.fill(); } smoke(c, x, y - 4, clock + q, 8, '#6f6a66', 0.12);
@@ -6644,6 +6862,7 @@ function evScene(c, G, S, b, Lo, W, now, clock) {
       if (sea) { const x = W * 0.58, y = row.y + 66; c.fillStyle = '#f4f5f6'; poly(c, [x - 34, y - 6, x + 30, y - 6, x + 26, y + 2, x - 30, y + 2]); c.fill(); c.fillStyle = '#1f3a5f'; c.fillRect(x - 32, y - 2, 60, 3);
         c.fillStyle = '#f4f5f6'; c.fillRect(x - 24, y - 12, 44, 6); c.fillRect(x - 14, y - 17, 26, 5); c.fillStyle = 'rgba(40,70,95,.7)'; for (let k = 0; k < 10; k++) c.fillRect(x - 22 + k * 4.2, y - 10, 2.2, 1.6); c.fillStyle = '#d3262e'; c.fillRect(x + 4, y - 22, 5, 5); }
       else if (!NOBUS) car(c, 20, row.y + 127, '#2a6f9a', 1, 'coach');
+      if (NOTERM) { crowdAt(c, 8, 78, row.y + 120, 4, clock, 3, true); break; }
       if (NOBUS) { const N = nbX(rowGeo(row.i)); if (N.ok) crowdAt(c, N.wk0 + 3, N.wk1 - 3, row.y + 104, 4, clock, 3, true);
         const g = headGeo(Lo), T = g.T; if (!e.done) evPk(T.x + 34, T.y + g.tp.glassY, T.w - 40, T.h - g.tp.glassY - 4, e, 'tap', 0); break; }
       crowdAt(c, 6, 34, row.y + 89, 5, clock, 3, true);
@@ -6657,17 +6876,18 @@ function evScene(c, G, S, b, Lo, W, now, clock) {
       break; }
     case 'salon': { const n = Math.max(2, Math.floor((pvB - pvA) / 14)); for (let k = 0; k < 2; k++) { const x = k ? pvB - 4 : pvA + 2; c.fillStyle = '#2b2f36'; c.fillRect(x - 3, pvY - 1, 6, 1.4); rr(c, x - 2.6, pvY - 19, 5.2, 18, 0.6); c.fillStyle = k ? '#2f8f9d' : '#1f3a5f'; c.fill(); c.fillStyle = '#f2c230'; c.fillRect(x - 2, pvY - 16, 4, 1.4); c.fillStyle = '#ffffff'; c.fillRect(x - 1.6, pvY - 12, 3.2, 0.6); c.fillRect(x - 1.6, pvY - 10.6, 2.4, 0.6); }
       crowdAt(c, pvA + 10, pvB - 10, pvY, Math.min(5, n), clock, 5, true);
+      if (NOTERM) break;
       for (let k = 0; k < 5; k++) { c.fillStyle = k < e.got ? '#ffd36a' : 'rgba(40,40,40,.4)'; circ(c, T.x + T.w * 0.5 - 8 + k * 4, T.y + T.h - 8, 1.1); c.fill(); }
       if (!e.done) { evPk(T.x + 34, T.y + g.tp.glassY, T.w - 40, T.h - g.tp.glassY - 4, e, 'tap', 0); evPk(pvA - 4, pvY - 24, pvB - pvA + 8, 26, e, 'tap', 0); } break; }
     case 'gala': case 'cannes': case 'cortege': case 'presse': case 'hsup': case 'aide': case 'fidele': case 'assur': case 'tapis': {
-      if (id === 'gala' || id === 'cannes' || id === 'cortege') { // tapis rouge de la porte au bas du parvis
+      if (!NOTERM && (id === 'gala' || id === 'cannes' || id === 'cortege')) { // tapis rouge de la porte au bas du parvis
         c.fillStyle = '#a3202a'; poly(c, [T.x + 12, gy, T.x + 28, gy, T.x + 32, g.plY1 - 4, T.x + 6, g.plY1 - 4]); c.fill(); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(T.x + 14, gy + 2, 2, g.plY1 - gy - 8);
         for (const sx of [T.x + 3, T.x + 35]) for (let k = 0; k < 3; k++) { const yy = gy + 8 + k * 14; c.fillStyle = '#c9a24a'; c.fillRect(sx - 0.6, yy - 6, 1.2, 6); } }
       if (id === 'gala') { crowdAt(c, pvA + 6, pvB - 4, pvY, 6, clock, 1, true);
-        const FL = ['#1f3a5f', '#f4f2ec', '#c8a45a']; for (let k = 0; k < 14; k++) { const x = T.x + 4 + k * (T.w - 8) / 13; c.fillStyle = FL[k % 3]; poly(c, [x - 3, T.y + g.tp.roofH, x + 3, T.y + g.tp.roofH, x, T.y + g.tp.roofH + 5]); c.fill(); }
+        const FL = ['#1f3a5f', '#f4f2ec', '#c8a45a']; for (let k = 0; k < (NOTERM ? 0 : 14); k++) { const x = T.x + 4 + k * (T.w - 8) / 13; c.fillStyle = FL[k % 3]; poly(c, [x - 3, T.y + g.tp.roofH, x + 3, T.y + g.tp.roofH, x, T.y + g.tp.roofH + 5]); c.fill(); }
         sv(c); c.globalCompositeOperation = 'lighter'; for (let k = 0; k < 2; k++) drawCone(c, 20 + k * 40, gy + 4, PI + Math.sin(clock * 0.7 + k * 2) * 0.5, 160, 22, 0.12); rs(c); }
       else if (id === 'cannes') { for (let k = 0; k < 3; k++) { const x = pvA + 6 + k * 14; drawFig(c, paxOf(k ? 0 : 12), 'idle', (clock / 3 + k * 0.3) % 1, 8, x, pvY, PH * 1.15, -1); c.fillStyle = '#1d2024'; c.fillRect(x - 4, pvY - 12, 3, 2); camFlash(c, x - 4, pvY - 11, clock, k); } drawFig(c, paxOf(6), 'idle', (clock / 3) % 1, 8, T.x + 20, gy + 18, PH * 1.15, 1); }
-      else if (id === 'cortege') { car(c, 18, gy + 50, '#16191d', 1, 'sedan'); car(c, 18, gy + 74, '#16191d', 1, 'sedan'); const bl = (clock * 4) % 1 < 0.5; glowAt(c, '#2f6fd4', 8, gy + 40, 5, bl ? 0.9 : 0.15); glowAt(c, '#2f6fd4', 28, gy + 64, 5, bl ? 0.15 : 0.9);
+      else if (id === 'cortege') { car(c, 18, gy + 50, '#16191d', 1, 'sedan'); car(c, NOTERM ? 50 : 18, NOTERM ? gy + 50 : gy + 74, '#16191d', 1, 'sedan'); const bl = (clock * 4) % 1 < 0.5; glowAt(c, '#2f6fd4', 8, gy + 40, 5, bl ? 0.9 : 0.15); glowAt(c, '#2f6fd4', 28, gy + 64, 5, bl ? 0.15 : 0.9);
         drawFig(c, paxOf(6), 'idle', (clock / 3) % 1, 8, T.x + 20, gy + 20, PH * 1.15, 1); drawFig(c, paxOf(0), 'idle', (clock / 3.4) % 1, 8, T.x + 30, gy + 22, PH * 1.15, -1);
         if (row) closedX(c, row.padX, row.padY, 0.8);
         if (offer) evPk(2, gy + 30, 36, 50, e, 'ok', 0); }
@@ -6676,7 +6896,7 @@ function evScene(c, G, S, b, Lo, W, now, clock) {
         drawFig(c, paxOf(1), 'idle', (clock / 2.6) % 1, 8, x + 14, pvY, PH * 1.15, -1); c.fillStyle = '#d3262e'; c.fillRect(x + 10.6, pvY - 12, 1.2, 2.2); }
       else if (id === 'hsup') { const x = pvA + 4; c.fillStyle = '#5b6168'; c.fillRect(x, pvY - 26, 1.4, 26); sv(c); c.globalCompositeOperation = 'lighter'; drawCone(c, x + 1, pvY - 26, 0.5, 40, 22, 0.22); rs(c); c.fillStyle = '#fff6d0'; c.fillRect(x - 2, pvY - 28, 6, 3);
         const team = [crewOrStaff('mech', 0), STAFF.ramp, crewOrStaff('pilot', 0), STAFF.ramp2]; team.forEach((p, k) => { drawFig(c, p, 'idle', (clock / 3 + k * 0.25) % 1, 8, x + 12 + k * 9, pvY + (k % 2) * 2, PH * 1.15, k % 2 ? -1 : 1, 0.94); c.fillStyle = '#f4f2ec'; c.fillRect(x + 14 + k * 9, pvY - 9.6, 1.6, 2); });
-        const cx = T.x + T.w - 12, cy = T.y + g.tp.roofH + 7; c.fillStyle = '#f4f2ec'; circ(c, cx, cy, 4); c.fill(); c.strokeStyle = '#26303a'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx - 2.6, cy - 1.4); c.moveTo(cx, cy); c.lineTo(cx, cy - 3.2); c.stroke(); }
+        const cx = T.x + T.w - 12, cy = T.y + g.tp.roofH + 7; if (!NOTERM) { c.fillStyle = '#f4f2ec'; circ(c, cx, cy, 4); c.fill(); c.strokeStyle = '#26303a'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx - 2.6, cy - 1.4); c.moveTo(cx, cy); c.lineTo(cx, cy - 3.2); c.stroke(); } }
       else if (id === 'aide') { const x = T.x + 40; c.fillStyle = '#6b4f35'; c.fillRect(x - 0.6, pvY - 16, 1.2, 16); c.fillStyle = '#f4f2ec'; c.fillRect(x - 8, pvY - 22, 16, 8); c.fillStyle = '#2f8f9d'; c.fillRect(x - 8, pvY - 22, 16, 2);
         c.fillStyle = '#26303a'; c.font = '800 3.4px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ON RECRUTE', x, pvY - 17); crowdAt(c, x + 12, Math.min(pvB, x + 44), pvY, 3, clock, 7, true); }
       else if (id === 'fidele' || id === 'assur') { const x = T.x + 40; drawFig(c, id === 'fidele' ? PAX[0] : PAX[1], 'idle', (clock / 3) % 1, 8, x, pvY - 4, PH * 1.15, -1); drawFig(c, agent, 'idle', (clock / 3.4) % 1, 8, x - 10, pvY - 6, PH * 1.15, 1);
@@ -6712,7 +6932,7 @@ function evScene(c, G, S, b, Lo, W, now, clock) {
       break; }
     case 'ventarr': { for (let r = 0; r < Lo.rows.length; r++) { const rw = rowOf(r); if (!rw) continue; c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 0.7; c.beginPath();
         for (let k = 0; k < 4; k++) { const x = ((clock * 120 + k * 97 + r * 31) % (W + 60)) - 30, y = rw.y + 14 + k * 11; c.moveTo(x, y); c.lineTo(x + 18, y); } c.stroke(); } break; }
-    case 'ponct': { const x = T.x + T.w - 12, y = T.y + g.tp.roofH + 7; c.fillStyle = '#f4f2ec'; circ(c, x, y, 4.4); c.fill(); c.strokeStyle = '#26303a'; c.lineWidth = 0.6; c.stroke(); const a = clock * 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(a) * 3.4, y - Math.cos(a) * 3.4); c.stroke();
+    case 'ponct': { if (NOTERM) break; const x = T.x + T.w - 12, y = T.y + g.tp.roofH + 7; c.fillStyle = '#f4f2ec'; circ(c, x, y, 4.4); c.fill(); c.strokeStyle = '#26303a'; c.lineWidth = 0.6; c.stroke(); const a = clock * 1.2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(a) * 3.4, y - Math.cos(a) * 3.4); c.stroke();
       const f = e.need ? e.got / e.need : 0; c.fillStyle = '#26303a'; c.fillRect(x - 26, y - 3, 18, 6); c.fillStyle = '#43ff7a'; for (let k = 0; k < 5; k++) if (k / 5 < f + 0.001) c.fillRect(x - 25 + k * 3.4, y - 2, 2.6, 4); break; }
     case 'pieces': case 'collec': case 'rachat': { const by = gy + 52;
       if (id === 'pieces') { car(c, 20, by, '#eef1f3', 1, 'truck'); for (let k = 0; k < 3; k++) { c.fillStyle = '#b98a55'; c.fillRect(2 + k * 7, by + 14 - (k === 1 ? 5 : 0), 6, 5); } }
@@ -6969,7 +7189,7 @@ function sarHold(p) { SARV.hold = clamp(+p || 0, 0, 1); SARV.holdT = nowClock; }
 // position monde de la mission en cours (pour faire défiler jusqu'à elle), ou null
 function sarTarget() { return SARV.on ? { x: SARV.x, y: SARV.y } : null; }
 window.HTR = { mxVisible: () => !!MX.vis, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
-  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.2-sansbus',
+  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.4-ciel',
   // bandes d'écran (px CSS) où le décor reste calme : aucun texte canvas (gains, bulles, pastilles de mission) ; l'UI y écrit l'argent (haut) et y pose ses objets (bas)
   safeTop: SAFE.top, safeBottom: SAFE.bottom }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
 })();
