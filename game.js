@@ -16,7 +16,7 @@ const CFG = {
   rTime: 3.5,            // durée ÉCONOMIQUE d'un aller-retour (s)
   noBus: true,          // v7.2 : plus de minibus
   noTerm: true,         // v7.4 : plus d'accueil passagers — chaque rotation encaisse directement dans la caisse de la base
-  visSpeed: 1.9,         // v7.1 : lenteur visuelle — à l'écran, tout dure ×visSpeed (vols, minibus, comptoirs) mais chaque cycle rapporte ×visSpeed : revenu par seconde inchangé
+  visSpeed: 3.0,         // v7.6 : 1,9 → 3,0 (vols plus lents à l'écran). v7.1 : lenteur visuelle — à l'écran, tout dure ×visSpeed (vols, minibus, comptoirs) mais chaque cycle rapporte ×visSpeed : revenu par seconde inchangé
   mile: [10], // paliers : production ×2 à chacun (10, puis tous les 25 niveaux à l'infini ; tableau complété plus bas)
   mileStep: 25, bigEvery: 250, bigMul: 5, // v6 : « Grand palier » ×5 tous les 250 niveaux
   heliAt: [1, 10, 25, 50, 100, 200, 400, 600],                     // un hélico de plus à chacun de ces niveaux
@@ -247,7 +247,8 @@ function newBase(k) {
     dep: Array(10).fill(0),                 // v6 Patagonie : dépôts de carburant par ligne (conservés)
     ceil: 0,                                // v6 Himalaya : relèvements du plafond (0..3, conservés)
     evB: 1,                                 // v6 : rachat de créneaux (×1,15 jusqu'au prochain agrandissement)
-    ext: {}, extQ: 0, extPick: []           // v6 phase 2 : plans d'extension (cartes choisies, cartes en attente, tirage proposé)
+    ext: {}, extQ: 0, extPick: [],          // v6 phase 2 : plans d'extension (cartes choisies, cartes en attente, tirage proposé)
+    acc: 0                                  // v7.6 : niveau de l'accueil passagers (0 = de base ; gardé à l'agrandissement)
   };
 }
 function newState() {
@@ -436,7 +437,7 @@ function migrate(S) {
     S.v7 = 1;
   }
   v7CatchUp(S);
-  v72Fix(S, tuOld); v74Fix(S, tu72); v75Fix(S);
+  v72Fix(S, tuOld); v74Fix(S, tu72); v75Fix(S); v76Fix(S);
   fillContracts(S);
   return S;
 }
@@ -472,7 +473,7 @@ function route(S, b, i, now) {
   now = now || Date.now();
   const helis = tiers(L, CFG.heliAt), mx = mxNow(b, i, now), X = bx(S, b, now);
   const he = mx.on ? Math.max(1, helis - 1) : helis; // visite en cours : un hélico à l'atelier (ou la ligne en pause ≤ 20 s s'il est seul)
-  const lper = LG(CFG.rv[i]) + LG(L) + tiers(L, CFG.mile) * L2 + bigTiers(L) * L5 + bMulL(S, b, 'r' + i, now) + LG(mx.mul) + LG(X.r[i] || 1e-300) + LG(X.t > 0 ? X.t : 1); // v7.4 : X.t = recettes de la base (ex-accueil)
+  const lper = LG(CFG.rv[i]) + LG(L) + tiers(L, CFG.mile) * L2 + bigTiers(L) * L5 + bMulL(S, b, 'r' + i, now) + LG(mx.mul) + LG(X.r[i] || 1e-300) + LG(X.t > 0 ? X.t : 1) + accL(b); // v7.4 : X.t = recettes de la base (ex-accueil) ; v7.6 : accueil améliorable
   const VS = visK(), per = fin(pw(softL(lper)) * VS), ltrip = softL(lper + LG(he)), trip = fin(pw(ltrip) * VS);
   const Te = CFG.rTime / (spdMul(S) * X.spd), T = Te * VS, paused = mx.pause || X.pause[i];
   return { L, helis, helisEff: he, mx: mx.on, mxPause: mx.pause, mxMul: mx.mul, per, trip, T, Te, vis: VS, rate: paused ? 0 : fin(trip / T), next: nextTier(L, CFG.mile), nextHeli: nextTier(L, CFG.heliAt), ev: X.r[i], pause: !!X.pause[i], big: bigTiers(L), nextBig: (bigTiers(L) + 1) * CFG.bigEvery };
@@ -508,6 +509,7 @@ function costParams(kind, b, i) {
   return [CFG.tcc, CFG.tcg, b.tl];
 }
 function lvlCostLog(kind, b, i, n) { // log10 du coût de n niveaux
+  if (kind === 'acc') return accCostLog(b, n);
   const [c0, g, L] = costParams(kind, b, i), lg = LG(g);
   const geo = n * lg > 15 ? n * lg : LG(Math.expm1(n * Math.log(g))); // log10(g^n − 1)
   return LG(CFG.baseF[b.k] * c0 / (g - 1)) + (L - 1) * lg + geo + costL(b);
@@ -515,6 +517,7 @@ function lvlCostLog(kind, b, i, n) { // log10 du coût de n niveaux
 // modificateur de coût (événements « aide », « kérosène ») de la base : log10
 function costL(b) { const S = curS; if (!S || !S.evm || !S.evm.length) return 0; return LG(bx(S, b, Date.now()).cost); }
 function lvlCost(kind, b, i, n) { // coût de n niveaux
+  if (kind === 'acc') { if (!b) return MAXN; const L = accLv(b); n = Math.min(Math.floor(n), CFG.maxLevel - L); if (!(n > 0)) return MAXN; const l = accCostLog(b, n); if (l >= LMAX) return MAXN; const v = 10 ** l; return fin(v < 1e12 ? Math.round(v * 1e3) / 1e3 : v); }
   if (kind !== 'r') return MAXN; // v7.2/v7.4 : plus de minibus ni d'accueil
   const L = costParams(kind, b, i)[2];
   n = Math.min(Math.floor(n), CFG.maxLevel - L); if (!(n > 0)) return MAXN;
@@ -522,6 +525,7 @@ function lvlCost(kind, b, i, n) { // coût de n niveaux
   return l >= LMAX ? MAXN : fin(10 ** l);
 }
 function maxAfford(kind, b, i) {
+  if (kind === 'acc') return accAfford(b);
   if (kind !== 'r') return 0;
   const [c0, g, L] = costParams(kind, b, i), lg = LG(g);
   const cash = fin(b.cash); if (!(cash > 0)) return 0;
@@ -533,6 +537,59 @@ function maxAfford(kind, b, i) {
   for (let k = 0; k < 8 && n > 0 && !(lvlCost(kind, b, i, n) <= cash); k++) n--; // arrondis
   return lvlCost(kind, b, i, n) <= cash ? n : 0;
 }
+// ===================== v7.6 : ACCUEIL PASSAGERS AMÉLIORABLE (b.acc) =====================
+// +3 % de recettes à toutes les lignes de la base par niveau ; tous les 10 niveaux un équipement visible ×1,25. Gardé à l'agrandissement.
+// Coût du niveau L → L+1 : c0 × échelle de la base × multiplicateur d'agrandissement × g^L (log10, jamais ∞). Rien n'en dépend : jamais bloquant.
+CFG.acc = { k: 0.03, eq: 1.25, every: 10, c0: 25, g: 4, keep: 1, pres: 1 }; // g = 4 : recalé au simulateur (g 1,5 doublait les agrandissements à J30 ; voir api-v7.6.md §V)
+CFG.accEq = ['Bornes d\'enregistrement', 'Salon d\'attente climatisé', 'Café-comptoir', 'Boutique de souvenirs', 'Terrasse panoramique', 'Tapis à bagages', 'Tableau des départs géant',
+  'Salon VIP', 'Héliport VIP sur le toit', 'Hall vitré agrandi', 'Consigne à bagages', 'Espace enfants', 'Kiosque presse et cartes postales', 'Restaurant panoramique', 'Salle de briefing sécurité',
+  'Station de taxis et navettes', 'Jardin d\'attente ombragé', 'Bar à jus de fruits frais', 'Galerie de photos aériennes', 'Point d\'information multilingue', 'Salle de repos des équipages',
+  'Fontaines d\'eau fraîche', 'Pesée automatique des bagages', 'Vestiaire des combinaisons de survie', 'Infirmerie de la base', 'Toit végétalisé', 'Ombrières solaires', 'Bibliothèque de voyage',
+  'Salon des grands voyageurs', 'Pavillon d\'accueil des délégations'];
+const accLv = b => { const v = b ? Math.floor(+b.acc) : 0; return v > 0 ? Math.min(v, CFG.maxLevel) : 0; };
+const accLOf = L => LG(1 + CFG.acc.k * L) + Math.floor(L / CFG.acc.every) * LG(CFG.acc.eq);
+const accL = b => accLOf(accLv(b));
+function accMul(b) { if (typeof b === 'number') b = curS && curS.bases[b]; return fin(pw(accL(b))); }
+function accEqName(lvl) { const j = Math.floor(+lvl / CFG.acc.every) - 1; if (!(j >= 0)) return ''; return j < CFG.accEq.length ? CFG.accEq[j] : 'Rénovation du terminal n° ' + (j - CFG.accEq.length + 1); }
+function accCostLog(b, n) { // log10 du coût de n niveaux d'accueil à partir du niveau actuel
+  const g = CFG.acc.g, lg = LG(g), L = accLv(b); n = Math.max(1, Math.floor(+n) || 1);
+  const geo = n * lg > 15 ? n * lg : LG(Math.expm1(n * Math.log(g)));
+  return LG(CFG.baseF[b.k] * CFG.acc.c0 / (g - 1)) + (CFG.acc.pres ? presL(b) : 0) + L * lg + geo + costL(b);
+}
+function accAfford(b) {
+  if (!b) return 0; const g = CFG.acc.g, lg = LG(g), L = accLv(b), cash = fin(b.cash); if (!(cash > 0)) return 0;
+  const lFirst = LG(CFG.baseF[b.k] * CFG.acc.c0) + (CFG.acc.pres ? presL(b) : 0) + L * lg + costL(b); if (lFirst >= LMAX) return 0;
+  const x = LG(cash) + LG(g - 1) - lFirst;
+  let n = x > 15 ? Math.floor(x / lg) : Math.floor(Math.log1p(10 ** x) / Math.log(g));
+  n = Math.max(0, Math.min(n, CFG.maxLevel - L));
+  for (let k = 0; k < 8 && n > 0 && !(lvlCost('acc', b, 0, n) <= cash); k++) n--;
+  return n > 0 && lvlCost('acc', b, 0, n) <= cash ? n : 0;
+}
+const accBase = (S, b) => { S = S || curS; if (b === undefined || b === null) b = S && S.bases && S.bases[S.cur]; else if (typeof b === 'number') b = S && S.bases && S.bases[Math.floor(b)]; return b && typeof b === 'object' && b.k >= 0 && b.k < 6 ? b : null; };
+function accUp(S, b, n) {
+  S = S || curS; b = accBase(S, b); if (!b || !b.open) return 0;
+  if (n === 'max') n = Math.max(1, accAfford(b)); else if (n === undefined || n === null) n = 1;
+  n = Math.floor(+n); if (!(n > 0)) return 0; const L0 = accLv(b); n = Math.min(n, CFG.maxLevel - L0); if (!(n > 0)) return 0;
+  const c = lvlCost('acc', b, 0, n); if (!(c <= b.cash) || c >= MAXN) return 0;
+  b.cash = fin(b.cash - c); b.acc = L0 + n; bxV++;
+  const eq = []; for (let t = (Math.floor(L0 / CFG.acc.every) + 1) * CFG.acc.every; t <= L0 + n && eq.length < 50; t += CFG.acc.every) eq.push({ lvl: t, name: accEqName(t) });
+  fx({ type: 'acc', bk: b.k, L: b.acc, n, mul: accMul(b), eq, lvl: eq.length ? 2 : 1 });
+  cnt(S, 'acc', n); addXp(S, CFG.xpLvl + Math.floor(Math.min(n, CFG.xpLvlCap) / 10));
+  return n;
+}
+function accInfo(S, b, n) {
+  S = S || curS; b = accBase(S, b);
+  const z = { bk: -1, lvl: 0, n: 1, cost: MAXN, costTxt: '—', canPay: false, mul: 1, mulTxt: '×1', mulN: 1, mulNTxt: '×1', gain: 0, gainTxt: '', next: null, eq: [], eqN: 0, name: 'Accueil passagers', txt: '' };
+  if (!b) return z;
+  const L = accLv(b); let k = n === 'max' ? Math.max(1, accAfford(b)) : Math.floor(+n); if (!(k > 0)) k = 1; k = Math.max(1, Math.min(k, CFG.maxLevel - L));
+  const cost = L >= CFG.maxLevel ? MAXN : lvlCost('acc', b, 0, k), mul = fin(pw(accLOf(L))), mulN = fin(pw(accLOf(L + k)));
+  let inc = 0; try { inc = refIncome(S, b); } catch (e) { inc = 0; }
+  const gain = fin(Math.max(0, inc * (pw(accLOf(L + k) - accLOf(L)) - 1)));
+  const eq = []; for (let t = CFG.acc.every; t <= L && eq.length < 400; t += CFG.acc.every) eq.push({ lvl: t, name: accEqName(t) });
+  const nt = (Math.floor(L / CFG.acc.every) + 1) * CFG.acc.every;
+  return { bk: b.k, lvl: L, n: k, cost, costTxt: cost >= MAXN ? '—' : eur(cost), canPay: !!b.open && cost < MAXN && cost <= b.cash, mul, mulTxt: fmtX(mul), mulN, mulNTxt: fmtX(mulN), gain, gainTxt: '+' + eur(gain) + '/s',
+    next: L < CFG.maxLevel ? { lvl: nt, name: accEqName(nt), left: nt - L } : null, eq, eqN: Math.floor(L / CFG.acc.every), name: 'Accueil passagers', txt: 'Recettes de toutes les lignes ' + fmtX(mul) };
+}
 const mgrCost = (kind, b, i, S) => chefMul(S || curS) * CFG.baseF[b.k] * (kind === 'r' ? (i === 0 ? CFG.mgr1 : i === 1 ? CFG.mgr2 : CFG.rc[i] * CFG.mgrK) : CFG.mgrS * CFG.scc * (kind === 't' ? 2 : 1));
 const routeOpenCost = (b, i) => CFG.ru[i] * CFG.baseF[b.k];
 function presCostL(b) { const p = Math.max(0, b.pres || 0), K = CFG.pKnee, K2 = Math.max(K, CFG.pKnee2 || 1e9), q = Math.max(0, p - K); return LG(CFG.pCost * CFG.baseF[b.k]) + (p < (CFG.pEarlyN || 0) && CFG.pEarly > 0 ? LG(CFG.pEarly) : 0) + Math.min(p, K) * LG(CFG.pGrow) + Math.max(0, Math.min(p, K2) - K) * LG(CFG.pGrowLate) + Math.max(0, p - K2) * LG(CFG.pGrowLate2 || CFG.pGrowLate) + CFG.pQ * q * q; }
@@ -542,6 +599,7 @@ const presMulNext = b => pw(presL({ pres: (b.pres || 0) + 1 }));
 
 // ===================== ACTIONS =====================
 function levelUp(S, kind, i, n) {
+  if (kind === 'acc') return accUp(S, S.bases[S.cur], n);
   if (kind !== 'r') return 0; // v7.2/v7.4 : le minibus et l'accueil n'existent plus
   const b = S.bases[S.cur];
   if (n === 'max') n = Math.max(1, maxAfford(kind, b, i));
@@ -595,7 +653,7 @@ function prestige(S) {
   const nb = newBase(b.k); nb.open = true; nb.pres = b.pres + 1; nb.earned = b.earned;
   nb.mr = b.mr.map((x, i) => (i < 1 ? x : 0)); nb.ms = b.ms; nb.mt = b.mt; // les chefs navette, terminal et ligne 1 restent
   nb.rec = b.rec || {};
-  for (const k of ['fh', 'mxN', 'mxT', 'mxB', 'mxS', 'mxK', 'mxA', 'mech', 'nvg', 'dep', 'ceil', 'ext', 'extQ', 'extPick']) if (b[k] !== undefined) nb[k] = b[k]; // carnet, chef mécanicien, vol de nuit, dépôts, plafond conservés
+  for (const k of ['fh', 'mxN', 'mxT', 'mxB', 'mxS', 'mxK', 'mxA', 'mech', 'nvg', 'dep', 'ceil', 'ext', 'extQ', 'extPick'].concat(CFG.acc.keep ? ['acc'] : [])) if (b[k] !== undefined) nb[k] = b[k]; // carnet, chef mécanicien, vol de nuit, dépôts, plafond conservés
   S.bases[S.cur] = nb; bxV++; const pk = presPerks(S, b, nb, inc0); cnt(S, 'pres', 1); addXp(S, CFG.xpPres * (1 + nb.pres));
   if (S.cnt.pres % CFG.livPresEvery === 0) livGrant(S, 'atelier');
   if (!S.presMax) S.presMax = [0, 0, 0, 0, 0, 0];
@@ -2177,11 +2235,17 @@ function layout(W, b) {
       btn: bt, mgr, // chef debout devant sa cabine ; la cabine elle-même est le bouton
       open: { x: Math.round(W / 2 - 78), y: y + 40, w: 156, h: 36 }, // plaque « Ouvrir » sur la barrière de chantier
       info, // nom de la ligne peint au pochoir sur l'aire (une ou deux lignes)
-      mx }); // étiquette de visite accrochée à un potelet, à droite du nom
+      mx, // étiquette de visite accrochée à un potelet, à droite du nom
+      wait: { x: 20, y: y + 6, w: 60, h: 46 }, // v7.6 : salle d'attente vitrée (décor, à gauche, haut de la rangée ; ne dessiner que si la ligne est ouverte)
+      dest: { x: Math.round(W * 0.6), y: y + 4, w: W - Math.round(W * 0.6), h: 72 } }); // v7.6 : destination agrandie (décor), au-dessus du chef et de la cabine
   }
+  // v7.6 : parcours passager — accueil en bas du ciel à gauche (cabine « Niv. » = seule nouvelle zone de toucher), navette sur le bord gauche
+  let lastOpen = 0; for (const r of rows) if (!r.locked) lastOpen = r.i;
+  const acc = { x: 4, y: 76, w: 120, h: 56, btn: { x: 66, y: 86, w: KW, h: KH } };
+  const rail = { x: 10, y0: 128, y1: rows.length ? rows[lastOpen].y + 52 : head };
   const OFF = -1000; // leurres hors écran (dépréciés) : du code non migré ne plante pas, rien n'apparaît ni ne se touche
   return { W, head, row, rows, height: head + rows.length * row + 220, noBus: true, noTerm: true,
-    sky: { x: 0, y: 0, w: W, h: head, horizon: head - 28, money: { x: 12, y: 8, w: W - 24, h: 64 } },
+    sky: { x: 0, y: 0, w: W, h: head, horizon: head - 28, money: { x: 12, y: 8, w: W - 24, h: 64 }, acc }, rail,
     terminal: { x: OFF, y: OFF, w: 1, h: 1, gone: true },
     term: { btn: { x: OFF, y: OFF, w: KW, h: KH }, mgr: { cx: OFF - 32, cy: OFF + 21, r: 15 }, gone: true },
     walk: { x: OFF, y0: OFF, y1: OFF, door: { x: OFF, y: OFF }, gone: true },
@@ -2730,6 +2794,7 @@ CFG.tuto = [ // v7.4 : tutoriel guidé sans minibus ni accueil (8 étapes, Camil
   { id: 'ligne2', who: 'camille', tgt: 'open:1', txt: 'Les Îles de Lérins nous font de l\'œil. Touche la barrière « Ouvrir » pour lancer une deuxième ligne.', c: (S, b) => b.rl[1] >= 1, rw: { xp: 30, x2: 30 }, skip: 240 },
   { id: 'visite', who: 'lea', tgt: 'mx:0', txt: 'Mon hélico a ses heures : visite 100 h ! Touche-le pour l\'envoyer au hangar. La mécanicienne fait le reste, et la ligne rapportera ×1,25 ensuite.', c: (S, b) => (b.mxT && b.mxT[0] > 0) || (S.cnt.mx || 0) >= 1 || mxBays(b) > 0, mx: 1, rw: { ing: 1 }, skip: 240 },
   { id: 'agrandir', who: 'camille', tgt: 'pres', ack: 1, auto: 25, dyn: 'pres', txt: 'Le hangar, c\'est « Agrandir » : quand la caisse de la base atteint le prix des travaux, tout ce que la base produit rapporte bien plus et la base grandit à l\'écran. Niveaux et argent repartent de zéro ; tu gardes les cheffes, l\'équipage, les lingots et le décor.', rw: { xp: 30 } },
+  { id: 'acc', who: 'camille', tgt: 'acc', txt: 'Une dernière chose : l\'accueil passagers, là-haut à gauche. Touche sa cabine pour l\'améliorer : +3 % sur toutes nos lignes à chaque niveau, et un nouvel équipement tous les 10 niveaux.', c: (S, b) => (+b.acc || 0) >= 1, rw: { xp: 20 }, skip: 60 }, // v7.6
   { id: 'fin', who: 'camille', kind: 'end', tgt: 'crew:camille', ack: 1, auto: 12, txt: 'Je te laisse les commandes. Désormais, c\'est toi qui décides : je suis au bureau si tu veux bavarder. Bienvenue dans la famille.', rw: { ing: 2 } }
 ];
 
@@ -4234,6 +4299,13 @@ function v75o(S) {
   return o;
 }
 const OCC_ST = { A: 1, B: 1, C: 1 };
+// v7.6 : accueil améliorable (b.acc). Première migration : tout le monde repart du niveau 0 (nouveau système, rien n'est remboursé ni repris).
+function v76Fix(S) {
+  if (!isObj(S) || !Array.isArray(S.bases)) return;
+  const first = !S.v76;
+  for (const b of S.bases) if (isObj(b)) { const v = Math.floor(+b.acc); b.acc = first || !(v > 0) ? 0 : Math.min(v, CFG.maxLevel); }
+  S.v76 = 1; bxV++;
+}
 function v75Fix(S) {
   if (!isObj(S) || !Array.isArray(S.bases)) return;
   const first = !S.v75; S.away = CFG.away.modes[S.away] ? S.away : 'cash';
@@ -4524,5 +4596,7 @@ Object.assign(API, { helpOn, v72Fix, visK, ingQ, presExplain, nightState, guide,
   v71Force(S, what, a) { S = S || curS; if (what === 'mx') { const b = S.bases[S.cur], k = Math.floor(+a || 0); b.fh[k] = Math.max(b.fh[k], ((b.mxN[k] || 0) + 1) * CFG.mx.intv); return mxState(S, S.cur)[k]; } if (what === 'night') { for (const b of S.bases) b.nvg = b.nvg || 0; return nightState(S, S.cur); } if (what === 'ev') return evSpawn(S, Date.now(), a); if (what === 'fleet') { S.rank = Math.max(S.rank || 1, 30); S.dayAdv = Math.max(S.dayAdv || 0, 12); return fleetModels(S, S.cur, 0); } if (what === 'recruit') { S.rank = Math.max(S.rank || 1, 4); if (S.tuto) S.tuto.done = 1; return recruitList(S); } return null; } });
 // ----- v7.5 (ajouts) -----
 Object.assign(API, { offline, applyOffline, fleetModels, fleetSet, overview, bestBuy, followSeen, awayInfo, setAway, market, buyMarket, occList, occAssign, bladeJob, bladeVib, bladeDone, v75Fix, v75Force });
+// ----- v7.6 (ajouts) -----
+Object.assign(API, { accInfo, accUp, accMul, accEqName, accCostLog, accAfford, v76Fix });
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HTG = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1775,6 +1775,17 @@ body.u75full #toast{display:none}
 .u75mk .u75it .u75tgs{flex:none}
 #u75ov .ot.nx.no .op{display:none}
 #world{touch-action:pan-y}
+/* v7.6 (aussi : autres étapes, la carte couvre tout l'accueil) */
+body.u72tuto.u76cov #goal{left:4px;right:4px;min-height:var(--u76gh,44px)}
+@media(max-width:359px){body.u72tuto.u76acc #goal .who{display:none}body.u72tuto.u76acc #goal{padding-left:12px}body.u72tuto.u76acc #goal .tx b{font-size:11px!important;line-height:14px!important}}
+/* v7.6 : étape « Améliore l'accueil » du tutoriel : carte à droite de la cabine, « Passer » sous la cabine */
+body.u72tuto.u76acc #goal{left:var(--u76gx,140px);right:calc(var(--sr) + 8px);max-width:none;margin:0}
+body.u72tuto.u76acc #tutoSkip{top:var(--u76sy,140px)!important}
+/* bandeau rangé à droite de l'accueil : le texte prend toute la largeur, les boutons passent dessous */
+.bn.u76side{flex-wrap:wrap;padding-bottom:6px;row-gap:4px}
+.bn.u76side>.tx{flex:1 1 calc(100% - 50px)}
+.bn.u76side>.bt,.bn.u76side>button{margin-left:auto}
+@media(max-width:359px){.bn.u76side>.si{display:none}.bn.u76side{padding:2px 4px 3px 10px;row-gap:2px}.bn.u76side>.tx{flex-basis:100%}.bn.u76side{right:4px}.bn.u76side .tx b{font-size:12px!important;line-height:14px}.bn.u76side .tx small{font-size:10px!important;line-height:12px}.bn.u76side button{font-size:13px;padding:0 10px;min-height:36px}}
 </style>
 <!-- PWA (heli-tycoon-pwa/build.py) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -1787,7 +1798,7 @@ body.u75full #toast{display:none}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="dea8659126aa">
+<meta name="ht-build" content="aa39cb57bc83">
 <script id="ht-pwa">
 /* PWA (ajouté par heli-tycoon-pwa/build.py) : service worker, stockage persistant, bandeau de mise à jour. */
 (function(){
@@ -2044,14 +2055,14 @@ const inR=(x,y,r,p=0)=>x>=r.x-p&&x<=r.x+r.w+p&&y>=r.y-p&&y<=r.y+r.h+p;
 const inC=(x,y,c)=>Math.hypot(x-c.cx,y-c.cy)<=c.r+3;
 const inBtn=(x,y,r,c)=>inR(x,y,r,8)&&!(c&&Math.hypot(x-c.cx,y-c.cy)<=c.r+3)&&!(c&&x<r.x&&c.cx<r.x);
 let gold=null,nextG=40;
-function lvOf(kind,b,i){return kind==='r'?b.rl[i]:kind==='s'?b.sl:b.tl}
-function doBuy(kind,i,quiet){lastAct=performance.now();const b=B(),lv0=lvOf(kind,b,i);const n=G.levelUp(S,kind,i,mode==='max'?'max':Math.min(mode,C.maxLevel-lv0));
+function lvOf(kind,b,i){return kind==='acc'?(+b.acc||0):kind==='r'?b.rl[i]:kind==='s'?b.sl:b.tl}
+function doBuy(kind,i,quiet){lastAct=performance.now();if(kind==='acc')return u76AccBuy(quiet);const b=B(),lv0=lvOf(kind,b,i);const n=G.levelUp(S,kind,i,mode==='max'?'max':Math.min(mode,C.maxLevel-lv0));
  if(!n){if(!quiet)snd('error');return 0}
  // son d'achat v6 (arpège borné, timbre par étape) ; le palier (×2, ×5) arrive par les FX « mile » / « bigMile » du moteur
  if(A&&typeof A.buy==='function')au('buy',n,{kind:kind==='r'?'rotor':kind==='s'?'bus':'term'});else snd(quiet?'buy':'levelup');
  if(hold)hold.tot=(hold.tot||0)+n;
  return n}
-function btnAt(x,y){const b=B(),L=G.layout(W,b);for(const r of L.rows){if(!r.locked&&inBtn(x,y,r.btn,r.mgr))return{kind:'r',i:r.i}}
+function btnAt(x,y){const b=B(),L=G.layout(W,b);if(u76AccHit(x,y,L))return{kind:'acc',i:0};for(const r of L.rows){if(!r.locked&&inBtn(x,y,r.btn,r.mgr))return{kind:'r',i:r.i}}
  if(!(G.CFG&&G.CFG.noBus)&&inBtn(x,y,L.shuttle.btn,L.shuttle.mgr))return{kind:'s',i:0};if(!u74NT()&&inBtn(x,y,L.term.btn,L.term.mgr))return{kind:'t',i:0};return null}
 let hold=null,holdUsed=0,tapCb=0,tapCt=0; // tapCb : touchers « rush » enchaînés (son de collecte en chaîne)
 // achat maintenu : première répétition à 550 ms, annulé si le doigt bouge de plus de 8 px
@@ -2069,6 +2080,7 @@ function pickTap(x,y,sy){if(!R||typeof R.pick!=='function')return false;let p=nu
  if(r&&r.ok!==false){try{R.burst&&R.burst(x,y,'sparkle')}catch(e){}fxUI();bnUpd();save()}
  return true}
 world.addEventListener('click',e=>{const x=e.clientX,sy=e.clientY-WT,y=sy+world.scrollTop,b=B(),L=G.layout(W,b);lastAct=performance.now();
+ if(u76AccHit(x,y,L)){if(!holdUsed)doBuy('acc',0);holdUsed=0;return}
  if(pickTap(x,y,sy))return;
  if(gold&&Math.hypot(gold.x-x,gold.y-sy)<50){catchGold();return}
  for(const r of L.rows){if(y<r.y||y>r.y+r.h)continue;
@@ -2078,15 +2090,14 @@ world.addEventListener('click',e=>{const x=e.clientX,sy=e.clientY-WT,y=sy+world.
   if(inBtn(x,y,r.btn,r.mgr)){if(!holdUsed)doBuy('r',r.i);holdUsed=0;return}
   // nom peint de la ligne : sa fiche (production, goulot, chef) dès que la ligne n'attend plus un tap pour décoller
   if(r.info&&inR(x,y,r.info,4)&&(b.mr[r.i]||S.pt>60)){openSheet('r',r.i);return}
-  const tr=G.tapStage(S,'r',r.i);if(tr){if(tr==='rush'){const nw=performance.now();tapCb=nw-tapCt<1500?tapCb+1:1;tapCt=nw;if(tapCb>1&&A&&typeof A.combo==='function')au('combo',tapCb);else snd('tap')}else snd('takeoff');S.taps++;if(tr==='rush'&&R.text)R.text(x,y,'+8 %','#ffe066',false)}return}
+  const tr=G.tapStage(S,'r',r.i);if(tr){if(tr==='rush'){const nw=performance.now();tapCb=nw-tapCt<1500?tapCb+1:1;tapCt=nw;if(tapCb>1&&A&&typeof A.combo==='function')au('combo',tapCb);else snd('tap')}else snd('takeoff');S.taps++}return}
  if(!(G.CFG&&G.CFG.noBus)){if(L.shuttle.mx&&inR(x,y,L.shuttle.mx,6)&&mxTapOk(MXK)){mxTap(MXK,L.shuttle.mx);return}
  if(inC(x,y,L.shuttle.mgr)){mgrTap('s');return}}
  if(!(G.CFG&&G.CFG.noBus)&&inBtn(x,y,L.shuttle.btn,L.shuttle.mgr)){if(!holdUsed)doBuy('s',0);holdUsed=0;return}
  if(u74NT())return;// v7.4 : plus d'accueil, le ciel (y < head) ne se touche pas
  if(inC(x,y,L.term.mgr)){mgrTap('t');return}
  if(inBtn(x,y,L.term.btn,L.term.mgr)){if(!holdUsed)doBuy('t',0);holdUsed=0;return}
- if(y<L.head&&x<W*.36){if(G.tapStage(S,'s')){sndOr('bus_go','tap');S.taps++}return}
- if(y<L.head){if(G.tapStage(S,'t')){snd('tap');S.taps++}return}});
+});
 function mgrTap(kind,i){const b=B(),has=kind==='r'?b.mr[i]:kind==='s'?b.ms:b.mt;
  if(!has){const L=G.layout(W,b),c=kind==='r'?L.rows[i].mgr:kind==='s'?L.shuttle.mgr:L.term.mgr,mc=G.mgrCost(kind,b,i,S);
   if(G.hire(S,kind,i)){snd('hire');toast('Chef en poste : cette étape tourne seule');R.burst&&R.burst(c.cx,c.cy,'confetti')}
@@ -3576,6 +3587,7 @@ function u7Box(tgt){let L;try{L=G.layout(W,B())}catch(e){return null}if(!L)retur
  if((k==='heli'||k==='mx')&&i===MXK)return (G.CFG&&G.CFG.noBus)?null:SH();
  if((k==='heli'||k==='mx')&&row)return{x:row.padX,y:row.padY,r:30,round:1};
  if(k==='line'&&row)return RC(row.btn);
+ if(k==='acc'){const a=u76AccBtn(L);return a?RC(a):null}
  if(k==='open'&&row)return RC(row.open);
  if(k==='chef'||k==='boost'){if(v==='s'||v==='bus')return (G.CFG&&G.CFG.noBus)?null:C2(L.shuttle&&L.shuttle.mgr);if(v==='t'||v==='terminal')return u74NT()?null:C2(L.term&&L.term.mgr);return C2(row&&row.mgr)}
  if(k==='shuttle'||k==='bus')return (G.CFG&&G.CFG.noBus)?null:SH();
@@ -3645,6 +3657,7 @@ function u7StageExtra(kind,i){const b=B();let h='';const a=mxArr(b),k=kind==='r'
 // les commandes du canvas (Niv., chef, Ouvrir, nom de ligne) gardent la priorité sur les objets mobiles du décor
 function u7OnCtl(x,wy){let L;try{L=G.layout(W,B())}catch(e){return false}if(!L)return false;const C2=(c)=>c&&Math.hypot(x-c.cx,wy-c.cy)<=(c.r||15)+6;
  for(const r of L.rows){if(wy<r.y-10||wy>r.y+r.h+10)continue;if((r.btn&&inR(x,wy,r.btn,6))||C2(r.mgr)||(r.locked&&r.open&&inR(x,wy,r.open,4))||(r.info&&inR(x,wy,r.info,4))||(r.mx&&inR(x,wy,r.mx,4)))return true}
+ if(u76AccHit(x,wy,L))return true;
  const sh=L.shuttle||{},tm=L.term||{};return!!((sh.btn&&inR(x,wy,sh.btn,6))||C2(sh.mgr)||(tm.btn&&inR(x,wy,tm.btn,6))||C2(tm.mgr))}
 function u7Pick(p,x,sy){const k=u7txt(p.kind),b=B(),i=+p.i,wy=sy+world.scrollTop;
  if((k==='fleet'||k==='heli'||k==='flying'||k==='bus'||k==='crew'||k==='cat'||k==='reg'||k==='regular')&&u7OnCtl(x,wy))return false;
@@ -3661,6 +3674,7 @@ function u7Pick(p,x,sy){const k=u7txt(p.kind),b=B(),i=+p.i,wy=sy+world.scrollTop
  case'crew':case'boss':{if(k==='boss'||p.id==='boss'){openSheet('boss');return true}if(!p.id)return false;openSheet('crewc',String(p.id));return true}
  case'load':{if(!u7f('perfectLoad'))return false;let r=null;try{r=G.perfectLoad(S,S.cur,isFinite(i)?i:0,Date.now())}catch(e){r=null}if(r&&r.ok){u7au('load',r.perfect?'perfect':'porte');try{R.text&&R.text(x,wy-20,r.perfect?'Chargement parfait !':'Bien chargé','#fff3c4',false)}catch(_){}}return true}
  case'flying':{if(!isFinite(i)||i<0)return false;return u75FolStart(i)}
+ case'acc':{if(!u76AccBtn())return false;if(!holdUsed)doBuy('acc',0);holdUsed=0;return true}
  case'cat':u7Cat();return true;
  case'cafe':u7Cafe();return true;
  case'reg':case'regular':{const id=p.id||((u7g('regCur')||{}).id);if(id)u7RegAct(id);return true}
@@ -3894,6 +3908,7 @@ $('sheet').addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dat
 function fxV7(e){const t=e.type,lv=+e.lvl||0;
  if(t==='v72')return u72Fx(e);
  if(t==='v74')return u74Fx(e);
+ if(t==='acc')return u76Fx(e);
  if(t==='follow'||t==='away'||t==='awaySet'||t==='market'||t==='blade')return u75Fx(e);
  switch(t){
  case'tuto':goalHtml='';if(e.ph==='done'){u7au('tutorial','fin');feel(3);toast('Tutoriel terminé · bienvenue dans la famille',{ic:'star',ing:+e.ing||0,lv:3,pri:3})}else{u7au('tutorial',+e.n||0);pulse($('goal'),'pop')}return true;
@@ -3960,7 +3975,7 @@ function u72Goal(){if(!u72New())return undefined;if(!u72Help())return null;
 // après chaque mise à jour de la consigne : portrait de la personne qui parle, bouton « Passer »
 let u72PtK='';
 let u72FitK='';
-function u72GoalPost(g){const on=!!(g&&g.kind==='tuto'&&u72New());
+function u72GoalPost(g){u76GoalAcc(g);const on=!!(g&&g.kind==='tuto'&&u72New());
  if(document.body.classList.contains('u72tuto')!==on){document.body.classList.toggle('u72tuto',on);u72FitK=''}
  const el=$('goal');
  if(on&&el){// la consigne ne descend jamais sur les commandes de l'accueil (cabine Niv., cheffe) : texte resserré si besoin
@@ -4141,7 +4156,7 @@ const u75HaloOn=()=>S.uiHalo!==0;
 function u75HaloTick(){let h=null;if(u75HaloOn()&&!u75Tuto()){const v=u75g('bestBuy',S,B());if(v&&typeof v==='object'&&v.kind!=null)h={kind:String(v.kind),i:+v.i||0}}
  const sig=h?h.kind+':'+h.i+':'+S.cur:'';if(sig===haloSig)return;haloSig=sig;haloCur=h;u75r('setHalo',h)}
 // repli sans HTR.setHalo : une lueur douce autour de la commande, dessinée par-dessus la scène
-function u75HaloDraw(L,t){if(!haloCur||u75R('setHalo')||!L)return;const r=L.rows&&L.rows[haloCur.i];if(!r)return;const sy=world.scrollTop,a=.35+.2*Math.sin(t*2.2);
+function u75HaloDraw(L,t){if(!haloCur||u75R('setHalo')||!L)return;const ab=haloCur.kind==='acc'?u76AccBtn(L):null;if(haloCur.kind==='acc'&&!ab)return;const r=ab?{btn:ab}:L.rows&&L.rows[haloCur.i];if(!r)return;const sy=world.scrollTop,a=.35+.2*Math.sin(t*2.2);
  ctx.save();ctx.translate(0,-sy);ctx.shadowColor='rgba(253,214,120,'+a.toFixed(2)+')';ctx.shadowBlur=14;ctx.strokeStyle='rgba(253,214,120,'+(a+.15).toFixed(2)+')';ctx.lineWidth=2;ctx.beginPath();
  const k=haloCur.kind;if((k==='mgr'||k==='chef')&&r.mgr)ctx.arc(r.mgr.cx,r.mgr.cy,r.mgr.r+4,0,7);else if((k==='open'||k==='route')&&r.open){const o=r.open;if(ctx.roundRect)ctx.roundRect(o.x-3,o.y-3,o.w+6,o.h+6,9);else ctx.rect(o.x-3,o.y-3,o.w+6,o.h+6)}
  else if(r.btn&&!r.locked){const o=r.btn;if(ctx.roundRect)ctx.roundRect(o.x-3,o.y-3,o.w+6,o.h+6,8);else ctx.rect(o.x-3,o.y-3,o.w+6,o.h+6)}else{ctx.restore();return}
@@ -4161,7 +4176,7 @@ function u75WrTick(){const j=u75Job(),on=j&&j.k===S.cur&&!u75Tuto()&&!bl0&&!fol,
  if(sig===wrSig&&(!on||e)){u75WrVis();return}wrSig=sig;if(!on){if(e)e.remove();return}
  const L=G.layout(W,B()),r=L.rows[j.i];if(!r||r.locked){if(e)e.remove();wrSig='';return}
  if(!e){e=document.createElement('button');e.type='button';e.className='u75wr';e.innerHTML=LI('wrench')+'<b>Pales</b>';e.addEventListener('click',ev=>{ev.stopPropagation();u75BlStart()});world.appendChild(e)}
- e.setAttribute('aria-label','Équilibrage des pales · '+(G.BASES[B().k].routes[j.i]||'ligne '+(j.i+1)));e.style.top=Math.round(r.y+10)+'px';u75WrVis()}
+ e.setAttribute('aria-label','Équilibrage des pales · '+(G.BASES[B().k].routes[j.i]||'ligne '+(j.i+1)));{const wt=r.wait&&isFinite(+r.wait.x)&&+r.wait.w>0?r.wait:null;e.style.left=wt?Math.round(+wt.x+ +wt.w+6)+'px':'';e.style.top=Math.round(wt?+wt.y+2:r.y+10)+'px'}u75WrVis()}
 function u75BlStart(){const j=u75Job();if(!j||bl0||fol)return;u75Build();closeSheet();u75OvClose();
  const sd=(j.k*7+j.i*3+new Date().getDate())%5,offs=(j.offs&&j.offs.length>=3?j.offs.slice(0,3).map(v=>+v||0):[[4,-3,1],[-5,2,3],[3,3,-4],[-2,5,-3],[6,-2,-4]][sd]).map(v=>Math.max(-20,Math.min(20,Math.round(v*10)/10)));
  bl0={j,offs,cor:[0,0,0],tries:0,vib:u75Vib(offs),v0:u75Vib(offs),t0:clock,msg:j.tip||'Rotor au point fixe : repère la pale qui vole haut ou bas, corrige sa biellette de pas, puis lance un essai.'};
@@ -4237,6 +4252,72 @@ function u75Frame(t){if(ovOn){if(t-ovT>=1/15){ovT=t;u75OvDraw(t)}return true}
  if(fol){ctx.setTransform(DPR,0,0,DPR,0,0);return u75FolDraw(t)}
  return false}
 if(U75_NAV_BASES){const nb=document.querySelector('#nav [data-nav=map]');if(nb){nb.setAttribute('aria-label','Toutes les bases');const ic=nb.querySelector(':scope>.lic use');if(ic)ic.setAttribute('href','#l-grid');const w=nb.querySelector(':scope>b');if(w)w.textContent='Bases'}}
+// ---------- v7.6 : accueil passagers améliorable (cabine « Niv. » du ciel), sans « +8 % » ----------
+// Contrat moteur api-v7.6 : HTG.accInfo / HTG.accUp, layout.sky.acc.btn, FX « acc ». Tout est protégé : sans ces fonctions, rien ne change.
+function u76AccBtn(L){if(!u75G('accUp'))return null;try{L=L||G.layout(W,B())}catch(e){return null}const a=L&&L.sky&&L.sky.acc,r=a&&a.btn;
+ return r&&isFinite(+r.x)&&isFinite(+r.y)&&+r.w>0&&+r.h>0?r:null}
+// zone de toucher : la cabine ±8 px (comme les cabines des lignes) ; le ciel autour ne se touche pas
+function u76AccHit(x,y,L){const r=u76AccBtn(L);return!!(r&&inR(x,y,r,8))}
+function u76AccBuy(quiet){const b=B();let n=0;try{n=+G.accUp(S,b,mode==='max'?'max':mode)||0}catch(e){n=0}
+ if(!(n>0)){if(!quiet)snd('error');return 0}
+ if(A&&typeof A.buy==='function')au('buy',n,{kind:'term'});else snd(quiet?'buy':'levelup');
+ if(hold)hold.tot=(hold.tot||0)+n;lastSheet='';return n}
+// palier tous les 10 niveaux : une ligne discrète avec le nom de l'équipement (jamais de fenêtre)
+function u76Fx(e){const eq=u7arr(e&&e.eq).filter(q=>q&&q.name);if(!eq.length)return true;
+ const q=eq[eq.length-1],nm=u7txt(q.name);let m=nm;try{const inf=u75g('accInfo',S,B(),1);if(inf&&inf.mulTxt&&eq.length===1)m=nm+' · recettes '+u7txt(inf.mulTxt)}catch(_){}
+ if(eq.length>1)m=nm+' · +'+eq.length+' équipements';
+ if(e.bk!=null&&+e.bk!==S.cur)return true;
+ toast(m,{ic:'star',lv:2,pri:2});if(!u76ArtAcc()){try{const r=u76AccBtn();if(r&&R.burst)R.burst(r.x+r.w/2,r.y+r.h/2,'sparkle')}catch(_){}}return true}
+// repli si l'art ne dessine pas encore la cabine de l'accueil : enseigne « Niv. » + prix, même esprit que les cabines des lignes
+function u76AccDraw(L){if(u76ArtAcc())return;const r=u76AccBtn(L);if(!r)return;let inf=null;try{inf=G.accInfo(S,B(),mode==='max'?'max':mode)}catch(e){inf=null}if(!inf)return;
+ const sy=world.scrollTop,ok=!!inf.canPay,lv=+inf.lvl||0;ctx.save();ctx.translate(0,-sy);
+ const rr=(x,y,w,h,k)=>{ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,k);else ctx.rect(x,y,w,h)};
+ rr(r.x,r.y+15,r.w,r.h-15,6);ctx.fillStyle='rgba(22,30,46,.86)';ctx.fill();
+ rr(r.x+2,r.y,r.w-4,15,5);ctx.fillStyle=ok?'#f39a2b':'rgba(70,78,92,.92)';ctx.fill();
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=ok?'#1d1405':'#d7dbe2';ctx.font='700 10px system-ui,-apple-system,sans-serif';
+ const pt=u7txt(inf.costTxt)||eur(+inf.cost||0);ctx.fillText(pt,r.x+r.w/2,r.y+8,r.w-8);
+ ctx.fillStyle='#f6efe3';ctx.font='600 11px system-ui,-apple-system,sans-serif';ctx.fillText('Niv. '+fmt(lv),r.x+r.w/2,r.y+15+(r.h-15)/2,r.w-8);
+ ctx.restore()}
+// l'art v7.6 dessine-t-il la cabine de l'accueil (enseigne + prix) ? alors l'UI ne double rien
+// l'art v7.6 dessine-t-il la cabine de l'accueil (enseigne + prix) ? Oui dès que son HTR.pick renvoie {kind:'acc'} sur la cabine
+// (vérifié 2 fois par seconde, acquis pour la session) ou qu'il le déclare ; sinon l'UI dessine le repli ci-dessus.
+let u76Art=0,u76ArtT=0;
+function u76ArtAcc(){if(u76Art)return true;try{if(R&&(R.ACC_SIGN===true||(R.caps&&R.caps.accSign)))return u76Art=1,true;const now=performance.now();if(now-u76ArtT<500||!R||typeof R.pick!=='function')return false;u76ArtT=now;
+ const r=u76AccBtn();if(!r)return false;const p=R.pick(r.x+r.w/2,r.y+r.h/2-world.scrollTop);if(p&&p.kind==='acc'){u76Art=1;return true}}catch(e){}return false}
+// ----- rien ne touche la cabine : bandeau (secours, météo, événement, retour), consigne et notification se posent sous elle -----
+// tant que la cabine est à l'écran sous l'en-tête, la pile du haut glisse juste en dessous (elle suit le défilement), sinon elle reprend sa place.
+let u76D={},u76Chg=0;
+function u76Push(el,d){const k=el.id,v=d?`0 ${Math.round(d)}px`:'';if(u76D[k]!==v){u76D[k]=v;el.style.translate=v;u76Chg=1}}
+// bandeau : se range à droite de l'accueil (même hauteur), le texte se réajuste à la nouvelle largeur
+function u76Side(el,x){const v=x?Math.round(x)+'px':'';if(el.classList.contains('u76side')!==!!v)el.classList.toggle('u76side',!!v); // le bandeau réécrit sa classe : remise à chaque image
+ if((el._u76x||'')===v)return;el._u76x=v;el.style.left=v;el.style.marginLeft=v?'0':'';try{bnFit=0}catch(_){}u76Chg=1}
+function u76Stack(){const bns=BN_IDS.map(id=>$(id)).filter(Boolean),els=[$('goal'),$('toast')].filter(Boolean);
+ const r=u76AccBtn(),tu=document.body.classList.contains('u72tuto'),off=!r||sel||mOn||ovOn||fol||bl0;
+ if(off){for(const e of bns){u76Push(e,0);u76Side(e,0)}for(const e of els)u76Push(e,0)}
+ else{let L=null;try{L=G.layout(W,B())}catch(e){}const sa=L&&L.sky&&L.sky.acc,st=world.scrollTop,a0=WT+r.y-st,a1=a0+r.h;
+  const bx=r.x+r.w+8;let push=0;
+  // bandeaux (secours, météo, événement, retour) : à droite de l'accueil tant qu'ils seraient à sa hauteur
+  for(const e of bns){if(!e.classList.contains('on')){u76Side(e,0);continue}const q=e.getBoundingClientRect();
+   u76Side(e,a1>WT&&q.top-6<a1&&q.bottom+6>a0&&q.height>0?bx:0)}
+  // la notification se place sous le bandeau (--bnH) : hauteur réelle du bandeau rangé (plus haut qu'en pleine largeur)
+  {const on=bns.find(e=>e.classList.contains('on')&&e.classList.contains('u76side'));if(on){const hh=Math.round(on.offsetHeight)+6+'px',de=document.documentElement.style;if(de.getPropertyValue('--bnH')!==hh)de.setProperty('--bnH',hh)}}
+  // consigne puis notification : glissent juste sous la cabine si elles la toucheraient, et la suivent au défilement
+  for(const e of els){if(e.id==='goal'&&tu){u76Push(e,0);continue}
+   const cs=getComputedStyle(e);if(cs.display==='none'){u76Push(e,0);continue}
+   if(e.id==='toast'&&!e.classList.contains('show'))continue; // la notification qui s'efface garde sa place (pas de saut pendant le fondu)
+   const q=e.getBoundingClientRect(),cur=parseFloat((u76D[e.id]||'0 0').split(' ')[1])||0,t0=q.top-cur,t1=q.bottom-cur;
+   if(!push&&a1>WT&&t1+6>a0&&t0-6<a1&&q.right+6>r.x&&q.left-6<r.x+r.w)push=Math.max(0,a1+8-t0);
+   u76Push(e,push)}}
+ // la pile a bougé : « Bases » et « Pales » s'effacent tout de suite si elle passe sur eux
+ if(u76Chg){u76Chg=0;try{u75SkyTick();u75WrVis()}catch(_){}}}
+// tutoriel, étape « Améliore l'accueil » : la carte de Camille se range à droite de la cabine, « Passer » sous la cabine
+let u76TuK='';
+// autres étapes : la carte couvre entièrement l'accueil (de x 4 jusqu'à 4 px sous la cabine) : rien ne dépasse à moitié de la carte
+function u76GoalAcc(g){const tu=!!(g&&g.kind==='tuto'),a=tu?u76AccBtn():null,on=!!(a&&u7txt(g.tgt)==='acc');let L=null;try{L=G.layout(W,B())}catch(e){}
+ const sk=L&&L.sky&&L.sky.acc,bot=sk&&isFinite(+sk.y)?+sk.y+ +sk.h:a?a.y+a.h:0,k=a?[on,a.x,a.y,a.w,a.h,bot,innerWidth,innerHeight,WT].join():'';
+ if(k===u76TuK)return;u76TuK=k;const bd=document.body.classList;bd.toggle('u76acc',on);bd.toggle('u76cov',!!a&&!on);u72FitK='';if(!a)return;
+ const de=document.documentElement.style,gt=$('goal')?parseFloat(getComputedStyle($('goal')).top)||0:0;
+ de.setProperty('--u76gx',Math.round(a.x+a.w+10)+'px');de.setProperty('--u76sy',Math.round(WT+a.y+a.h+13)+'px');de.setProperty('--u76gh',Math.max(44,Math.round(WT+bot+4-gt))+'px')}
 // ---------- boucle ----------
 const events=[];let eCur=-1,eLast=0,ema=0,clock=0,lt=performance.now()/1000,acc=0,pAcc=0,shown=0,lastCur=-1;
 function loop(){const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=dt;
@@ -4246,7 +4327,8 @@ function loop(){const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=
  if($('spacer').offsetHeight!==Math.round(L.height))$('spacer').style.height=Math.round(L.height)+'px';
  if(gold){gold.x+=gold.vx*dt;gold.t+=dt;if(gold.t>gold.ttl)gold=null}else{nextG-=dt;if(nextG<=0){const dir=Math.random()<.5?1:-1;gold={x:dir>0?-40:W+40,y:150+Math.random()*80,vx:dir*W/8,t:0,ttl:9,dir};nextG=fn('vipDelay')?+G.vipDelay(S)||90:(60+Math.random()*70)/G.vipRate(S)}}
  ctx.setTransform(DPR,0,0,DPR,0,0);
- if(!u75Frame(t)){if(R)R.draw(ctx,{buyMode:mode,W,H,scrollY:world.scrollTop,S,b,G,L,clock,events,gold:gold?{x:gold.x,y:gold.y,dir:gold.dir}:null});u75HaloDraw(L,t)}
+ if(!u75Frame(t)){if(R)R.draw(ctx,{buyMode:mode,W,H,scrollY:world.scrollTop,S,b,G,L,clock,events,gold:gold?{x:gold.x,y:gold.y,dir:gold.dir}:null});u76AccDraw(L);u75HaloDraw(L,t)}
+ u76Stack();
  events.length=0;
  if(lastCur!==S.cur){shown=b.cash;lastCur=S.cur}
  shown=Math.abs(b.cash-shown)<1||b.cash<shown?b.cash:shown+(b.cash-shown)*Math.min(1,dt*12);setMny(eur(shown));
@@ -4254,7 +4336,7 @@ function loop(){const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=
  try{if(A&&A.setScene){act*=Math.exp(-.25/6);const prog=G.openRoutes(b)/Math.max(1,G.maxRoutes(b));const boost=(S.turboUntil||0)>now||S.adUntil>now||S.rushUntil>now||(S.cbUntil||0)>now||Object.values(b.bo).some(t=>t>now)||sarMission();
   const wxs=wxCur(),nkv=nkOf(S.cur);
   A.setScene({theme:G.BASES[b.k].theme,intensity:Math.min(1,.15+.55*act+.3*prog),boost,urgent:sarMission(),menu:mOn?'map':$('sheet').classList.contains('open')?'sheet':'none',weather:wxs&&wxs.phase==='front'?String(wxs.kind||'front'):'',night:nkv==null?0:nkv})}}catch(e){}
-  rateUpd(b,r,now);bnUpd();dnUpd();progSync();cashTierChk(b);alertSync();mxAmb(b);ferTick();mxLive();
+  rateUpd(b,r,now);bnUpd();u76Stack();dnUpd();progSync();cashTierChk(b);alertSync();mxAmb(b);ferTick();mxLive();
   navSet('navMap',G.BASES[b.k].n,NAVSHORT[b.k]);{const pc=Math.min(100,Math.floor(b.cash/G.presCost(b)*100));navSet('navPres',pc>=1?pc+NB+'%':presMulT(b.pres))}{const t=navAchTxt();navSet('navAch',t[0],t[1])}
   const nk=S.bases.findIndex(x=>!x.open),rich=Math.max(...S.bases.filter(x=>x.open).map(x=>x.cash));
   const nd=metaHud();

@@ -869,6 +869,7 @@ function buildRow(W, th, P, i, nm) {
   else { shelterStatic(c, P, R, i); serviceRoad(c, 0, RH, 292 + i * RH, false); busStop(c); }
   // aire de l'hélisurface, nom peint, potelet de l'étiquette, cabine d'exploitation
   // destination d'abord : son eau et son décor ne recouvrent jamais l'aire, le nom peint ni la cabine
+  if (ACCM) { const r0 = lastLo && lastLo.rows && lastLo.rows[i]; destStatic(c, W, P, th, lk, rng(i * 61 + 9), r0 ? destGeo(r0, W) : { x: Math.round(W * 0.6) }); }
   padRec = { x: W - 46, y: LY, r: 13 }; (LM[lk] || LM.island)(c, W - 46, P, R, W, A); rowPad[i] = padRec; padRec = null;
   texture(c, 0.12, () => c.rect(W - 130, 0, 130, GY + 4), W - 130, 0, 130, GY + 4);
   apronStatic(c, g, P, th, R);
@@ -2180,7 +2181,7 @@ function hitStage(x, y) {
     return -1;
   }
   if (!NOBUS && inC(Lo.shuttle.mgr)) return 110;
-  if (NOTERM) return -1;
+  if (NOTERM) return ACCM && AG.acc && inR(AG.acc.btn, 8) ? 11 : -1;
   if (inC(Lo.term.mgr)) return 111;
   if (!NOBUS && inR(Lo.shuttle.btn, 8)) return 10;
   if (inR(Lo.term.btn, 8)) return 11;
@@ -3837,7 +3838,10 @@ function fuelTruck(c, x, by) {
    6 décollage + demi-tour · 7 croisière retour · 8 attente base · 9 approche + mise face au vent (et au signaleur). */
 const LCYC = new Float64Array(10), LRT = new Float32Array(10).fill(-1), LLAND = new Float32Array(10).fill(NEVER), LRR = new Uint8Array(10);
 // durées en créneaux : au sol, décollage, approche finale ; la croisière prend le reste (≤ 0,6), le surplus devient de l'attente
-const SCHED = [null, { gr: 0.2, dp: 0.07, ap: 0.09 }, { gr: 0.4, dp: 0.14, ap: 0.18 }, { gr: 0.52, dp: 0.2, ap: 0.28 }, { gr: 0.52, dp: 0.2, ap: 0.28 }];
+// v7.6 (D1) : croisière plus longue à l'écran (escales un peu plus courtes en part de rotation, la rotation elle-même dure ×visSpeed = 3,0)
+const SCHED = [null, { gr: 0.15, dp: 0.06, ap: 0.07 }, { gr: 0.32, dp: 0.12, ap: 0.15 }, { gr: 0.46, dp: 0.18, ap: 0.24 }, { gr: 0.5, dp: 0.2, ap: 0.26 }];
+// v7.6 (D1) : profil de vitesse en trapèze (accélération, palier de croisière à vitesse constante, décélération)
+function trap(u, a) { u = clamp(u, 0, 1); const k = 1 / (2 * a * (1 - a)); return u < a ? u * u * k : u > 1 - a ? 1 - (1 - u) * (1 - u) * k : (u - a / 2) / (1 - a); }
 const schedC = [];
 function schedOf(m) {
   let A = schedC[m]; if (A) return A;
@@ -3852,7 +3856,7 @@ const PILOT = { l: [10.2, -5.6], t: [11.2, -7], o: [13.8, -7.4], v: [11.6, -6], 
 function yaw(a, s) { const k = Math.cos(PI * sstep(s)) * a; return k >= 0 ? Math.max(0.24, k) : Math.min(-0.24, k); }
 const bump = (u, a, b) => { const t = (u - a) / (b - a); return t <= 0 || t >= 1 ? 0 : Math.sin(PI * t); };
 // géométrie (coins du circuit) : hx,hy aire base ; dx,dy aire destination ; d1 attente destination ; h1 attente base
-const GEO = { hx: 0, hy: 0, dx: 0, dy: 0, d1x: 0, d1y: 0, h1x: 0, h1y: 0 };
+const GEO = { hx: 0, hy: 0, dx: 0, dy: 0, d1x: 0, d1y: 0, h1x: 0, h1y: 0, top: 0 };
 function pose(tau, A, Q, clock, seed) {
   let k = 0; while (k < 9 && tau >= A[k + 1]) k++;
   const len = A[k + 1] - A[k], u = len > 1e-6 ? clamp((tau - A[k]) / len, 0, 1) : 1;
@@ -3864,9 +3868,10 @@ function pose(tau, A, Q, clock, seed) {
       const l = sstep(u / 0.3), f = clamp((u - 0.5) / 0.5, 0, 1), f2 = f * f, hov = u > 0.3 && u < 0.5 ? 1 : 0;
       HP.x = Q.hx + 26 * WS * f2 + hov * 0.6 * Math.sin(clock * 1.7 + seed); HP.y = Q.hy - 12 * l - 26 * f2;
       HP.dir = WS > 0 ? 1 : yaw(1, (u - 0.3) / 0.18); HP.tilt = 0.0005 + (f > 0 ? 0.19 * sstep(f / 0.35) - 0.07 * sstep((f - 0.5) / 0.5) : 0); break; }
-    case 2: { const ex = Q.hx + 26 * WS, ey = Q.hy - 38, e = u * (2 - u), ey2 = 1 - (1 - u) * (1 - u) * (1 - u);
-      HP.x = lerp(ex, Q.d1x, e); HP.y = lerp(ey, Q.d1y, ey2); HP.dir = WS > 0 || u > 0.3 ? 1 : yaw(-1, u / 0.3);
-      HP.tilt = 0.0005 + 0.13 * (1 - sstep((u - 0.5) / 0.35)) - 0.09 * bump(u, 0.62, 1); break; }
+    case 2: { // v7.6 (D1) : grande traversée lisible de gauche à droite, en légère courbe (montée douce, palier, descente vers l'attente)
+      const ex = Q.hx + 26 * WS, ey = Q.hy - 38, e = trap(u, 0.22), arc = Math.max(0, Math.min(9, (ey + Q.d1y) / 2 - (Q.top || 0) - 14));
+      HP.x = lerp(ex, Q.d1x, e); HP.y = lerp(ey, Q.d1y, sstep(e)) - arc * Math.sin(PI * e); HP.dir = WS > 0 || u > 0.3 ? 1 : yaw(-1, u / 0.3);
+      HP.tilt = 0.0005 + 0.11 * sstep(u / 0.18) * (1 - sstep((u - 0.72) / 0.22)) - 0.08 * bump(u, 0.8, 1); break; }
     case 3: HP.x = Q.d1x; HP.y = Q.d1y; HP.dir = 1; drift(sstep(u * 4) * (1 - sstep((u - 0.75) * 4))); HP.tilt += 0.0005; break;
     case 4: { const m = sstep((u - 0.12) / 0.6);
       HP.x = lerp(Q.d1x, Q.dx, m); HP.y = lerp(Q.d1y, Q.dy - 12, m) + 12 * sstep((u - 0.66) / 0.34); HP.dir = 1;
@@ -3874,9 +3879,9 @@ function pose(tau, A, Q, clock, seed) {
     case 5: HP.x = Q.dx; HP.y = Q.dy; HP.dir = 1; HP.air = 0; break;
     case 6: { const l = sstep(u / 0.4), f = clamp((u - 0.62) / 0.38, 0, 1);
       HP.x = Q.dx - 26 * f * f; HP.y = Q.dy - 7 * l; HP.dir = yaw(1, (u - 0.28) / 0.36); HP.tilt = 0.0005 + 0.12 * f; break; }
-    case 7: { const ex = Q.dx - 26, ey = Q.dy - 7, e = u * (2 - u);
-      HP.x = lerp(ex, Q.h1x, e); HP.y = lerp(ey, Q.h1y, sstep(u)) - 3 * Math.sin(PI * u); HP.dir = -1;
-      HP.tilt = 0.0005 + 0.13 * (1 - sstep((u - 0.5) / 0.35)) - 0.09 * bump(u, 0.62, 1); break; }
+    case 7: { const ex = Q.dx - 26, ey = Q.dy - 7, e = trap(u, 0.22); // v7.6 (D1) : retour plus bas, à vitesse de croisière constante
+      HP.x = lerp(ex, Q.h1x, e); HP.y = lerp(ey, Q.h1y, sstep(e)) - 5 * Math.sin(PI * e); HP.dir = -1;
+      HP.tilt = 0.0005 + 0.11 * sstep(u / 0.18) * (1 - sstep((u - 0.72) / 0.22)) - 0.08 * bump(u, 0.8, 1); break; }
     case 8: HP.x = Q.h1x; HP.y = Q.h1y; HP.dir = -1; drift(sstep(u * 4) * (1 - sstep((u - 0.75) * 4))); HP.tilt -= 0.0005; break;
     default: if (WS < 0) { const m = sstep(u / 0.55); // vent de gauche : finale face au vent, stationnaire, pédale vers le signaleur, posé
       HP.x = lerp(Q.h1x, Q.hx, m); HP.y = lerp(Q.h1y, Q.hy - 14, m) + 14 * sstep((u - 0.72) / 0.28);
@@ -3921,22 +3926,26 @@ function paxFor(kind, k) {
 }
 function coldOf(P) { const o = PAX_COLD[P.id] || { top: 'puffer', tc: P.tc, bs: 'jeans', bot: '#2f3d55', hat: 'beanie', hatc: '#c0392b' }, key = P.id + '~c'; let Q = PAX_COLD[key]; if (!Q) Q = PAX_COLD[key] = Object.assign({}, P, o, { id: key }); return Q; }
 let GK = 'tour', GR = 22; // mission et rayon du disque (px) de la ligne en cours de dessin
+let GOJ = 0; // v7.6 : appareil (i*4+j) dont on dessine l'escale
 function groundOps(u, Q, y, i, base, nP, j, clock, pad) {
   const kind = GK; if (kind === 'cargo' || kind === 'fire' || kind === 'sar') return; // pas de passagers : fret, eau, treuil
   if (kind === 'med' && base) return; // à la base : brancard et équipe médicale (voir padDress)
-  const fl0 = kind === 'ski' ? 2 : 0;
+  const fl0 = kind === 'ski' ? 2 : 0, A6 = ACCM && kind !== 'med', D6 = A6 && !base ? dlOf(i) : null, cat6 = D6 ? dCat((LMK[curTh] || LMK.sea)[i]) : '';
+  if (D6) nP = 2;
+  if (A6 && base) { const R6 = WR[i], hid = GOJ & 3, pu = R6.lastB[hid]; if (u >= 0.52 && (pu < 0 || pu < 0.52)) boardEvent(i, nP); R6.lastB[hid] = u; }
   for (let k = 0; k < nP; k++) { // débarquement : du flanc de l'appareil vers le groupe / le bord de l'aire
     const s = (u - 0.12 - k * 0.12) / 0.36; if (base && s > 0.82 && s < 1.8 && rowPaxK[i] < 6) xwSpawn(i, j, k);
     if (s <= 0 || s >= 1) continue;
-    const pv = paxFor(kind, i * 5 + j * 3 + k * 7 + 2), t = (clock * 1.5 + k * 0.37) % 1;
+    const pv = D6 ? destPax(cat6, kind, D6.as + k) : paxFor(kind, i * 5 + j * 3 + k * 7 + 2), t = (clock * 1.5 + k * 0.37) % 1;
     if (base) { const x = lerp(Q.hx - 4, Q.hx - 30, s); qFig(pv, x, y + 85 + k * 1.5, -1, t, s < 0.82 ? fade(s) : clamp((0.98 - s) / 0.16, 0, 1), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
-    else { const x = lerp(Q.dx - 2, pad.x - pad.r - 6, s); qFig(pv, x, y + pad.y + 1.5, -1, t, fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
+    else { const x = lerp(Q.dx - 2, pad.x - pad.r - 6 - k * 5, s); qFig(pv, x, y + pad.y + 1.5, -1, t, D6 ? Math.min(1, s / 0.16) : fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
   }
+  if (D6) D6.bwait = 0;
   for (let k = 0; k < nP; k++) { // embarquement : les suivants montent à bord
-    const s = (u - 0.52 - k * 0.12) / 0.3; if (s <= 0 || s >= 1) continue;
-    const pv = paxFor(kind, i * 7 + j * 5 + k * 3 + 9), t = (clock * 1.5 + k * 0.41 + 0.2) % 1;
+    const s = (u - 0.52 - k * 0.12) / 0.3; if (D6 && s <= 0) D6.bwait++; if (s <= 0 || s >= 1) continue;
+    const pv = D6 ? destPax(cat6, kind, D6.bs + k) : A6 && base ? paxFor(kind, WR[i].bs + k) : paxFor(kind, i * 7 + j * 5 + k * 3 + 9), t = (clock * 1.5 + k * 0.41 + 0.2) % 1;
     if (base) { const x = lerp(Q.hx - 30, Q.hx - 6, s); qFig(pv, x, y + 89 - k * 2, 1, t, fade(s), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
-    else { const x = lerp(pad.x - pad.r - 6, Q.dx - 3, s); qFig(pv, x, y + pad.y + 1.5, 1, t, fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
+    else { const x = lerp(pad.x - pad.r - 6 - (D6 ? k * 5 : 0), Q.dx - 3, s); qFig(pv, x, y + pad.y + 1.5, 1, t, D6 ? Math.min(1, (1 - s) / 0.16) : fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
   }
 }
 // ---------- v7.1 (B13) : escale vivante sur l'aire de la base ----------
@@ -4053,7 +4062,7 @@ for (let k = 0; k < 4; k++) VIS.push({ ph: 0, u: 0, x: 0, y: 0, dir: 1, tilt: 0,
 function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstMode, dustCol, clock, hold) {
   const y = row.y, W = lastW, pd = rowPad[i] || { x: W - 46, y: LY, r: 13 };
   const Q = GEO; Q.hx = row.padX; Q.hy = row.padY - cyOff; Q.dx = pd.x; Q.dy = y + pd.y - cyOff;
-  Q.d1x = Q.dx - clamp((W - 320) * 0.4 + 26, 26, 56); Q.d1y = y + 17; Q.h1x = Q.hx + 76; Q.h1y = y + 54; // attentes : à l'écart des aires, hors de la pastille du nom
+  Q.d1x = Q.dx - clamp((W - 320) * 0.4 + 26, 26, 56); Q.d1y = y + 17; Q.h1x = Q.hx + 76; Q.h1y = y + 54; Q.top = y; // attentes : à l'écart des aires, hors de la pastille du nom
   const managed = !!b.mr[i], rr = !!b.rr[i], rt = b.rt[i];
   // tours complets (bouclage de b.rt) : phase continue d'une rotation à l'autre
   if (LRT[i] >= 0 && rt < LRT[i] - 0.3) LCYC[i] = (LCYC[i] + 1) % 840;
@@ -4063,6 +4072,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
   if (hold === 2) return 0; // visite en cours sur l'aire : l'appareil y est en atelier, pas de trafic
   let nv = 0, homeDust = 0, dstDust = 0, wave = 0, spin = true;
   const T = ROWT; // durée visuelle d'une rotation (route().T, déjà ralentie par le moteur), pour doser le nombre de passagers visibles
+  if (ACCM) { for (let q = 0; q < 4; q++) V5[i * 4 + q] = 0; }
   if (hold) { // front météo : appareil au sol, rotor arrêté, en attente
     const V = VIS[nv++]; V.j = 0; V.ph = 0; V.x = Q.hx; V.y = Q.hy; V.dir = 1; V.tilt = 0; V.air = 0; V.u = 1; V.wu = -1; V.gs = 0; V.cyc = 0; V.rpm = 0; V.lb = ''; spin = false;
   } else if (managed) {
@@ -4072,6 +4082,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
       V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.air = H.air; V.j = j; V.wu = -1; V.gs = (A[1] - A[0]) * ROWT; V.cyc = j + LCYC[i];
       V.rpm = H.ph === 0 || H.ph === 5 ? rpmGround(H.u) : 1; V.lb = phLabel(H.ph, H.u, 1, 0);
       if (GHO && H.ph === 5) { V.air = 1; V.y = Q.dy - 20 * sc; V.tilt = 0.0005; V.wu = H.u; }
+      GOJ = j; V5[i * 4 + j] = H.ph === 5 ? 1 : 0;
       if (H.ph === 0) groundOps(H.u, Q, y, i, 1, nP, j + LCYC[i], clock, pd);
       else if (H.ph === 5) groundOps(H.u, Q, y, i, 0, nP, j + LCYC[i] + 1, clock, pd);
     }
@@ -4082,6 +4093,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
       V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.air = H.air; V.wu = -1; V.gs = A[1] * ROWT; V.cyc = LCYC[i];
       V.rpm = H.ph === 0 ? 0.06 + 0.94 * sstep(H.u * 1.08) : H.ph === 5 ? rpmGround(H.u) : 1; V.lb = H.ph === 0 ? (H.u < 0.45 ? 'start' : 'spool') : phLabel(H.ph, H.u, 0, 1);
       if (GHO && H.ph === 5) { V.air = 1; V.y = Q.dy - 20 * sc; V.tilt = 0.0005; V.wu = H.u; }
+      GOJ = 0; V5[i * 4] = H.ph === 5 ? 1 : 0;
       if (H.ph === 0) { V.u = 0.5 + 0.5 * H.u; groundOps(V.u, Q, y, i, 1, 1, LCYC[i], clock, pd); }
       else if (H.ph === 5) groundOps(H.u, Q, y, i, 0, 1, LCYC[i] + 1, clock, pd);
     } else { // garé : débarquement après le posé, rotor qui ralentit puis s'arrête
@@ -4091,6 +4103,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
       spin = ts < 5.5; V.u = ts < 2.6 ? V.u : 1; V.rpm = spin ? Math.pow(1 - ts / 5.5, 1.3) : 0; V.lb = spin && ts < 5 ? 'shutdown' : ''; // v7.5 : rotor qui ralentit jusqu'à l'arrêt
     }
   }
+  if (ACCM) life76(c, row, b, i, nv, Q, pd, clock);
   // séparation des appareils en vol : jamais de patins dans le rotor du voisin (écart vertical ≥ 0,85 × la hauteur du sprite,
   // pondéré en douceur par le recouvrement horizontal pour éviter tout saut) ; les appareils au sol ne bougent pas
   if (nv > 1) {
@@ -4207,7 +4220,7 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   const n = R.helis, tier = L >= 400 ? 3 : L >= 100 ? 2 : L >= 25 ? 1 : 0, sc0 = Math.round((0.86 + i * 0.035) * (W < 360 ? 0.86 : 1) * 100) / 100;
   const RM = rowModel(G, S, b, i), ty = RM.ty, reg = RM.reg, sc = Math.round(sc0 * RM.k * 100) / 100;
   const lv = RM.liv || livForRow(G, S, b, i);
-  GK = missionKind(G, S, b, i, RM); GR = (HT[ty].R || 23) * sc + 2; ROWT = R.T > 0.3 ? +R.T : 3.5; RU[i].kind = GK;
+  GK = missionKind(G, S, b, i, RM); GKR[i] = GK; GR = (HT[ty].R || 23) * sc + 2; ROWT = R.T > 0.3 ? +R.T : 3.5; RU[i].kind = GK;
   const sp = heliSprite(HELI_COL[i], tier, sc, false, false, ty, reg, lv), spS = heliSprite(HELI_COL[i], tier, sc, false, true, ty, reg, lv);
   const shP = heliShadow(ty, sc, false), shF = heliShadow(ty, sc, true);
   const running = !!(b.rr[i] || b.mr[i]);
@@ -5712,6 +5725,7 @@ function lbStatic(Lo, G, b, sy, H, HG) {
     lbAdd(inf.x, inf.y, inf.w, inf.h, 'nom' + row.i, 1);
     if (!NOBUS) lbAdd(LANE_D - 7, row.y + 53, 18, 14, 'marquageBus' + row.i, 1); // « BUS » peint sur la voie
   }
+  if (ACCM && AG.acc && AG.acc.y + AG.acc.h > y0) { const bt = AG.acc.btn; lbAdd(bt.x, bt.y, bt.w, bt.h, 'kioskAccueil', 0); }
   if (Lo.head > y0 && !NOTERM) {
     const S = Lo.shuttle, T = Lo.term;
     if (!NOBUS) { lbAdd(S.btn.x, S.btn.y, S.btn.w, S.btn.h, 'kioskBus', 0);
@@ -5741,6 +5755,7 @@ function drawInner(c, o) {
   const Lo0 = o.L || G.layout(W, b); NOBUS = !!((G && G.CFG && G.CFG.noBus) || (Lo0 && Lo0.noBus));
   NOTERM = !!((G && G.CFG && G.CFG.noTerm) || (Lo0 && Lo0.noTerm)); if (NOTERM) NOBUS = true;
   const Lo = normLo(Lo0), now = Date.now();
+  ACCM = accOn(G, Lo0) ? 1 : 0; lastG = G; if (ACCM) { AG.acc = accGeo(Lo); AG.rail = railGeo(Lo); AG.W = W; AG.b = b; if (MOV.bk !== b.k) wrReset(b.k); }
   const tr = c.getTransform ? c.getTransform() : null;
   DPR = Math.min(3, tr ? Math.abs(tr.a) || 1 : (window.devicePixelRatio || 1));
   const base = G.BASES[b.k], th = TH[base.theme] ? base.theme : 'sea', P = TH[th]; curTh = th; puffCol = shade(P.ground, 0.3);
@@ -5748,7 +5763,7 @@ function drawInner(c, o) {
   const HG = headGeo(Lo), T = HG.T, tp = HG.tp;
   p2Read(G, S, b, now);
   if (!SNAP) lastS = S; if (b.k !== SZN.bk || nowSz(now)) seasonApply(b.k);
-  const key = th + '|' + b.k + '|' + W + '|' + DPR + '|' + (NOTERM ? 'nt' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) + '|' + ntHz(Lo) : NOBUS ? 'nb' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) : 'bus') + '|' + Lo.head + '|' + Lo.term.btn.y + '|' + Lo.shPad.y + '|' + T.y + '|' + P2.key + '|' + SZN.key;
+  const key = th + '|' + b.k + '|' + W + '|' + DPR + '|' + (NOTERM ? 'nt' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) + '|' + ntHz(Lo) : NOBUS ? 'nb' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) : 'bus') + '|' + Lo.head + '|' + Lo.term.btn.y + '|' + Lo.shPad.y + '|' + T.y + '|' + P2.key + '|' + SZN.key + (ACCM ? '|a76' : '');
   if (key !== cacheKey) resetCaches(key);
   const clock = o.clock != null ? o.clock : performance.now() / 1000;
   const dt = lastClock < 0 ? 0 : clamp(clock - lastClock, 0, 0.1); lastClock = clock;
@@ -5801,7 +5816,8 @@ function drawInner(c, o) {
   const y0 = sy, y1 = sy + H;
   // en-t\u00eate
   TINT = 1;
-  if (NOTERM) { if (y0 < Lo.head) drawSkyHead(c, Lo, W, th, P, sy, clock); for (let k = 0; k < WMAX; k++) walkers[k].on = 0; }
+  if (NOTERM) { if (y0 < Lo.head) drawSkyHead(c, Lo, W, th, P, sy, clock); for (let k = 0; k < WMAX; k++) walkers[k].on = 0;
+    if (ACCM) { accTrack(G, b, AG.acc); movStep(Lo, b, clock, dt); wrStep(Lo, clock, dt); if (y0 < AG.acc.y + AG.acc.h + 8) accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1); } }
   else if (y0 < Lo.head) {
     if (!headCache) headCache = buildHead(W, th, P, Lo);
     const par = Math.round(Math.max(0, sy) * 0.22 * DPR) / DPR; // parallaxe : le panorama défile moins vite
@@ -5866,6 +5882,7 @@ function drawInner(c, o) {
   // contenu dynamique des lignes (décor animé et trafic)
   TINT = 1;
   MX.vis = 0;
+  if (ACCM) { railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 10 || row.y > y1 + 10) continue; waitDraw(c, row, G, b, P, th, clock); } movDraw(c, P, th, clock, y0, y1); }
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r]; if (row.y + row.h < y0 - 40 || row.y > y1 + 40) continue;
     if (!row.locked) { drawRow(c, o, row, G, S, b, P, now, clock, base); if (MX.on[row.i] && row.y + RH > y0 && row.y < y1) MX.vis = 1; }
@@ -5898,6 +5915,7 @@ function drawInner(c, o) {
   if (GQ > 0 && fy < y1) { const Gr = gradeAt(GQ, LT.eve); c.globalCompositeOperation = 'multiply'; c.fillStyle = Gr.gr; c.fillRect(0, fy, W, y1 - fy); // pied de page (décor non mis en cache)
     if (Gr.lift > 0.01) { c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,62,130,' + Gr.lift.toFixed(3) + ')'; c.fillRect(0, fy, W, y1 - fy); } c.globalCompositeOperation = 'source-over'; }
   lightPass(c, clock);
+  if (ACCM) night76(c, Lo, W, y0, y1, clock);
   if (!NOTERM) { decoNight(c, Lo, W, clock);
   if (SZN.fete && y0 < Lo.head) festDeco(c, Lo, W, clock); }
   vignette(c, W, H, -shx, sy - shy); // vignettage sous l'interface (les plaques et enseignes restent pleines)
@@ -5910,6 +5928,7 @@ function drawInner(c, o) {
     else drawRowUI(c, o, row, G, S, b, P, now, clock, base);
   }
   if (fy < y1 && !UIOFF) footUI(c, G, b, fy, W);
+  if (ACCM && !UIOFF && y0 < AG.acc.y + AG.acc.h + 10) { accUI(c, G, S, b, o, clock); const bt = AG.acc.btn; pkAdd(bt.x - 2, bt.y - 2, bt.w + 4, bt.h + 4, ACCPK); ACCPK.bk = b.k; }
   if (!UIOFF && !NOBUS) drawShuttleUI(c, b, clock, Lo);
   if (!UIOFF && !SNAP) { crewNamesDraw(c); crewFxStep(); crewTagDraw(c); } else NQN = 0;
   // boutons de l'en-tête
@@ -7748,26 +7767,34 @@ function mbRaw(G, S, b, k, w, h, dprm) { // calque fixe de la base (ciel, horizo
   let Lo = null; try { Lo = G.layout(MBW, b); } catch (_) { Lo = null; }
   if (!Lo || !Lo.rows) return null;
   const s = w / MBW, oy = Math.max(0, Math.round(Lo.head - 70)), nOpen = Lo.rows.filter(r => !r.locked).length, rows = Lo.rows.filter(r => r.y < oy + h / s + 4); // haut du ciel rogné : l'horizon et plus de lignes
-  const sea = season(k), key = [k, w, h, dprm, open ? 1 : 0, nOpen, rows.length, Lo.head, sea.id].join('|');
+  const am = accOn(G, Lo) ? 1 + Math.min(14, Math.floor((+b.acc || 0) / 10)) : 0, sea = season(k), key = [k, w, h, dprm, open ? 1 : 0, nOpen, rows.length, Lo.head, sea.id, am].join('|');
   const o0 = MB[k]; if (o0 && o0.key === key) return o0;
   let o = MBP[k];
   if (!o || o.key !== key) o = MBP[k] = { key, k, s, oy, Lo, pads: [], head: Lo.head, hz: ntHz(Lo), step: 0, D: s * dprm, rows: rows.map(r => ({ i: r.i, y: r.y, locked: !!r.locked, padX: r.padX, padY: r.padY })) };
   if (performance.now() - mbT0 > 12) return o0 || null; // assez construit pour cette image : la suite à la prochaine
-  const K = { DPR, spr, rowAnim, rp: rowPad.slice(), padRec, curTh, NOTERM, NOBUS, NSKY, lastLo, lastW, SZN: Object.assign({}, SZN), lk: landCache.key, lo: landCache.o, TINT, GQ, dep: depth };
+  const K = { DPR, spr, rowAnim, rp: rowPad.slice(), padRec, curTh, NOTERM, NOBUS, NSKY, lastLo, lastW, SZN: Object.assign({}, SZN), lk: landCache.key, lo: landCache.o, TINT, GQ, dep: depth, ACCM };
   let fail = false;
   try {
-    DPR = o.D; spr = MBSPR; if (MBSPR.size > 300) MBSPR.clear(); rowAnim = []; curTh = th; NOTERM = true; NOBUS = true; lastLo = Lo; lastW = MBW; TINT = 0; GQ = 0; seasonApply(k);
+    DPR = o.D; spr = MBSPR; if (MBSPR.size > 300) MBSPR.clear(); rowAnim = []; curTh = th; NOTERM = true; NOBUS = true; lastLo = Lo; lastW = MBW; TINT = 0; GQ = 0; seasonApply(k); ACCM = am ? 1 : 0;
     const HV = oy + h / s, nr = o.rows.length;
     if (o.step === 0) {
       o.raw = mk(MBW, h / s); const c = o.raw.c; c.translate(0, -oy);
       const sky = buildSky(MBW, th, P, Lo); c.drawImage(sky.cv, 0, 0, MBW, Lo.head + 30);
       NSKY = 1; try { o.skyN = buildSky(MBW, th, P, Lo); } finally { NSKY = K.NSKY; }
       o.vl = sky.vl || []; o.blink = sky.blink || [];
+      if (ACCM) { const A = accGeo(Lo), ao = accSprite(th, P, A, am - 1); c.drawImage(ao.cv, A.x - 6, A.y - 6, ao.w, ao.h); } // v7.6 : accueil passagers
     } else if (o.step <= nr) {
       const r = o.rows[o.step - 1], c = o.raw.c, R = buildRow(MBW, th, P, r.i, base.routes[r.i]);
       c.drawImage(R.far.cv, 0, Math.round(PM * DPR), R.far.cv.width, Math.round(RH * DPR), 0, r.y, MBW, RH);
       c.drawImage(R.cv, 0, r.y, MBW, RH);
       o.pads[r.i] = rowPad[r.i] ? { x: rowPad[r.i].x, y: rowPad[r.i].y, r: rowPad[r.i].r } : { x: MBW - 46, y: LY, r: 13 };
+      if (ACCM) { const LR = Lo.rows.find(q => q.i === r.i), rg = railGeo(Lo); if (r.y < rg.y1) { const t = railTile(th), sh = Math.min(RH, rg.y1 + 4 - r.y); c.drawImage(t.cv, 0, 0, t.cv.width, Math.round(sh * DPR), rg.x - 10, r.y, 20, sh); }
+        if (r.i === 0) { const t = railTile(th); c.drawImage(t.cv, 0, 0, t.cv.width, 8 * DPR, rg.x - 10, rg.y0 - 4, 20, 8); }
+        if (LR && !r.locked) { const w = waitGeo(LR), W0 = Math.round(w.w), bk = waitBack(th, P, W0), fr = waitFront(th, P, W0); c.drawImage(bk.cv, w.x - 2, w.y, bk.w, bk.h);
+          for (let q = 0; q < 3; q++) { const sp = WSPOT[q], pv = paxOf((r.i * 7 + q * 5 + 1) % PAX.length); drawFig(c, pv, 'idle', 0.3, 8, w.x + sp[0] * W0 / 60, w.y + sp[1], PH, q % 2 ? -1 : 1, 0.74); }
+          c.drawImage(fr.cv, w.x - 3, w.y + 2, fr.w, fr.h);
+          const pd = o.pads[r.i], sl = dSlots(LR, MBW, pd), d = dlOf(r.i), cat = dCat((LMK[th] || LMK.sea)[r.i]); c.save(); c.translate(0, r.y);
+          for (let q = 0; q < sl.n; q++) { const g = d.g[q] || d.g[0], sp = sl.out[q]; slotDecor(c, cat, sp[0], sp[1], g.s, 0, q); slotLife(c, cat, sp[0], sp[1], g.s, q, 0.74); } c.restore(); } } // v7.6 : rail, salles d'attente, vacanciers
       if (r.locked) { c.fillStyle = 'rgba(52,62,84,.62)'; c.fillRect(0, r.y, MBW, RH); c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(0, r.y, MBW, 1); }
     } else {
       const c = o.raw.c, fy = Lo.rows.length ? Lo.rows[Lo.rows.length - 1].y + RH : Lo.head;
@@ -7782,7 +7809,7 @@ function mbRaw(G, S, b, k, w, h, dprm) { // calque fixe de la base (ciel, horizo
   } catch (e) { if (!errLogged) { errLogged = true; console.error('HTR.miniBase', e); } fail = true; }
   finally {
     DPR = K.DPR; spr = K.spr; rowAnim = K.rowAnim; for (let q = 0; q < K.rp.length; q++) rowPad[q] = K.rp[q]; padRec = K.padRec; curTh = K.curTh; NOTERM = K.NOTERM; NOBUS = K.NOBUS; NSKY = K.NSKY;
-    lastLo = K.lastLo; lastW = K.lastW; Object.assign(SZN, K.SZN); landCache.key = K.lk; landCache.o = K.lo; TINT = K.TINT; GQ = K.GQ;
+    lastLo = K.lastLo; lastW = K.lastW; Object.assign(SZN, K.SZN); landCache.key = K.lk; landCache.o = K.lo; TINT = K.TINT; GQ = K.GQ; ACCM = K.ACCM;
     while (depth > K.dep) depth--;
   }
   if (fail) { MBP[k] = null; return o0 || null; }
@@ -7856,7 +7883,7 @@ function miniBase(ctx, x, y, w, h, G, S, k, now, clock) {
         const sc = Math.round((0.86 + i * 0.035) * 100) / 100 * RM.k, lv = RM.liv || livForRow(G, S, b, i);
         const managed = !!(b.mr && b.mr[i]), rr = !!(b.rr && b.rr[i]);
         const pd = o.pads[i] || { x: MBW - 46, y: LY, r: 13 }, cy = 12.5 * sc;
-        const Q = GEO; Q.hx = r.padX; Q.hy = r.padY - cy; Q.dx = pd.x; Q.dy = r.y + pd.y - cy; Q.d1x = Q.dx - 40; Q.d1y = r.y + 17; Q.h1x = Q.hx + 76; Q.h1y = r.y + 54;
+        const Q = GEO; Q.hx = r.padX; Q.hy = r.padY - cy; Q.dx = pd.x; Q.dy = r.y + pd.y - cy; Q.d1x = Q.dx - 40; Q.d1y = r.y + 17; Q.h1x = Q.hx + 76; Q.h1y = r.y + 54; Q.top = r.y;
         let H0 = null, spin = false;
         if (managed || rr) { const T = 9 + i * 0.7, tau = managed ? ((clock / T + i * 0.37) % 1) : clamp(+b.rt[i] || 0, 0, 0.999); H0 = pose(tau, schedOf(1), Q, clock, i * 3); spin = true; }
         const hx = H0 ? H0.x : Q.hx, hy = H0 ? H0.y : Q.hy, dir = H0 ? H0.dir : 1, tilt = H0 ? H0.tilt : 0, air = H0 ? H0.air : 0;
@@ -7950,8 +7977,523 @@ function drawBlades(ctx, W, H, st, t) {
 }
 const BLDSPR = new Map();
 
+/* ===================== art v7.6 : vrai parcours passager (accueil, navette sur rail, salles d'attente, destination vivante) =====================
+   Actif seulement avec un moteur v7.6 (HTG.accInfo ou layout().sky.acc) ; sinon le rendu v7.5 reste intact. Chaque champ de layout absent
+   est remplacé par un repli conforme au contrat (api-v7.6). Aucun texte dans le décor hors du tableau des départs (codes de 3 lettres,
+   inscrit dans labelBoxes). Aucune zone de toucher ajoutée hors de la cabine de l'accueil (pick {kind:'acc'}). */
+let ACCM = 0; // mode v7.6 actif pour la frame
+const AG = { acc: null, rail: null, W: 0 };
+function accOn(G, Lo) { return !!(NOTERM && ((G && typeof G.accInfo === 'function') || (Lo && Lo.sky && Lo.sky.acc))); }
+const okR = r => r && isFinite(r.x) && isFinite(r.y) && r.w > 0 && r.h > 0;
+function accGeo(Lo) {
+  const a = Lo && Lo.sky && Lo.sky.acc, h = (Lo && Lo.head) || 132;
+  const g = okR(a) ? { x: +a.x, y: +a.y, w: +a.w, h: +a.h } : { x: 4, y: h - 56, w: 120, h: 56 };
+  g.btn = a && okR(a.btn) ? { x: +a.btn.x, y: +a.btn.y, w: +a.btn.w, h: +a.btn.h } : { x: g.x + 62, y: g.y + 10, w: 56, h: 42 };
+  return g;
+}
+function waitGeo(row) { const w = row && row.wait; return okR(w) ? w : { x: 20, y: row.y + 6, w: 60, h: 46 }; }
+function destGeo(row, W) { const d = row && row.dest; if (okR(d)) return d; const x = Math.round(W * 0.6); return { x, y: row.y + 4, w: W - x, h: 72 }; }
+function railGeo(Lo) {
+  const r = Lo && Lo.rail; let y1 = Lo.head;
+  for (const row of Lo.rows) if (!row.locked) { const w = waitGeo(row); y1 = w.y + w.h; }
+  if (r && isFinite(r.x) && isFinite(r.y0) && isFinite(r.y1) && r.y1 > r.y0) return { x: clamp(+r.x, 6, 14), y0: +r.y0, y1: +r.y1 };
+  return { x: 10, y0: Lo.head - 4, y1 };
+}
+// ---------- état du parcours (par base) ----------
+const WR = []; for (let k = 0; k < 10; k++) WR.push({ n: 2 + (k % 3), q: 1, qs: k * 11 + 3, bs: k * 11, wk: [], lastB: new Float32Array(4).fill(-1), dropT: -9, wave: -9 });
+const MOV = { st: 0, y: 0, t: 0, tgt: -1, load: 0, seed: 1, bk: -1, rr: 0, dir: 1, v: 0 };
+const ACCS = { bk: -1, L: -1, eq: -1, taxi: -20, walk: [] };
+function wrReset(bk) { for (let k = 0; k < 10; k++) { const w = WR[k]; w.n = 2 + ((k + bk) % 3); w.q = 1; w.wk.length = 0; w.lastB.fill(-1); } MOV.st = 0; MOV.t = 0; MOV.tgt = -1; MOV.load = 0; MOV.bk = bk; MOV.y = -1; for (let i = 0; i < 10; i++) DL[i] = null; }
+// ---------- sprites (en cache) ----------
+const A76 = new Map();
+function a76(key, w, h, fn) { key += '@' + DPR; let o = A76.get(key); if (o) return o; o = mk(w, h); fn(o.c, w, h); A76.set(key, o); if (A76.size > 220) { const k0 = A76.keys().next().value; A76.delete(k0); } return o; }
+const WOODY = th => th === 'mount' || th === 'peak' || th === 'south';
+// rail : tronçon vertical (poutre béton, deux rails, traverses) d'une hauteur de 128 px, raccordé au monde
+function railTile(th) {
+  return a76('rail' + th, 20, 128, (c) => {
+    c.fillStyle = 'rgba(30,22,40,.22)'; c.fillRect(16, 0, 3, 128);
+    c.fillStyle = lgrad(c, 2, 0, 17, 0, '#e8e2d6', '#b9b2a6'); c.fillRect(2, 0, 15, 128);
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(2.4, 0, 1, 128);
+    c.fillStyle = 'rgba(60,50,40,.18)'; c.fillRect(15.6, 0, 1.4, 128);
+    for (let y = 2; y < 128; y += 8) { c.fillStyle = '#6f6a62'; c.fillRect(4, y, 11, 1.6); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(4, y, 11, 0.4); }
+    for (const x of [5.6, 12.4]) { c.fillStyle = '#4b5056'; c.fillRect(x - 0.9, 0, 1.8, 128); c.fillStyle = '#d6dde2'; c.fillRect(x - 0.6, 0, 0.6, 128); }
+    c.fillStyle = WOODY(th) ? '#c79a2c' : '#e0643f'; c.fillRect(9.4, 0, 0.6, 128); // rail d'alimentation
+  });
+}
+// salle d'attente vitrée surélevée (quai de la navette), escalier vers l'aire ; ox, oy : origine (coin haut gauche de wait)
+function waitBack(th, P, w) {
+  const wd = WOODY(th);
+  return a76('wb' + th + w, w + 4, 92, (c) => {
+    c.translate(2, 0);
+    // piliers et escalier (sous la dalle)
+    c.fillStyle = 'rgba(30,22,40,.18)'; ell(c, w * 0.5, 88, w * 0.48, 3); c.fill();
+    for (const px of [6, w - 10]) { c.fillStyle = lgrad(c, px, 0, px + 5, 0, '#d9d2c4', '#a59d90'); c.fillRect(px, 46, 5, 40); c.fillStyle = 'rgba(40,30,20,.2)'; c.fillRect(px + 4, 46, 1, 40); }
+    const sx = 18, sw = 14; // escalier face à nous
+    c.fillStyle = '#8d877d'; c.fillRect(sx - 1, 46, sw + 2, 40);
+    for (let y = 47; y < 86; y += 3.2) { c.fillStyle = '#e9e3d6'; c.fillRect(sx, y, sw, 2.2); c.fillStyle = 'rgba(40,30,20,.25)'; c.fillRect(sx, y + 2.2, sw, 0.8); }
+    c.strokeStyle = '#59616a'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(sx - 0.5, 40); c.lineTo(sx - 0.5, 86); c.moveTo(sx + sw + 0.5, 40); c.lineTo(sx + sw + 0.5, 86); c.stroke();
+    // dalle du quai
+    c.fillStyle = '#b8b1a4'; c.fillRect(-2, 40, w + 4, 7); c.fillStyle = '#e7e1d5'; c.fillRect(-2, 40, w + 4, 2.4); c.fillStyle = HONEY; c.fillRect(-2, 42.4, 3, 4.6);
+    // intérieur (mur du fond chaud, banquettes)
+    c.fillStyle = vgrad(c, 4, 40, wd ? ['#e2c8a2', '#b88f62'] : ['#efe2c8', '#cdb994', '#b9a27c']); c.fillRect(0, 4, w, 36);
+    c.fillStyle = wd ? 'rgba(90,55,25,.25)' : 'rgba(120,90,50,.18)'; c.fillRect(0, 26, w, 14);
+    if (wd) { c.fillStyle = 'rgba(110,70,30,.18)'; for (let y = 7; y < 40; y += 3.4) c.fillRect(0, y, w, 0.6); }
+    c.fillStyle = 'rgba(40,30,20,.08)'; c.fillRect(0, 4, w, 3);
+    // écran des départs au mur, horloge
+    rr(c, w * 0.5 - 8, 8, 16, 7, 1); c.fillStyle = '#18202a'; c.fill(); c.fillStyle = '#ffb22e'; for (let k = 0; k < 3; k++) c.fillRect(w * 0.5 - 6, 9.6 + k * 1.8, 6 + (k % 2) * 3, 0.9);
+    c.fillStyle = '#3fd27a'; c.fillRect(w * 0.5 + 4.6, 9.6, 1.4, 0.9);
+    circ(c, w - 8, 11, 2.6); c.fillStyle = '#fbfaf6'; c.fill(); c.strokeStyle = '#59616a'; c.lineWidth = 0.6; c.stroke();
+    c.beginPath(); c.moveTo(w - 8, 11); c.lineTo(w - 8, 9.2); c.moveTo(w - 8, 11); c.lineTo(w - 6.8, 11.6); c.stroke();
+    // plantes en pot
+    for (const px of [5, w - 5]) { c.fillStyle = '#8a6a4a'; c.fillRect(px - 2, 34, 4, 5); c.fillStyle = '#4f8a45'; circ(c, px, 31.5, 3.4); c.fill(); c.fillStyle = '#6fae58'; circ(c, px - 1, 30.6, 1.8); c.fill(); }
+  });
+}
+function waitFront(th, P, w) {
+  const wd = WOODY(th);
+  return a76('wf' + th + w, w + 6, 44, (c) => {
+    c.translate(3, 0);
+    // banquettes (devant les voyageurs assis)
+    for (const bx of [10, w - 30]) { c.fillStyle = wd ? '#7a5634' : '#3f5f7a'; rr(c, bx, 33, 20, 3.4, 1); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(bx + 1, 33.4, 18, 0.7); c.fillStyle = '#59616a'; c.fillRect(bx + 2, 36.4, 1, 3.6); c.fillRect(bx + 17, 36.4, 1, 3.6); }
+    // vitrage (reflets du ciel), montants
+    c.fillStyle = 'rgba(170,215,240,.16)'; c.fillRect(0, 4, w, 36);
+    c.fillStyle = 'rgba(255,255,255,.22)'; for (let k = 0; k < 4; k++) { const x0 = k * 16 + 2; poly(c, [x0, 40, x0 + 5, 40, x0 + 15, 4, x0 + 10, 4]); c.fill(); }
+    c.fillStyle = wd ? '#5a3c22' : '#4b5560';
+    for (let x = 0; x <= w; x += w / 5) c.fillRect(Math.min(w - 1.2, x - 0.6), 4, 1.2, 36);
+    c.fillRect(0, 22, w, 0.8); c.fillRect(0, 38.6, w, 1.4);
+    // porte coulissante côté quai (gauche)
+    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0.6, 12, 1, 26);
+    // toit débordant, bandeau couleur de la base
+    rr(c, -3, 0, w + 6, 5, 1.2); c.fillStyle = vgrad(c, 0, 5, wd ? ['#4a3324', '#2b1d14'] : ['#36405a', INK]); c.fill();
+    c.fillStyle = P.accent; c.fillRect(-3, 3.6, w + 6, 1.4); c.fillStyle = 'rgba(255,226,180,.45)'; c.fillRect(-2.6, 0.5, w + 5, 0.7);
+    c.fillStyle = vgrad(c, 5, 9, [SHC + '.25)', SHC + '0)']); c.fillRect(0, 5, w, 4);
+  });
+}
+// ---------- accueil passagers (bas du ciel, à gauche) ----------
+const EQX = ['bornes', 'salon', 'cafe', 'boutique', 'terrasse', 'tapis', 'ecran', 'vip', 'aireVip', 'hall'];
+function accSprite(th, P, A, eqN) {
+  const e = Math.min(eqN, 14), bt = A.btn;
+  return a76('acc' + th + '|' + e + '|' + A.x + ',' + A.y + ',' + bt.x + ',' + bt.y, 132, 64, (c) => {
+    c.translate(-(A.x - 6), -(A.y - 6)); // coordonnées monde dans le calque
+    const X = A.x, Y = A.y, fl = Y + A.h, hx0 = X + 18, hx1 = Math.min(bt.x - 4, X + 60), tall = e >= 10 ? 3 : 0, rf = Y + 8 - tall;
+    const wd = WOODY(th);
+    // terrasse dallée (bord du belvédère) et muret
+    c.fillStyle = 'rgba(30,22,40,.22)'; c.fillRect(X - 6, fl - 5, bt.x + bt.w - X + 10, 6);
+    c.fillStyle = vgrad(c, fl - 7, fl, ['#ece4d4', '#cfc5b3']); c.fillRect(X - 6, fl - 7, bt.x + bt.w - X + 10, 7);
+    c.fillStyle = 'rgba(90,70,50,.18)'; for (let x = X - 4; x < bt.x + bt.w + 4; x += 7) c.fillRect(x, fl - 7, 0.5, 7);
+    c.fillStyle = '#a69c8a'; c.fillRect(X - 6, fl - 1.4, bt.x + bt.w - X + 10, 1.4);
+    // quai de la navette sous auvent courbe (à gauche)
+    c.fillStyle = '#b8b1a4'; c.fillRect(X - 6, fl - 9, 24, 3);
+    c.strokeStyle = '#59616a'; c.lineWidth = 1; c.beginPath(); c.moveTo(X - 4, fl - 8); c.lineTo(X - 4, Y + 24); c.moveTo(X + 16, fl - 8); c.lineTo(X + 16, Y + 22); c.stroke();
+    c.beginPath(); c.moveTo(X - 7, Y + 25); c.quadraticCurveTo(X + 5, Y + 15, X + 19, Y + 22); c.lineTo(X + 19, Y + 24.4); c.quadraticCurveTo(X + 5, Y + 17.6, X - 7, Y + 27.4); c.closePath();
+    c.fillStyle = 'rgba(200,232,248,.75)'; c.fill(); c.strokeStyle = '#4b5560'; c.lineWidth = 0.7; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(X - 3, Y + 20.5, 9, 0.6);
+    // hall vitré
+    longShadow(c, hx0, fl - 7, hx1 - hx0, fl - 7 - rf, 0.22, 0.6);
+    c.fillStyle = vgrad(c, rf, fl - 7, wd ? ['#f0dcc0', '#c9a67c'] : ['#fff3de', '#e7d4b4']); c.fillRect(hx0, rf + 3, hx1 - hx0, fl - 7 - rf - 3);
+    // intérieur : comptoir et agente, voyageurs, équipements
+    const iy = fl - 7;
+    c.fillStyle = '#6d4f37'; c.fillRect(hx0 + 2, iy - 7, 12, 5); c.fillStyle = '#f6efe3'; c.fillRect(hx0 + 2, iy - 7.6, 12, 1.2); // comptoir
+    c.fillStyle = '#22324f'; c.fillRect(hx0 + 6, iy - 12, 4, 5); c.fillStyle = SKN[2]; circ(c, hx0 + 8, iy - 13.4, 1.8); c.fill(); c.fillStyle = '#e0643f'; c.fillRect(hx0 + 6.4, iy - 11.4, 3.2, 0.8); // agente au foulard
+    for (let k = 0; k < 3; k++) { const px = hx0 + 18 + k * 7; c.fillStyle = ['#3d7fd6', '#c0392b', '#2e7a5a'][k]; c.fillRect(px - 1.6, iy - 8, 3.2, 6); c.fillStyle = SKN[(k * 2 + 1) % 6]; circ(c, px, iy - 9.3, 1.5); c.fill(); c.fillStyle = '#25282d'; c.fillRect(px + 1.8, iy - 4, 2, 3); }
+    if (e >= 2) { for (let k = 0; k < 2; k++) { c.fillStyle = '#5a7a96'; rr(c, hx0 + 3 + k * 6, iy - 3.4, 5, 3, 1); c.fill(); } } // salon climatisé : fauteuils
+    if (e >= 4) { const sx = hx1 - 13; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { c.fillStyle = ['#e94f37', '#f4c430', '#2bb39a', '#8b5cf6'][(r + k) % 4]; c.fillRect(sx + k * 2.6, rf + 16 + r * 3.4, 1.8, 2); } c.fillStyle = "#8a6a4a"; for (let r = 0; r < 3; r++) c.fillRect(sx - 0.4, rf + 18.2 + r * 3.4, 11, 0.6); } // boutique
+    if (e >= 6) { c.fillStyle = '#2b2f36'; c.fillRect(hx0 + 15, iy - 2.2, hx1 - hx0 - 17, 2.2); } // tapis à bagages (valises animées à part)
+    if (e >= 8) { c.fillStyle = 'rgba(201,162,74,.85)'; c.fillRect(hx1 - 13, iy - 13, 11, 1.2); c.fillStyle = '#141518'; rr(c, hx1 - 12, iy - 4, 9, 3.4, 1); c.fill(); } // salon VIP
+    // vitrage et montants
+    c.fillStyle = 'rgba(160,210,240,.2)'; c.fillRect(hx0, rf + 3, hx1 - hx0, iy - rf - 3);
+    c.fillStyle = 'rgba(255,255,255,.28)'; for (let x0 = hx0 + 2; x0 < hx1; x0 += 14) { poly(c, [x0, iy, x0 + 4, iy, x0 + 12, rf + 3, x0 + 8, rf + 3]); c.fill(); }
+    c.fillStyle = wd ? '#5a3c22' : '#4b5560';
+    for (let x = hx0; x <= hx1 + 0.1; x += (hx1 - hx0) / 4) c.fillRect(Math.min(hx1 - 1, x - 0.5), rf + 3, 1, iy - rf - 3);
+    c.fillRect(hx0, iy - 1, hx1 - hx0, 1); c.fillRect(hx0, rf + 13, hx1 - hx0, 0.8);
+    // porte et auvent d'entrée
+    const dx = Math.round((hx0 + hx1) / 2) - 1; c.fillStyle = 'rgba(40,60,75,.28)'; c.fillRect(dx - 4.5, iy - 12, 9, 12);
+    c.strokeStyle = '#4b5560'; c.lineWidth = 0.7; c.strokeRect(dx - 4.5, iy - 12, 9, 12); c.beginPath(); c.moveTo(dx, iy - 12); c.lineTo(dx, iy); c.stroke();
+    c.fillStyle = '#d9dde0'; c.fillRect(dx - 1.6, iy - 6.6, 0.6, 2.4); c.fillRect(dx + 1, iy - 6.6, 0.6, 2.4);
+    c.fillStyle = 'rgba(30,22,40,.25)'; c.fillRect(dx - 7, iy - 13, 14, 2.4);
+    c.fillStyle = P.accent; poly(c, [dx - 8, iy - 15.4, dx + 8, iy - 15.4, dx + 7, iy - 13, dx - 7, iy - 13]); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(dx - 7.6, iy - 15.2, 15.2, 0.5);
+    // toit plat débordant, bandeau couleur de la base, pictogramme hélicoptère
+    rr(c, hx0 - 3, rf, hx1 - hx0 + 6, 4, 1); c.fillStyle = vgrad(c, rf, rf + 4, wd ? ['#4a3324', '#2b1d14'] : ['#36405a', INK]); c.fill();
+    c.fillStyle = P.accent; c.fillRect(hx0 - 3, rf + 2.6, hx1 - hx0 + 6, 1.4); c.fillStyle = 'rgba(255,226,180,.45)'; c.fillRect(hx0 - 2.6, rf + 0.4, hx1 - hx0 + 5, 0.6);
+    c.fillStyle = vgrad(c, rf + 4, rf + 8, [SHC + '.3)', SHC + '0)']); c.fillRect(hx0, rf + 4, hx1 - hx0, 4);
+    // tableau des départs (cadre ; lignes allumées à part)
+    const big = e >= 7, bw = big ? hx1 - hx0 - 4 : 26, bx = Math.round((hx0 + hx1) / 2 - bw / 2), by = rf + 5.4, bh = big ? 9 : 7.4;
+    rr(c, bx - 0.8, by - 0.8, bw + 1.6, bh + 1.6, 1.2); c.fillStyle = '#59616a'; c.fill(); rr(c, bx, by, bw, bh, 0.8); c.fillStyle = '#10161d'; c.fill();
+    // équipements extérieurs
+    if (e >= 1) for (const kx of [hx1 - 4, hx1 - 8.5]) { c.fillStyle = '#e9edf0'; rr(c, kx - 1.6, iy - 8, 3.2, 8, 0.8); c.fill(); c.fillStyle = '#2f6db0'; c.fillRect(kx - 1, iy - 7, 2, 2.4); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(kx + 1, iy - 8, 0.6, 8); } // bornes d'enregistrement
+    if (e >= 2) for (const ax of [hx0 + 4, hx0 + 11]) { c.fillStyle = '#c9cfd4'; c.fillRect(ax, rf - 3, 5, 3); c.fillStyle = '#7d868e'; circ(c, ax + 2.5, rf - 1.5, 1); c.fill(); } // climatiseurs
+    if (e >= 3) { const ax = hx0 + 1, aw = 13; for (let k = 0; k < 5; k++) { c.fillStyle = k % 2 ? '#fbfaf6' : P.accent; poly(c, [ax + k * aw / 5, rf + 14, ax + (k + 1) * aw / 5, rf + 14, ax + (k + 1) * aw / 5 + 0.6, rf + 17, ax + k * aw / 5 + 0.6, rf + 17]); c.fill(); } } // café-comptoir : store
+    if (e >= 5) { c.strokeStyle = '#d9dde0'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(hx0 - 2, rf - 3.4); c.lineTo(hx1 + 2, rf - 3.4); for (let x = hx0 - 2; x <= hx1 + 2; x += 4) { c.moveTo(x, rf - 3.4); c.lineTo(x, rf); } c.stroke(); // terrasse panoramique
+      c.fillStyle = '#59616a'; c.fillRect(hx1 - 4, rf - 6, 0.8, 6); c.fillRect(hx1 - 6, rf - 7, 4, 1.6); }
+    if (e >= 9) { c.fillStyle = '#b3202a'; c.fillRect(dx - 3, iy, 6, fl - iy - 1.4); c.fillStyle = '#c9a24a'; for (const px of [dx - 5, dx + 5]) { c.fillRect(px - 0.4, iy - 4, 0.8, 4); circ(c, px, iy - 4.4, 0.8); c.fill(); } } // aire VIP : tapis rouge
+    if (e >= 10) { c.fillStyle = 'rgba(190,225,245,.8)'; poly(c, [hx0 + 6, rf, hx0 + 12, rf - 5, hx1 - 12, rf - 5, hx1 - 6, rf]); c.fill(); c.strokeStyle = '#4b5560'; c.lineWidth = 0.6; c.stroke(); c.beginPath(); for (let x = hx0 + 12; x <= hx1 - 12; x += 4) { c.moveTo(x, rf - 5); c.lineTo(x - (x - (hx0 + hx1) / 2) * 0.1, rf); } c.stroke(); } // hall vitré agrandi : verrière
+    if (e >= 11) for (const px of [X - 2, hx1 + 2]) { c.fillStyle = '#8a6a4a'; c.fillRect(px - 2, fl - 12, 4, 5); c.fillStyle = '#4f8a45'; circ(c, px, fl - 14, 3); c.fill(); } // jardinières
+    // cabine « Niv. » de l'accueil (corps ; enseigne et plaque dessinées par l'interface)
+    kioskBody(c, bt.x, bt.y, bt.w, bt.h, P.accent, th);
+    sunWash(c, X - 6, Y - 6, 132, 64, 0.16);
+  });
+}
+// codes de 3 lettres des lignes ouvertes (tableau des départs)
+const LCC = new Map();
+function lineCode(nm) { let v = LCC.get(nm); if (v === undefined) { v = lineCode0(nm); LCC.set(nm, v); } return v; }
+function lineCode0(nm) { const s = String(nm || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^(LES?|LA|L'|ILES? DE|CAP|COL DU|COL DE|PLAGE DE|PORT DE|MONT|LAC|BAIE DE)\s+/, '').replace(/[^A-Z]/g, ''); return (s + 'XXX').slice(0, 3); }
+function accBoard(th, A, eqN, codes) {
+  const e = Math.min(eqN, 14), big = e >= 7, hx0 = A.x + 18, hx1 = Math.min(A.btn.x - 4, A.x + 60), tall = e >= 10 ? 3 : 0, rf = A.y + 8 - tall;
+  const bw = big ? hx1 - hx0 - 4 : 26, bx = Math.round((hx0 + hx1) / 2 - bw / 2), by = rf + 5.4, bh = big ? 9 : 7.4;
+  return { x: bx, y: by, w: bw, h: bh, big, o: a76('brd' + bw + '|' + bh + '|' + codes.join(','), bw, bh, (c) => {
+    const rows = big ? 3 : 2, lh = bh / rows; c.textBaseline = 'middle'; c.textAlign = 'left';
+    for (let r = 0; r < rows && r < codes.length; r++) {
+      const yy = r * lh + lh / 2 + 0.3; c.font = '700 ' + (big ? 2.9 : 3.2) + 'px ' + FONT; c.fillStyle = '#ffb22e'; c.fillText(codes[r], 1.4, yy);
+      c.fillStyle = 'rgba(255,178,46,.55)'; const cw = c.measureText(codes[r]).width; c.fillRect(1.4 + cw + 1.4, yy - 0.3, bw - cw - 9, 0.6);
+    }
+  }) };
+}
+function accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1) {
+  const A = AG.acc; if (!A || A.y + A.h + 8 < y0) return;
+  const eqN = accEq(G, S, b);
+  const o = tintOf(accSprite(th, P, A, eqN)); c.drawImage(o.cv, A.x - 6, A.y - 6, o.w, o.h);
+  const e = Math.min(eqN, 14), hx0 = A.x + 18, hx1 = Math.min(A.btn.x - 4, A.x + 60), tall = e >= 10 ? 3 : 0, rf = A.y + 8 - tall, iy = A.y + A.h - 7, dxr = Math.round((hx0 + hx1) / 2) - 1;
+  // tableau des départs : codes des lignes ouvertes qui défilent, voyant vert qui clignote
+  { const codes = []; const base = G.BASES[b.k]; for (const r of Lo.rows) if (!r.locked) codes.push(lineCode(base.routes[r.i]));
+    if (codes.length) { const rows = e >= 7 ? 3 : 2, k0 = Math.floor(clock / 3.2) % codes.length, sh = []; for (let r = 0; r < rows; r++) sh.push(codes[(k0 + r) % codes.length]);
+      const B = accBoard(th, A, eqN, sh); c.drawImage(B.o.cv, B.x, B.y, B.w, B.h); lbAdd(B.x, B.y, B.w, B.h, 'departs', 1);
+      if ((clock * 1.3) % 1 < 0.6) { c.fillStyle = '#3fd27a'; c.fillRect(B.x + B.w - 3, B.y + B.h / rows / 2 - 0.4, 1.6, 1); } } }
+  // drapeau de la base qui flotte (mât sur le toit)
+  { const mx = hx0 - 1, top = Math.max(A.y + 2, rf - 13); c.fillStyle = '#9aa2a8'; c.fillRect(mx - 0.4, top, 0.8, rf - top + 1);
+    const wv = clock * 5; c.fillStyle = P.accent; c.beginPath(); c.moveTo(mx + 0.4, top + 0.4);
+    for (let k = 1; k <= 4; k++) c.lineTo(mx + 0.4 + k * 2.2, top + 0.4 + Math.sin(wv - k) * 0.6 * k / 4);
+    for (let k = 4; k >= 0; k--) c.lineTo(mx + 0.4 + k * 2.2, top + 4.6 + Math.sin(wv - k) * 0.6 * k / 4); c.closePath(); c.fill();
+    c.fillStyle = '#ffffff'; c.fillRect(mx + 3.2, top + 2, 2.6, 0.8); }
+  // tapis à bagages : valises qui défilent
+  if (e >= 6) { const bx0 = hx0 + 15, bx1 = hx1 - 2; for (let k = 0; k < 3; k++) { const xx = bx0 + (((clock * 6 + k * 9) % (bx1 - bx0)) + (bx1 - bx0)) % (bx1 - bx0); c.fillStyle = ['#c0392b', '#1d8585', '#e9b949'][k]; c.fillRect(xx, iy - 4, 2.6, 2); } }
+  // terrasse panoramique : deux silhouettes accoudées
+  if (e >= 5) { const tx = hx0 + 6; for (let k = 0; k < 2; k++) { c.fillStyle = ['#2f6db0', '#de6656'][k]; c.fillRect(tx + k * 5 - 1.2, rf - 5.4, 2.4, 4); c.fillStyle = SKN[k * 3]; circ(c, tx + k * 5, rf - 6.4, 1.2); c.fill(); } }
+  // voyageurs qui arrivent : taxi qui dépose (de la gauche, il repart en marche arrière), voyageurs à pied avec valise
+  const fl = A.y + A.h - 3, per = 9;
+  { const ph = (clock + 3) % per, n = Math.floor((clock + 3) / per), xs = A.x + 6;
+    let tx = -30; if (ph < 1.4) tx = lerp(-34, xs, sstep(ph / 1.4)); else if (ph < 4.2) tx = xs; else if (ph < 5.8) tx = lerp(xs, -34, sstep((ph - 4.2) / 1.6));
+    if (tx > -30) { const to = taxiSpr(th); c.drawImage(tintOf(to).cv, tx - 11, fl - 8, 22, 9); }
+    if (ph > 1.5 && ph < 4.8) for (let k = 0; k < 2; k++) { const s = (ph - 1.6 - k * 0.5) / 2.2; if (s <= 0 || s >= 1) continue; const pv = paxOf((n * 3 + k * 5) % PAX.length);
+      drawFig(c, pv, 'walk', (clock * 1.6 + k * 0.4) % 1, 8, lerp(xs + 6, dxr, s), fl - 1, PH, 1, 0.78 * (s > 0.85 ? 1 - (s - 0.85) / 0.15 * 0.0001 : 1)); }
+  }
+  // voyageurs de l'accueil qui montent dans la navette (quai sous l'auvent)
+  if (MOV.st === 0 && MOV.t > 0.3 && MOV.t < 2.2) for (let k = 0; k < 2; k++) { const s = (MOV.t - 0.4 - k * 0.45) / 1.1; if (s <= 0 || s >= 1) continue;
+    drawFig(c, paxOf((MOV.seed + k * 3) % PAX.length), 'walk', (clock * 1.6 + k * 0.3) % 1, 8, lerp(hx0 + 4, AG.rail.x + 5, s), fl - 6, PH, -1, 0.72); }
+}
+function taxiSpr(th) {
+  return a76('taxi' + th, 22, 9, (c) => {
+    c.fillStyle = 'rgba(20,14,30,.3)'; ell(c, 11, 8, 10, 1.2); c.fill();
+    const col = th === 'city' ? '#f2f2ee' : th === 'north' ? '#2b3a46' : '#e9edf0';
+    rr(c, 1, 3, 20, 4.4, 1.6); c.fillStyle = lgrad(c, 0, 3, 0, 7.4, shade(col, 0.1), shade(col, -0.25)); c.fill();
+    c.beginPath(); c.moveTo(5, 3.2); c.lineTo(7.4, 0.6); c.lineTo(14.6, 0.6); c.lineTo(17.4, 3.2); c.closePath(); c.fillStyle = shade(col, -0.05); c.fill();
+    c.fillStyle = '#3c5566'; poly(c, [6.4, 3, 8, 1.2, 10.6, 1.2, 10.6, 3]); c.fill(); poly(c, [11.4, 3, 11.4, 1.2, 14.2, 1.2, 16, 3]); c.fill();
+    c.fillStyle = '#f4c430'; c.fillRect(9.6, -0.2, 2.8, 0.9);
+    c.fillStyle = '#ffe9a8'; c.fillRect(20, 4, 1, 1.2); c.fillStyle = '#c0392b'; c.fillRect(1, 4, 1, 1.2);
+    for (const wx of [5, 17]) { c.fillStyle = '#1a1c20'; circ(c, wx, 7.4, 1.6); c.fill(); c.fillStyle = '#9aa2a8'; circ(c, wx, 7.4, 0.6); c.fill(); }
+  });
+}
+function accEq(G, S, b) {
+  let L = +b.acc || 0; if (!(L >= 0)) L = 0;
+  return Math.floor(L / 10);
+}
+// niveau acheté : éclat de la cabine ; nouvel équipement : confettis
+function accTrack(G, b, A) {
+  const L = +b.acc || 0;
+  if (ACCS.bk !== b.k) { ACCS.bk = b.k; ACCS.L = L; ACCS.eq = Math.floor(L / 10); return; }
+  if (L > ACCS.L) { popT[11] = nowClock; const eq = Math.floor(L / 10); const cx = A.btn.x + A.btn.w / 2, cy = A.btn.y + A.btn.h / 2;
+    if (eq > ACCS.eq) { tierT[11] = nowClock; burst(cx, cy, 'ring'); burst(A.x + 40, A.y + 30, 'confetti'); burst(A.x + 40, A.y + 30, 'sparkle'); } }
+  ACCS.L = L; ACCS.eq = Math.floor(L / 10);
+}
+// cabine « Niv. » de l'accueil (passe interface : jamais assombrie)
+function accUI(c, G, S, b, o, clock) {
+  const A = AG.acc; if (!A || typeof G.accInfo !== 'function') return;
+  const md = o.buyMode, n = md === 'max' ? 'max' : (+md === 10 || +md === 50 ? +md : 1);
+  const I = gcall(G, 'accInfo', S, b, n); if (!I) return;
+  const L = +I.lvl || 0, maxed = !I.next, nn = Math.max(1, +I.n || 1), nx = I.next && +I.next.lvl;
+  const bi = { L, n: nn, cost: maxed ? Infinity : +I.cost, isMax: md === 'max', maxed, afford: !maxed && !!I.canPay, prog: (L % 10) / 10, cross: !!(nx && L + nn >= nx) };
+  kioskLights(c, A.btn, false, clock);
+  upBtn(c, A.btn, bi, clock, 11, +I.eqN || Math.floor(L / 10));
+}
+// ---------- salles d'attente, rail, navette ----------
+const WSPOT = [[12, 35], [20, 35.5], [42, 35], [50, 35.5], [31, 37], [27, 36.6]];
+const WCMP = [];
+function waitDraw(c, row, G, b, P, th, clock) {
+  const w = waitGeo(row), i = row.i, R = WR[i], W0 = Math.round(w.w), n = Math.min(6, R.n), key = (GQ * 2 + LT.eve) + '|' + th + '|' + W0 + '|' + n;
+  let C = WCMP[i];
+  if (!C || C.key !== key) { // calque de la salle (structure, voyageurs assis et debout), reconstruit quand le nombre de voyageurs change
+    if (!C || C.w !== W0 + 6) C = WCMP[i] = mk(W0 + 6, 92); C.key = key; const q = C.c; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, C.cv.width, C.cv.height); q.setTransform(DPR, 0, 0, DPR, 3 * DPR, 0);
+    const bk = tintOf(waitBack(th, P, W0)); q.drawImage(bk.cv, -2, 0, bk.w, bk.h);
+    for (let k = 0; k < 4; k++) { if (((i * 5 + k * 3) % 7) > 4) continue; // voyageurs assis (dos aux banquettes) : bustes au-dessus du dossier
+      const bx = k < 2 ? 13 + k * 8 : W0 - 27 + (k - 2) * 8, by = 31.5, pv = paxOf((i * 3 + k * 7 + 4) % PAX.length);
+      q.fillStyle = tintCol(pv.tc || '#556677'); rr(q, bx - 2.2, by - 3.6, 4.4, 5, 1.4); q.fill(); q.fillStyle = tintCol(pv.sk); circ(q, bx, by - 5.4, 1.7); q.fill();
+      q.fillStyle = tintCol(pv.hr || '#3a2a20'); q.beginPath(); q.arc(bx, by - 5.8, 1.75, PI * 1.05, PI * 1.95); q.fill(); }
+    for (let k = 0; k < n; k++) { const sp = WSPOT[k], pv = paxOf((i * 7 + k * 5 + 1) % PAX.length);
+      drawFig(q, pv, 'idle', ((k * 0.31 + i * 0.13) % 1), 8, sp[0] * W0 / 60, sp[1], PH, k % 2 ? -1 : 1, 0.74); }
+    const fr = tintOf(waitFront(th, P, W0)); q.drawImage(fr.cv, -3, 2, fr.w, fr.h);
+  }
+  c.drawImage(C.cv, w.x - 3, w.y, C.w, C.h);
+  // voyageurs qui descendent l'escalier et vont attendre au bord de l'aire
+  for (let k = 0; k < R.wk.length; k++) { const t = clock - R.wk[k], p = wkPos(row, w, t); if (!p) continue;
+    drawFig(c, paxFor(GKR[i] || 'tour', R.qs + R.q + k), 'walk', (clock * 1.7 + k * 0.37) % 1, 8, p[0], p[1], PH, p[2], p[3]); }
+}
+// trajet de la porte de la salle (en haut de l'escalier) jusqu'au bord de l'aire : [x, y, dir, échelle] ou null (arrivé)
+const WK_T = [1.1, 2.8, 4.6];
+function wkPos(row, w, t) {
+  const sx = w.x + 25, y = row.y, qx = row.padX - 34 - 0;
+  if (t < 0) return null;
+  if (t < WK_T[0]) { const u = t / WK_T[0]; return [lerp(w.x + 44, sx, u), w.y + 44, -1, 0.74]; } // dans la salle vers l'escalier
+  if (t < WK_T[1]) { const u = (t - WK_T[0]) / (WK_T[1] - WK_T[0]); return [sx, lerp(w.y + 46, y + 92, u), 1, lerp(0.76, 0.92, u)]; } // descente de l'escalier
+  if (t < WK_T[2]) { const u = (t - WK_T[1]) / (WK_T[2] - WK_T[1]); return [lerp(sx + 2, qx, u), lerp(y + 93, y + 89, u), 1, 0.95]; } // le long du sentier
+  return null;
+}
+const GKR = [];
+function wrStep(Lo, clock, dt) {
+  for (const row of Lo.rows) { if (row.locked) continue; const R = WR[row.i];
+    for (let k = R.wk.length - 1; k >= 0; k--) if (clock - R.wk[k] >= WK_T[2]) { R.wk.splice(k, 1); R.q = Math.min(3, R.q + 1); }
+    if (R.q + R.wk.length < 3 && (!R.wk.length || clock - R.wk[R.wk.length - 1] > 1.3)) { R.wk.push(clock); R.n = Math.max(0, R.n - 1); } // quelqu'un se lève (debout d'abord, sinon un voyageur assis)
+  }
+}
+function boardEvent(i, nP) { const R = WR[i]; R.bs = R.qs; R.qs += 7; R.q = Math.max(0, R.q - nP); }
+function queueDraw(c, row, clock) { // voyageurs prêts au bord de l'aire, derrière la ligne jaune
+  const R = WR[row.i], n = Math.min(3, R.q); if (!n) return;
+  for (let k = 0; k < n; k++) qFig(paxFor(GKR[row.i] || 'tour', R.qs + k), row.padX - 34 - k * 6.5, row.y + 89 + (k % 2) * 1.4, 1, (clock / 3.4 + k * 0.3) % 1, 1, 0.95, 0, 'idle');
+}
+// navette : machine d'état (0 quai de l'accueil, 1 descente, 2 arrêt à une salle, 3 remontée)
+function movTarget(Lo, b) {
+  let best = -1, bs = 1e9;
+  for (const row of Lo.rows) { if (row.locked) continue; const R = WR[row.i], need = R.n + R.q + R.wk.length - (b.mr[row.i] || b.rr[row.i] ? 1.5 : 0) + (row.i === MOV.tgt ? 0.8 : 0) + row.i * 0.05; if (need < bs) { bs = need; best = row.i; } }
+  return best;
+}
+function movStep(Lo, b, clock, dt) {
+  const R = AG.rail, dock = R.y0 - 8;
+  if (MOV.y < 0) { MOV.y = dock; MOV.st = 0; MOV.t = 0; }
+  MOV.t += dt;
+  if (MOV.st === 0) { MOV.y = dock; MOV.dir = 1; if (MOV.t > 2.6) { MOV.tgt = movTarget(Lo, b); if (MOV.tgt >= 0) { MOV.st = 1; MOV.t = 0; MOV.load = 3 + (Math.floor(clock * 7) % 3); MOV.seed = (MOV.seed * 7 + 3) % 97; MOV.y0 = dock; } else MOV.t = 0; } }
+  else if (MOV.st === 1 || MOV.st === 3) {
+    const row = Lo.rows[MOV.tgt]; if (!row || row.locked) { MOV.st = 3; }
+    const ys = row ? (() => { const w = waitGeo(row); return w.y + w.h / 2 + 4; })() : dock, a = MOV.st === 1 ? dock : ys, z = MOV.st === 1 ? ys : dock, d = Math.abs(z - a), T = Math.max(1.2, d / 150 + 0.8);
+    const u = clamp(MOV.t / T, 0, 1); MOV.y = lerp(a, z, trap(u, 0.25)); MOV.dir = MOV.st === 1 ? 1 : -1;
+    if (u >= 1) { if (MOV.st === 1) { MOV.st = 2; MOV.t = 0; } else { MOV.st = 0; MOV.t = 0; MOV.load = 0; } }
+  } else if (MOV.st === 2) { if (MOV.t > 1.0 && MOV.load > 0) { const R2 = WR[MOV.tgt]; R2.n = Math.min(6, R2.n + MOV.load); MOV.load = 0; } if (MOV.t > 2.6) { MOV.st = 3; MOV.t = 0; } }
+}
+function movSpr(th, P, front, full) {
+  return a76('mov' + th + (front ? 'f' : 'r') + full, 18, 17, (c) => {
+    c.fillStyle = 'rgba(20,14,30,.28)'; ell(c, 9, 16, 8.4, 1.4); c.fill();
+    rr(c, 1, 1, 16, 14.4, 4); c.fillStyle = lgrad(c, 1, 0, 17, 0, '#fbfaf6', '#cfd4d8'); c.fill();
+    c.fillStyle = P.accent; c.fillRect(1, 10.4, 16, 1.8);
+    rr(c, 3, 2.6, 12, 6.4, 2); c.fillStyle = front ? vgrad(c, 2.6, 9, ['#9fc7dd', '#3c5566']) : '#4a5d6c'; c.fill();
+    if (full) for (let k = 0; k < 3; k++) { c.fillStyle = HCOL[['dbr', 'bln', 'blk'][k]]; circ(c, 5.4 + k * 3.6, 7.4, 1.3); c.fill(); }
+    c.fillStyle = 'rgba(255,255,255,.4)'; poly(c, [4, 8.6, 6, 8.6, 9, 3, 7, 3]); c.fill();
+    c.fillStyle = front ? '#fff4d6' : '#ff3b30'; c.fillRect(2.4, 12.6, 2.4, 1.2); c.fillRect(13.2, 12.6, 2.4, 1.2);
+    c.fillStyle = '#3a4047'; c.fillRect(4, 15, 2, 1.4); c.fillRect(12, 15, 2, 1.4);
+  });
+}
+function movDraw(c, P, th, clock, y0, y1) {
+  const x = AG.rail.x, y = MOV.y; if (y < y0 - 20 || y > y1 + 20) return;
+  const front = MOV.dir > 0, full = MOV.load > 0 || MOV.st === 0 && MOV.t > 1.5;
+  const o = tintOf(movSpr(th, P, front, full ? 1 : 0)); c.drawImage(o.cv, x - 9, y - 9, o.w, o.h);
+  if (MOV.st === 2 && MOV.t > 0.5 && MOV.t < 2.2) { const row = lastLo.rows[MOV.tgt]; if (row) { const w = waitGeo(row);
+    for (let k = 0; k < 3; k++) { const s = (MOV.t - 0.6 - k * 0.35) / 0.9; if (s <= 0 || s >= 1) continue; drawFig(c, paxOf((MOV.seed + k * 5) % PAX.length), 'walk', (clock * 1.6 + k * 0.3) % 1, 8, lerp(x + 6, w.x + 10, s), w.y + 39, PH, 1, 0.74); } } }
+  if (NK > 0.05) LQ76.push(x, y, front ? 1 : 0);
+}
+const LQ76 = [];
+function railDraw(c, th, y0, y1) {
+  const R = AG.rail, t = tintOf(railTile(th)), a = Math.max(y0 - 2, R.y0 - 26), z = Math.min(y1 + 2, R.y1 + 4); if (z <= a) return;
+  for (let yy = Math.floor((a - R.y0) / 128) * 128 + R.y0; yy < z; yy += 128) { const s0 = Math.max(yy, a), s1 = Math.min(yy + 128, z); if (s1 <= s0) continue;
+    c.drawImage(t.cv, 0, (s0 - yy) * DPR, t.cv.width, (s1 - s0) * DPR, R.x - 10, s0, 20, s1 - s0); }
+  if (R.y1 + 4 > y0 && R.y1 < y1) { c.fillStyle = '#59616a'; rr(c, R.x - 7, R.y1 + 2, 14, 3, 1); c.fill(); c.fillStyle = HONEY; c.fillRect(R.x - 6, R.y1 + 2.6, 12, 1); } // butoir
+}
+// ---------- destination vivante ----------
+// catégorie de décor de la destination : plage, neige, pont offshore, belvédère
+const DCAT = { beach: 'b', island: 'b', palm: 'b', marina: 'b', yacht: 'b', cruise: 'b', lagoon: 'b', oasis: 'v', rig: 'd', turbine: 'd', ship: 'd', tanker: 'd', polar: 's' };
+function dCat(lk) { return DCAT[lk] || (SNOWY[lk] ? 's' : 'v'); }
+const DL = [];
+// état par ligne : groupes installés sur la destination (jamais ceux qu'on vient de déposer pour le vol suivant)
+function dlOf(i) { let d = DL[i]; if (!d) d = DL[i] = { g: [{ s: i * 13 + 1, t: -99, st: 1 }, { s: i * 13 + 5, t: -99, st: 1 }, { s: i * 13 + 9, t: -99, st: 1 }], w: i * 13 + 17, wt: -99, cnt: i * 13 + 21, ph: new Int8Array(4).fill(-1), bs: i * 13 + 17, as: i * 13 + 1, bwait: 0, gT: 1.5 }; return d; }
+function dlArrive(i, clock) { // un appareil se pose à destination : on embarque le groupe qui attendait, on dépose un nouveau groupe
+  const d = dlOf(i); d.bs = d.w; // ceux qui attendaient au bord de l'aire montent à bord
+  let o = 0; for (let k = 1; k < d.g.length; k++) if (d.g[k].t < d.g[o].t) o = k; // le groupe installé depuis le plus longtemps va attendre le vol suivant
+  d.w = d.g[o].s; d.wt = clock; d.wfrom = o;
+  d.cnt += 3; d.g[o] = { s: d.cnt, t: clock, st: 0 }; d.as = d.cnt; // nouveaux arrivants (marchent jusqu'à la place libérée)
+}
+const V5 = new Uint8Array(40), PH5 = new Uint8Array(40);
+function life76(c, row, b, i, nv, Q, pd, clock) {
+  const d = dlOf(i), kind = GK, pax = !(kind === 'cargo' || kind === 'fire' || kind === 'sar' || kind === 'med');
+  let any5 = 0, appr = 0;
+  for (let k = 0; k < nv; k++) { const V = VIS[k], id = i * 4 + (V.j & 3), on = V.ph === 5 && !V.air ? 1 : 0;
+    if (on && !PH5[id] && pax) { dlArrive(i, clock); d.gT = V.gs > 0 ? V.gs : 1.5; }
+    PH5[id] = on; if (on) any5 = 1; if (V.ph === 3 || V.ph === 4) appr = 1; if (V.ph === 8 || V.ph === 9) WR[i].wave = clock; }
+  if (!any5) d.bwait = 0; RU76[i] = appr;
+  destDraw(c, row, lastG, b, TH[curTh], curTh, (LMK[curTh] || LMK.sea)[i], pd, Q, clock, kind, pax);
+  if (pax) queueDraw(c, row, clock);
+}
+// places sur la destination (coordonnées locales à la ligne, pieds) selon la largeur disponible
+function dSlots(row, W, pd) {
+  const D = destGeo(row, W), x0 = D.x + 8, x1 = Math.min(pd.x - pd.r - 16, W - 30), y = row.y;
+  const span = Math.max(20, x1 - x0), n = span > 60 ? 3 : 2, out = [];
+  for (let k = 0; k < n; k++) out.push([x0 + span * (k + 0.5) / n, GY - 4 + (k % 2) * 3]);
+  return { out, n, D };
+}
+const DCMP = [];
+function destDraw(c, row, G, b, P, th, lk, pd, Q, clock, kind, pax) {
+  const i = row.i, y = row.y, W = lastW, d = dlOf(i), cat = dCat(lk), sl = dSlots(row, W, pd), sp = sl.out, sc = 0.74;
+  const wx = pd.x - pd.r - 6, wy = y + pd.y + 1.5, gT = d.gT || 1.5, fl = cat === 's' ? 2 : 0; // attente au bord de l'aire de destination
+  // calque des places installées (décor + vacanciers immobiles), reconstruit seulement quand un groupe change
+  let key = (GQ * 2 + LT.eve) + '|' + W + '|' + cat + '|' + Math.round(sl.D.x);
+  const arr = [];
+  for (let k = 0; k < sl.n; k++) { const g = d.g[k] || d.g[0], a = pax && clock - g.t < gT * 0.6 + 3.2; arr.push(a); key += '|' + g.s + (a ? 'a' : 's'); }
+  let C = DCMP[i]; const x0 = Math.floor(sl.D.x - 16), cw = W - x0, top = GY - 30, ch = 40;
+  if (!C || C.key !== key) { if (!C || C.w !== cw) C = DCMP[i] = mk(cw, ch); C.key = key; const q = C.c; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, C.cv.width, C.cv.height); q.setTransform(DPR, 0, 0, DPR, -x0 * DPR, -top * DPR);
+    for (let k = 0; k < sl.n; k++) { const g = d.g[k] || d.g[0], s = sp[k]; slotDecor(q, cat, s[0], s[1], g.s, 0, k); if (!arr[k]) slotLife(q, cat, s[0], s[1], g.s, k, sc); } }
+  c.drawImage(C.cv, x0, y + top, cw, ch);
+  for (let k = 0; k < sl.n; k++) { const g = d.g[k] || d.g[0], s = sp[k], gx = s[0], gy = y + s[1], age = clock - g.t;
+    if (arr[k]) for (let q = 0; q < 2; q++) { const st = gT * (0.48 + 0.12 * q); if (age < st) continue; const u = clamp((age - st) / 3, 0, 1); // arrivée : du bord de l'aire jusqu'à la place libérée
+      qFig(destPax(cat, kind, g.s + q), lerp(wx - q * 5, gx + q * 7 - 4, u), lerp(wy, gy - (q ? 0 : 1), u), -1, (clock * 1.5 + q * 0.4) % 1, 1, sc, fl, u < 1 ? 'walk' : 'idle'); }
+    else if (k !== 1 && (cat === 'b' || cat === 'v') && (clock * 0.9 + g.s * 1.7 + k * 3) % 7 < 0.1) glowAt(c, '#ffffff', gx + 2, gy - 10, 5, 0.9); // photographe : flash
+  }
+  if (!pax) return;
+  // groupe qui embarque (attendait au bord de l'aire) : ceux qui ne sont pas encore montés
+  for (let q = 2 - (d.bwait | 0); q < 2; q++) qFig(destPax(cat, kind, d.bs + q), wx - q * 5, wy, 1, (clock / 3.4 + q * 0.4) % 1, 1, sc, fl, 'idle');
+  // groupe qui attend le vol suivant : range ses affaires, marche jusqu'au bord de l'aire, attend (un enfant fait coucou à l'approche)
+  { const t = clock - d.wt, fromS = sp[d.wfrom == null ? 0 : Math.min(d.wfrom, sl.n - 1)], u = clamp((t - 2.6) / 3.2, 0, 1), appr = RU76[i] ? 1 : 0, old = d.wt < -50;
+    for (let q = 0; q < 2; q++) { const pv = destPax(cat, kind, d.w + q), kid = pv.kid && appr && (old || u >= 1);
+      const x = old ? wx - q * 5 : lerp(fromS[0] + q * 7 - 4, wx - q * 5, u), yy = old ? wy : lerp(y + fromS[1], wy, u), walk = !old && u > 0 && u < 1;
+      qFig(pv, x, yy, walk || old || u >= 1 ? 1 : -1, (clock / (kid ? 0.8 : walk ? 0.66 : 3.4) + q * 0.4) % 1, 1, sc, fl, walk ? 'walk' : kid ? 'marsh' : 'idle'); } }
+  if (cat === 'b') swimmers(c, row, W, sl.D, clock, i); // baignade : têtes qui flottent, ronds dans l'eau
+  if (cat === 'b' && LT.eve && GQ > 0) { const f = bump(LT.u, 0.05, 0.75); if (f > 0.02) { // coucher de soleil sur l'île : halo orangé derrière la plage, scintillement sur l'eau
+    const sx = sl.D.x + sl.D.w * 0.45, sy = y + GY - 16; c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#ff9a4c', sx, sy, 46, 0.32 * f); glowAt(c, '#ffd08a', sx, sy + 4, 16, 0.35 * f);
+    for (let q = 0; q < 6; q++) { const gx = sx - 20 + ((q * 13 + clock * 6) % 40), gy = y + GY + 3 + (q % 3) * 1.6; c.fillStyle = 'rgba(255,200,130,' + (0.55 * f * (0.5 + 0.5 * Math.sin(clock * 3 + q))).toFixed(3) + ')'; c.fillRect(gx, gy, 3.2, 0.7); }
+    c.globalCompositeOperation = 'source-over'; } }
+}
+const RU76 = new Uint8Array(10), BOARDNOW = new Uint8Array(10);
+function destPax(cat, kind, k) {
+  k = k | 0;
+  if (cat === 'd') return OFFP[((k % 3) + 3) % 3];
+  if (cat === 's') return coldOf(PAX[[8, 2, 3, 10, 5, 9][((k % 6) + 6) % 6]]);
+  if (cat === 'b') return beachOf(k);
+  return paxOf(((k % PAX.length) + PAX.length) % PAX.length);
+}
+const BEACHP = new Map();
+function beachOf(k) { // tenue de plage (t-shirt, short, robe légère, chapeau de paille)
+  const base = PAX[[2, 3, 5, 4, 7, 11][((k % 6) + 6) % 6]], key = base.id + '~b'; let Q = BEACHP.get(key); if (Q) return Q;
+  Q = Object.assign({}, base, { id: key, top: base.f ? 'dress' : 'tee', tc: ['#f4f6f8', '#de6656', '#3d7fd6', '#f2c230', '#2bb39a', '#ec5f9e'][((k % 6) + 6) % 6], bs: base.f ? undefined : 'shorts', bot: '#c7b089', shoe: '#e4c49a', hold: 'hand', bagc: '#d9b26a', hat: base.kid ? base.hat : 'sunhat', hatc: '#e6d3a1' });
+  BEACHP.set(key, Q); return Q;
+}
+function slotDecor(c, cat, x, y, s, clock, k) {
+  const o = tintOf(decSpr(cat, k, s % 4)); c.drawImage(o.cv, x - o.w / 2, y - o.h + 3, o.w, o.h);
+}
+function decSpr(cat, k, v) {
+  return a76('dec' + cat + k + v, 28, 22, (c) => {
+    const cx = 14, gy = 19;
+    if (cat === 'b') { // serviettes rayées + parasol
+      const cols = [['#e94f37', '#fbfaf6'], ['#2f6db0', '#f2c230'], ['#2bb39a', '#fbfaf6'], ['#ec5f9e', '#ffffff']][v];
+      for (let q = 0; q < 2; q++) { const tx = cx - 11 + q * 10; c.fillStyle = cols[0]; poly(c, [tx, gy - 1, tx + 8, gy - 1, tx + 9.6, gy + 1.6, tx + 1.6, gy + 1.6]); c.fill(); c.fillStyle = cols[1]; for (let z = 0; z < 3; z++) c.fillRect(tx + 1.6 + z * 2.6, gy - 1, 1, 2.6); }
+      if (k !== 1) { c.strokeStyle = '#7b5b3a'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(cx + 4, gy); c.lineTo(cx + 3, gy - 13); c.stroke();
+        c.fillStyle = cols[0]; c.beginPath(); c.moveTo(cx - 6, gy - 11); c.quadraticCurveTo(cx + 3, gy - 20, cx + 12, gy - 12.4); c.closePath(); c.fill();
+        c.fillStyle = cols[1]; c.beginPath(); c.moveTo(cx - 0.6, gy - 13.6); c.quadraticCurveTo(cx + 3, gy - 17.6, cx + 6.4, gy - 13.8); c.closePath(); c.fill();
+        c.fillStyle = 'rgba(30,20,40,.12)'; ell(c, cx + 5, gy + 1, 9, 1.6); c.fill(); }
+      else { c.fillStyle = '#d9b26a'; c.fillRect(cx + 6, gy - 4, 6, 3); c.fillStyle = '#e94f37'; circ(c, cx + 9, gy - 5, 1.4); c.fill(); } // panier, ballon
+    } else if (cat === 's') { // transats dans la neige, bonhomme de neige ou skis plantés
+      if (k === 1) { c.fillStyle = '#ffffff'; circ(c, cx + 6, gy - 3, 3.2); c.fill(); circ(c, cx + 6, gy - 8, 2.2); c.fill(); c.fillStyle = '#ff7a1a'; c.fillRect(cx + 7.6, gy - 8.4, 2, 0.8); c.fillStyle = '#1d2024'; circ(c, cx + 6.6, gy - 8.6, 0.4); c.fill(); }
+      else { c.strokeStyle = ['#ffd23f', '#3fa7ff', '#ff4f6d', '#f4f6f8'][v]; c.lineWidth = 1; c.beginPath(); c.moveTo(cx + 8, gy); c.lineTo(cx + 9, gy - 13); c.moveTo(cx + 10.4, gy); c.lineTo(cx + 11, gy - 13); c.stroke(); }
+      c.fillStyle = 'rgba(255,255,255,.85)'; ell(c, cx, gy + 1, 12, 1.6); c.fill();
+    } else if (cat === 'd') { // caisses et bollard sur le pont
+      c.fillStyle = '#7a5634'; c.fillRect(cx + 4, gy - 5, 6, 5); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(cx + 4, gy - 2.6, 6, 0.6);
+      c.fillStyle = '#2f6db0'; c.fillRect(cx + 10.4, gy - 4, 4, 4); c.fillStyle = '#e0a800'; for (let z = 0; z < 3; z++) c.fillRect(cx - 12 + z * 4, gy + 0.6, 2, 1);
+    } else { // belvédère : banc et longue-vue / table de café
+      if (k === 1) { c.fillStyle = '#59616a'; c.fillRect(cx + 7, gy - 7, 0.8, 7); c.fillRect(cx + 5.6, gy - 8, 4, 1.8); c.fillRect(cx + 5.4, gy, 4, 0.8); }
+      else { c.fillStyle = '#7a5634'; c.fillRect(cx - 10, gy - 3.4, 10, 1.4); c.fillStyle = '#4b5560'; c.fillRect(cx - 9, gy - 2, 0.8, 2); c.fillRect(cx - 1.8, gy - 2, 0.8, 2);
+        c.strokeStyle = '#7b5b3a'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(cx + 8, gy); c.lineTo(cx + 8, gy - 11); c.stroke(); c.fillStyle = ['#e0643f', '#2f6db0', '#2bb39a', '#d99a2a'][v]; c.beginPath(); c.moveTo(cx + 2, gy - 10); c.quadraticCurveTo(cx + 8, gy - 16, cx + 14, gy - 10); c.closePath(); c.fill(); }
+    }
+  });
+}
+// vie d'une place : allongés, assis, debout, photographe
+function slotLife(c, cat, x, y, s, k, sc) { // vacanciers installés (image fixe, dans le calque des places)
+  const fig = (P0, xx, yy, dir, m, fl) => { drawFig(c, P0, m || 'idle', ((s * 0.37 + xx * 0.01) % 1 + 1) % 1, 8, xx, yy, PH, dir, sc);
+    if (fl === 2) { const hy = yy - PH * sc * 0.9; c.strokeStyle = SKIC[((s % 4) + 4) % 4]; c.lineWidth = 0.9; c.beginPath(); c.moveTo(xx - dir * 5, hy + 4); c.lineTo(xx + dir * 4.4, hy - 5); c.stroke(); } };
+  if (cat === 'b') {
+    lyingFig(c, x - 7, y, s, 0, 0);
+    if (k === 1) fig(beachOf(s + 1), x + 3, y - 1, -1); // photographe
+    else lyingFig(c, x + 3, y, s + 1, 0, 1);
+    if (k === 2) fig(beachOf(s + 2), x + 9, y - 2, -1);
+  } else if (cat === 's') {
+    fig(coldOf(PAX[[8, 2, 3, 10][((s % 4) + 4) % 4]]), x - 6, y - 1, 1, 'idle', 2);
+    fig(coldOf(PAX[[5, 9, 4][((s % 3) + 3) % 3]]), x + 4, y, -1, k === 0 ? 'marsh' : 'idle');
+  } else if (cat === 'd') {
+    fig(OFFP[((s % 3) + 3) % 3], x - 6, y - 1, 1); fig(OFFP[(((s + 1) % 3) + 3) % 3], x + 4, y, -1);
+  } else {
+    fig(paxOf(((s % PAX.length) + PAX.length) % PAX.length), x - 6, y - 1, 1); fig(paxOf((((s + 3) % PAX.length) + PAX.length) % PAX.length), x + 4, y, -1);
+  }
+}
+// personne allongée sur sa serviette (bain de soleil) ; respire, lève parfois la tête
+function lyingFig(c, x, y, s, clock, v) {
+  const o = tintOf(a76('lie' + (((s % 6) + 6) % 6), 14, 6, (q) => {
+    const P0 = beachOf(s), sk = P0.sk;
+    q.fillStyle = 'rgba(30,20,40,.18)'; ell(q, 7, 5.2, 6.4, 0.9); q.fill();
+    q.fillStyle = sk; rr(q, 1.6, 2.6, 4.4, 1.6, 0.8); q.fill(); // jambes
+    q.fillStyle = P0.tc; rr(q, 5.4, 2.1, 4.6, 2.4, 1); q.fill(); // maillot / haut
+    q.fillStyle = sk; circ(q, 11.4, 2.9, 1.5); q.fill(); q.fillStyle = P0.hr || '#3a2a20'; q.beginPath(); q.arc(11.8, 2.7, 1.5, -PI * 0.6, PI * 0.4); q.fill();
+  }));
+  c.drawImage(o.cv, x - 7, y - 4.6, o.w, o.h);
+}
+function swimmers(c, row, W, D, clock, i) {
+  const y = row.y, bt = row.btn, m = row.mgr;
+  const spots = [];
+  if (W - (bt.x + bt.w) > 30) for (let k = 0; k < 2; k++) spots.push([bt.x + bt.w + 10 + k * Math.min(16, (W - bt.x - bt.w - 20) / 2), y + 92 + k * 9]);
+  const lx = Math.max(D.x - 6, m.cx + m.r + 6); if (bt.x - 6 - lx > 14) spots.push([lx + 6, y + 79]);
+  for (let k = 0; k < spots.length; k++) { const sx = spots[k][0] + Math.sin(clock * 0.5 + k * 2 + i) * 3, sy = spots[k][1] + Math.sin(clock * 1.3 + k) * 0.4, pv = beachOf(i * 3 + k);
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 0.6; ell(c, sx, sy + 1, 3.6 + Math.sin(clock * 2 + k) * 0.6, 1); c.stroke();
+    c.fillStyle = pv.sk; circ(c, sx, sy - 0.6, 1.4); c.fill(); c.fillStyle = k % 2 ? '#e94f37' : (pv.hr || '#3a2a20'); c.beginPath(); c.arc(sx, sy - 0.9, 1.45, PI, TAU); c.fill(); // bonnet / cheveux
+    if ((clock * 0.7 + k) % 3 < 1) { c.strokeStyle = pv.sk; c.lineWidth = 0.7; c.beginPath(); c.moveTo(sx + 1.2, sy - 0.2); c.lineTo(sx + 3, sy - 2.6 + Math.sin(clock * 6) * 0.6); c.stroke(); } }
+}
+// agrandissement statique de la destination (dans le calque de la ligne, sous le décor du lieu)
+function destStatic(c, W, P, th, lk, R, D) {
+  const cat = dCat(lk), x0 = D.x - 2, x1 = W + 4, top = GY - 12;
+  if (cat === 'b') { // longue plage de sable clair, bord de l'eau écumeux, palmiers
+    sv(c); c.beginPath(); c.moveTo(x0, GY + 3); c.bezierCurveTo(x0 + 10, top + 2, x0 + 30, top - 2, x0 + 60, top - 1); c.lineTo(x1, top - 3); c.lineTo(x1, GY + 4); c.closePath();
+    c.fillStyle = vgrad(c, top - 3, GY + 4, [shade(P.sand, 0.18), P.sand, shade(P.sand, -0.08)]); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x0, GY + 3); c.bezierCurveTo(x0 + 30, GY + 6, x0 + 60, GY + 3, x1, GY + 5); c.stroke();
+    c.fillStyle = 'rgba(150,105,55,.14)'; for (let k = 0; k < 8; k++) { const xx = x0 + 10 + R() * (x1 - x0 - 20), yy = top + 3 + R() * 10; c.fillRect(xx, yy, 4 + R() * 6, 0.6); }
+    rs(c); palm(c, x0 + 14, top + 4, 22, -5);
+  } else if (cat === 's') { // plateau enneigé (damé), traces de pas
+    sv(c); c.beginPath(); c.moveTo(x0, GY + 3); c.bezierCurveTo(x0 + 12, top + 1, x0 + 40, top - 2, x1, top - 2); c.lineTo(x1, GY + 4); c.closePath();
+    c.fillStyle = vgrad(c, top - 2, GY + 4, ['#ffffff', '#e4eef7', '#c8d8e8']); c.fill();
+    c.strokeStyle = 'rgba(120,150,190,.3)'; c.lineWidth = 0.6; c.beginPath(); for (let k = 0; k < 5; k++) { const xx = x0 + 14 + k * 16; c.moveTo(xx, top + 5 + (k % 2)); c.lineTo(xx + 10, top + 7 + (k % 2)); } c.stroke(); rs(c);
+  } else if (cat === 'd') { // passerelle d'acier (caillebotis, bord jaune et noir)
+    sv(c); c.fillStyle = 'rgba(10,20,30,.25)'; c.fillRect(x0, GY - 2, x1 - x0, 6);
+    c.fillStyle = '#6a747d'; c.fillRect(x0, top + 2, x1 - x0, GY - 2 - top); c.fillStyle = 'rgba(20,26,32,.3)'; for (let x = x0; x < x1; x += 3) c.fillRect(x, top + 4, 0.5, GY - 6 - top);
+    c.fillStyle = '#e0a800'; c.fillRect(x0, GY - 4, x1 - x0, 2.2); c.fillStyle = '#1d2228'; for (let x = x0; x < x1; x += 7) c.fillRect(x, GY - 4, 3.5, 2.2);
+    c.strokeStyle = 'rgba(235,240,244,.9)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(x0, top - 4); c.lineTo(x1, top - 4); for (let x = x0 + 2; x < x1; x += 10) { c.moveTo(x, top - 4); c.lineTo(x, top + 2); } c.stroke();
+    c.fillStyle = '#4b555e'; for (const px of [x0 + 6, x0 + 40]) c.fillRect(px, GY - 2, 3, 12); rs(c);
+  } else { // belvédère : terrasse de pierre, garde-corps
+    sv(c); c.beginPath(); c.moveTo(x0, GY + 3); c.lineTo(x0 + 8, top); c.lineTo(x1, top); c.lineTo(x1, GY + 4); c.closePath();
+    c.fillStyle = vgrad(c, top, GY + 4, [shade(P.ground, 0.2), shade(P.ground, -0.02)]); c.fill();
+    c.fillStyle = 'rgba(90,70,50,.14)'; for (let x = x0 + 10; x < x1; x += 8) c.fillRect(x, top, 0.5, GY + 3 - top);
+    c.fillStyle = '#efe7d6'; c.fillRect(x0 + 6, GY + 1, x1 - x0, 2.6); c.fillStyle = 'rgba(60,50,40,.25)'; c.fillRect(x0 + 6, GY + 3.6, x1 - x0, 1);
+    c.strokeStyle = '#8a8378'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x0 + 8, top - 4); c.lineTo(x1, top - 4); for (let x = x0 + 10; x < x1; x += 6) { c.moveTo(x, top - 4); c.lineTo(x, top); } c.stroke(); rs(c);
+  }
+}
+// ---------- lumières de nuit : salles d'attente, accueil, navette ----------
+function night76(c, Lo, W, y0, y1, clock) {
+  const k = NK; if (k <= 0.03) { LQ76.length = 0; return; }
+  c.globalCompositeOperation = LIGHT_OP;
+  for (const row of Lo.rows) { if (row.locked || row.y + RH < y0 || row.y > y1) continue; const w = waitGeo(row);
+    c.fillStyle = 'rgba(255,196,120,' + (0.32 * k).toFixed(3) + ')'; c.fillRect(w.x + 0.5, w.y + 5, w.w - 1, 34);
+    glowAt(c, '#ffc870', w.x + w.w / 2, w.y + 30, w.w * 0.75, 0.32 * k); glowAt(c, '#ffe2b0', w.x + 25, w.y + 66, 14, 0.25 * k); }
+  const A = AG.acc; if (A && A.y + A.h > y0) { const hx0 = A.x + 18, hx1 = Math.min(A.btn.x - 4, A.x + 60), e = AG.b ? accEq(lastG, lastS, AG.b) : 0;
+    c.fillStyle = 'rgba(255,200,130,' + (0.38 * k).toFixed(3) + ')'; c.fillRect(hx0, A.y + 18, hx1 - hx0, A.h - 25);
+    glowAt(c, '#ffc870', (hx0 + hx1) / 2, A.y + A.h - 10, 34, 0.38 * k); glowAt(c, '#ffe9c0', A.x + 6, A.y + A.h - 14, 12, 0.3 * k); }
+  for (let q = 0; q < LQ76.length; q += 3) { const x = LQ76[q], y = LQ76[q + 1], f = LQ76[q + 2];
+    if (f) { glowAt(c, '#fff4d6', x - 5, y + 4, 5, k); glowAt(c, '#fff4d6', x + 5, y + 4, 5, k); } else { glowAt(c, '#ff3b30', x - 5, y + 4, 4, 0.8 * k); glowAt(c, '#ff3b30', x + 5, y + 4, 4, 0.8 * k); }
+    glowAt(c, '#ffd9a0', x, y - 2, 7, 0.4 * k); }
+  LQ76.length = 0; c.globalCompositeOperation = 'source-over';
+}
+let lastG = null;
+const TCC = new Map(); let TCCk = -1;
+function tintCol(col) { if (GQ <= 0 || !TINT) return col; const ek = GQ * 2 + LT.eve; if (ek !== TCCk) { TCC.clear(); TCCk = ek; } let v = TCC.get(col); if (!v) { const a = rgbOf(col), m = rgbOf(mix(gradeAt(GQ, LT.eve).mid, '#ffffff', 0.12)); v = 'rgb(' + Math.round(a[0] * m[0] / 255) + ',' + Math.round(a[1] * m[1] / 255) + ',' + Math.round(a[2] * m[2] / 255) + ')'; TCC.set(col, v); } return v; }
+const ACCPK = { kind: 'acc', id: '', i: -1, bk: 0, allow: 'kioskAccueil' };
+
 window.HTR = { mxVisible: () => !!MX.vis, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
-  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.5b-ensemble', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
+  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.6-parcours', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
   // bandes d'écran (px CSS) où le décor reste calme : aucun texte canvas (gains, bulles, pastilles de mission) ; l'UI y écrit l'argent (haut) et y pose ses objets (bas)
   safeTop: SAFE.top, safeBottom: SAFE.bottom }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
 })();
