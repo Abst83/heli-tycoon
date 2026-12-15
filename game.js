@@ -436,7 +436,7 @@ function migrate(S) {
     S.v7 = 1;
   }
   v7CatchUp(S);
-  v72Fix(S, tuOld); v74Fix(S, tu72);
+  v72Fix(S, tuOld); v74Fix(S, tu72); v75Fix(S);
   fillContracts(S);
   return S;
 }
@@ -3607,8 +3607,8 @@ function v7Tick(S, dt, now) {
   wxRealTick(S, acc, now); logTick(S, now); questTick(S, now); chalTick(S, now); feteTick(S, now); postTick(S, now); storyTick(S, now);
   if (S.ret && (S.playT || 0) - (S.retAt || 0) > 45) retClaim(S, now); // colis oublié : ouvert pour toi
 }
-function v7Perm(S, b, x) { rareApply(S, b, x); if (S.v71) { crew71Apply(S, b, x); fleetApply(S, b, x); } }
-function v7Temp(S, b, x, now) { wxRealApply(S, b, x, now); feteApply(S, b, x, now); catApply(S, b, x, now); }
+function v7Perm(S, b, x) { rareApply(S, b, x); if (S.v71) { crew71Apply(S, b, x); fleetApply(S, b, x); } occApply(S, b, x); }
+function v7Temp(S, b, x, now) { wxRealApply(S, b, x, now); feteApply(S, b, x, now); catApply(S, b, x, now); bladeApply(S, b, x, now); }
 // FX → carnet de vol et récompenses croisées (appelé par fx)
 function v7Fx(e) {
   const S = curS; if (!S || !S.logb) return;
@@ -3665,7 +3665,7 @@ function v7Force(S, what, id, opt) {
 // ---------- A10 : lingots ÷3, prix revus ----------
 function ingQ(n) { n = +n || 0; const K = CFG.ingK > 0 && CFG.ingK < 1 ? CFG.ingK : 1; return n > 0 ? Math.max(1, Math.round(n * K)) : 0; }
 // sources dont le montant est annoncé avant (données rééchelonnées ci-dessous, ou textes d'événements) : versées telles quelles
-const ING_PRE = { ct: 1, pres: 1, week: 1, ev: 1, camp: 1, tuto: 1, quest: 1, story: 1, jalon: 1, defi: 1, cafe: 1, cat: 1, fete: 1, retour: 1, fer: 1, mx: 1, qual: 1, v71: 1 };
+const ING_PRE = { ct: 1, pres: 1, week: 1, ev: 1, camp: 1, tuto: 1, quest: 1, story: 1, jalon: 1, defi: 1, cafe: 1, cat: 1, fete: 1, retour: 1, fer: 1, mx: 1, qual: 1, v71: 1, away: 1, v75: 1 };
 (function ingRescale() {
   const q = (o, k) => { if (o && o[k] > 0) o[k] = ingQ(o[k]); };
   for (const t of CFG.tuto) q(t.rw, 'ing');
@@ -4182,6 +4182,308 @@ crewGainXp = function (S, id, n) { const m = S && S.crew && S.crew[id]; if (m &&
   if (m && S.v71 && (m.lv || 1) > lv0) { const d = crewDef(id), g0 = crewGrade(id, lv0, d), g1 = crewGrade(id, m.lv || 1, d); if (g1.at !== g0.at) { fx({ type: 'promo', id, n: crewNm(S, id), grade: g1.n, lv: m.lv, bk: m.bk, lvl: 3 }); logAdd(S, 'crew', crewNm(S, id) + ' devient ' + g1.n.toLowerCase(), m.bk); } }
   return r; };
 
+// =====================================================================================================
+// v7.5 : VUE D'ENSEMBLE (overview) · MEILLEUR ACHAT (bestBuy) · SUIVRE UN VOL (followSeen) · CONSIGNE D'ABSENCE (S.away)
+//        MARCHÉ D'OCCASION (market, buyMarket, occList, occAssign) · ÉQUILIBRAGE DES PALES (bladeJob, bladeVib, bladeDone)
+// Données : S.v75 = 1 (migrate) ; S.away ('cash'|'gold'|'crew') ; S.v75o = { fs, mk, occ, bj, bb }
+// =====================================================================================================
+CFG.away = {
+  modes: {
+    cash: { id: 'cash', label: 'Recettes', mul: 1, short: 'Recettes ×1', txt: 'Absence classique : les lignes avec chef rapportent normalement.' },
+    gold: { id: 'gold', label: 'Lingots', mul: 0.7, short: 'Recettes ×0,7 · lingots', txt: 'Recettes ×0,7, mais une chance d\'1 lingot par tranche de 4 h d\'absence (2 au plus).' },
+    crew: { id: 'crew', label: 'Équipage', mul: 0.8, short: 'Recettes ×0,8 · XP', txt: 'Recettes ×0,8, mais l\'équipage s\'entraîne : de l\'XP pour chaque membre pendant l\'absence.' }
+  },
+  order: ['cash', 'gold', 'crew'], goldP: 0.5, goldEvery: 4 * 3600, goldMax: 2, crewXp: 0.1 // XP par seconde d'absence (plafonnée comme le gain) et par membre
+};
+CFG.follow = { secs: 30 };
+CFG.market = { n: 3, secs: { A: 1500, B: 1000, C: 600 }, mul: { A: 1.3, B: 1.2, C: 1.1 }, stateN: { A: 'Très bon état', B: 'Bon état', C: 'État d\'usage' },
+  hours: { A: [300, 2500], B: [2500, 7000], C: [7000, 14000] }, gold: { A: 18, B: 14, C: 10 }, rareP: 0.5, floor: 2000 };
+CFG.blade = { tries: 3, step: 2, dur: 2 * 3600, base: 1.1, q: 0.2, xp: [10, 30], gap: 1800, colors: ['rouge', 'bleue', 'jaune'] };
+const MK_ORIGIN = [
+  'Ancien appareil d\'une école de pilotage près de Toulouse',
+  'A servi six saisons au travail aérien dans les Pyrénées (pose de pylônes)',
+  'Revient d\'une petite compagnie de vols panoramiques au-dessus des gorges du Verdon',
+  'Ex-appareil d\'un aéroclub breton, toujours rentré au hangar',
+  'A traité les vignes en Champagne au printemps et filmé des courses l\'été',
+  'A assuré la desserte des îles du Ponant pendant huit ans',
+  'Utilisé pour la surveillance des lignes électriques dans le Massif central',
+  'A ravitaillé des refuges de haute montagne au-dessus de Chamonix',
+  'Racheté à un propriétaire privé qui ne volait que l\'été',
+  'Ancien appareil de prises de vue aériennes pour le cinéma',
+  'A fait la lutte contre les feux de forêt en Provence, seau sous élingue',
+  'Ex-appareil de transport de chantier sur les barrages alpins',
+  'A servi au relevé topographique des côtes de Corse',
+  'Ancien appareil d\'instruction au vol en montagne à Gap'
+];
+const MK_DETAIL = {
+  A: ['carnet de route impeccable, turbine à faible potentiel consommé', 'grande visite faite l\'an dernier, pales neuves', 'peinture d\'origine sans un éclat, avionique refaite', 'toutes les consignes de navigabilité appliquées, dossier complet'],
+  B: ['quelques rayures sur les capots, mécanique saine', 'visite 500 h à prévoir dans 80 h', 'sellerie fatiguée mais moteur révisé', 'boîte de transmission principale échangée il y a 600 h'],
+  C: ['turbine à mi-potentiel, vibrations à reprendre', 'corrosion légère sur le train, traitée', 'beaucoup d\'heures en atmosphère saline, sans défaut relevé', 'verrière rayée, à prévoir à la prochaine visite']
+};
+function v75o(S) {
+  if (!isObj(S.v75o)) S.v75o = {}; const o = S.v75o;
+  if (!isObj(o.fs)) o.fs = {};
+  if (!isObj(o.mk)) o.mk = {}; if (typeof o.mk.week !== 'string') o.mk.week = ''; if (!isObj(o.mk.sold)) o.mk.sold = {}; if (!Array.isArray(o.mk.items)) o.mk.items = [];
+  if (!Array.isArray(o.occ)) o.occ = [];
+  if (!isObj(o.bj)) o.bj = {}; const j = o.bj;
+  if (!Array.isArray(j.day) || j.day.length !== 6) j.day = ['', '', '', '', '', ''];
+  if (!Array.isArray(j.mx) || j.mx.length !== 6) j.mx = [null, null, null, null, null, null];
+  if (!Array.isArray(j.t) || j.t.length !== 6) j.t = [0, 0, 0, 0, 0, 0];
+  if (!isObj(j.pend)) j.pend = {}; j.n = Math.max(0, Math.floor(num(j.n, 0)));
+  if (!Array.isArray(o.bb)) o.bb = [];
+  return o;
+}
+const OCC_ST = { A: 1, B: 1, C: 1 };
+function v75Fix(S) {
+  if (!isObj(S) || !Array.isArray(S.bases)) return;
+  const first = !S.v75; S.away = CFG.away.modes[S.away] ? S.away : 'cash';
+  const o = v75o(S), j = o.bj;
+  for (const key in o.fs) if (!(+key >= 0 && +key < 60) || !o.fs[key]) delete o.fs[key]; else o.fs[key] = 1;
+  for (const id in o.mk.sold) if (!o.mk.sold[id]) delete o.mk.sold[id]; else o.mk.sold[id] = 1;
+  o.mk.items = o.mk.items.filter(x => isObj(x) && typeof x.id === 'string' && FLEET_BY[x.model] && OCC_ST[x.state] && (x.cur === 'cash' || x.cur === 'gold')).slice(0, CFG.market.n);
+  for (const x of o.mk.items) { x.hours = Math.max(0, Math.floor(num(x.hours, 0))); x.secs = Math.max(1, num(x.secs, 600)); x.gold = Math.max(1, Math.floor(num(x.gold, 10))); if (typeof x.reg !== 'string') x.reg = 'F-HAAA'; if (typeof x.story !== 'string') x.story = ''; }
+  if (o.mk.items.length !== CFG.market.n) { o.mk.items = []; o.mk.week = ''; o.mk.sold = {}; }
+  const uids = {};
+  o.occ = o.occ.filter(x => isObj(x) && typeof x.uid === 'string' && !uids[x.uid] && (uids[x.uid] = 1) && FLEET_BY[x.model] && OCC_ST[x.state]);
+  for (const x of o.occ) { x.bk = clamp(Math.floor(num(x.bk, 0)), 0, 5); x.i = Math.floor(num(x.i, -1)); if (!(x.i >= 0 && x.i < 10)) x.i = -1; x.mul = clamp(num(x.mul, CFG.market.mul[x.state]), 1, 1.3);
+    x.hours = Math.max(0, Math.floor(num(x.hours, 0))); if (typeof x.reg !== 'string') x.reg = 'F-HAAA'; if (typeof x.story !== 'string') x.story = ''; }
+  { const seen = {}; for (const x of o.occ) if (x.i >= 0) { const key = x.bk * 10 + x.i; if (seen[key]) x.i = -1; else seen[key] = 1; } } // une seule occasion par ligne
+  j.day = j.day.map(d => (typeof d === 'string' ? d : '')); j.t = j.t.map(t => Math.max(0, num(t, 0)));
+  j.mx = j.mx.map(a => (Array.isArray(a) ? a.slice(0, 10).map(v => Math.max(0, num(v, 0))) : null));
+  for (const key in j.pend) { const p = j.pend[key]; if (!isObj(p) || !(+key >= 0 && +key < 6) || !(p.i >= 0 && p.i < 10) || !Array.isArray(p.offs) || p.offs.length !== 3 || p.offs.some(v => !Number.isFinite(+v))) delete j.pend[key];
+    else { p.k = +key; p.i = Math.floor(p.i); p.t = num(p.t, 0); p.why = p.why === 'visit' ? 'visit' : 'day'; p.offs = p.offs.map(v => clamp(+v, -40, 40)); } }
+  o.bb = o.bb.filter(e => isObj(e) && e.bk >= 0 && e.bk < 6 && e.i >= 0 && e.i < 10 && Number.isFinite(+e.until) && Number.isFinite(+e.mul)).map(e => ({ bk: Math.floor(e.bk), i: Math.floor(e.i), mul: clamp(+e.mul, 1, 1.3), until: +e.until })).slice(-20);
+  if (first) S.bases.forEach((b, k) => { if (b && Array.isArray(b.mxN)) j.mx[k] = b.mxN.slice(0, 10).map(v => Math.max(0, num(v, 0))); }); // les visites passées ne déclenchent rien
+  S.v75 = 1; bxV++;
+}
+// ---------- bonus dans bx : occasion affectée (permanent), équilibrage des pales (temporaire) ----------
+function occApply(S, b, x) { const o = S && S.v75o; if (!o || !Array.isArray(o.occ) || !o.occ.length) return;
+  for (const c of o.occ) if (c && c.bk === b.k && c.i >= 0 && c.i < 10 && b.rl[c.i] && !rareFor(S, b.k, c.i) && fleetGet(S, b.k, c.i) === c.model && c.mul >= 1) x.r[c.i] *= c.mul; }
+function bladeApply(S, b, x, now) { const o = S && S.v75o; if (!o || !Array.isArray(o.bb) || !o.bb.length) return;
+  for (const e of o.bb) if (e && e.bk === b.k && e.until > now && e.i >= 0 && e.i < 10 && e.mul >= 1) x.r[e.i] *= e.mul; }
+
+// ---------- A. Vue d'ensemble ----------
+let OVC = null;
+function overview(S, now) {
+  S = S || curS; now = now || Date.now(); if (!S || !Array.isArray(S.bases)) return [];
+  if (OVC && OVC.S === S && OVC.v === bxV && OVC.cur === S.cur && Math.abs(now - OVC.t) < 500) return OVC.r;
+  const nb = nextBaseInfo(S), E = S.ev && S.ev.cur, A = S.sar && S.sar.cur, out = [];
+  for (let k = 0; k < 6; k++) {
+    const b = S.bases[k], open = !!(b && b.open); let income = 0;
+    if (open) { income = fin(rates(S, b, now).income); if (!(income >= 0)) income = 0; }
+    let ev = false, evTxt = '';
+    if (open && E && E.bk === k) { ev = true; evTxt = typeof E.title === 'string' ? E.title : 'Événement en cours'; }
+    else if (open && A && A.bk === k) { ev = true; evTxt = 'Alerte secours'; }
+    let why = '', can = false, next = false;
+    if (!open) {
+      next = !!(nb && nb.k === k);
+      if (next) { can = !!nb.ok && canOpenBase(S, k); why = !nb.dayOk ? 'Ouvre à J' + nb.dayNeed : nb.why || 'Prête à ouvrir'; }
+      else why = 'Après ' + BASES[Math.max(0, k - 1)].n;
+    }
+    const N = nightState(S, k, now);
+    out.push({ k, name: BASES[k].n, open, cur: S.cur === k, income, incomeTxt: eur(income) + '/s', ev, evTxt, why, can, next, pres: open ? b.pres || 0 : 0, night: !!(N && N.night), hhmm: (N && N.hhmm) || '' });
+  }
+  OVC = { S, v: bxV, cur: S.cur, t: now, r: out }; return out;
+}
+
+// ---------- n°80. Meilleur achat ----------
+function bestBuy(S, b) {
+  S = S || curS; if (!S || !Array.isArray(S.bases)) return null; if (b === undefined || b === null) b = S.cur; if (!isObj(b)) b = S.bases[Math.floor(+b)]; if (!b || !b.open) return null;
+  const cash = fin(+b.cash || 0); if (!(cash > 0)) return null;
+  const ref = Date.now() + 1e12, rate = i => { const r = route(S, b, i, ref); return r ? fin(r.rate) : 0; };
+  let best = null;
+  const take = (kind, i, n, gain, cost) => { if (!(gain > 0) || !(cost > 0) || !(cost <= cash) || cost >= MAXN) return; const ratio = gain / cost; if (!(ratio > 0) || !Number.isFinite(ratio)) return; if (!best || ratio > best.ratio) best = { kind, i, n, gain, cost, ratio }; };
+  for (let i = 0; i < 10; i++) {
+    const L = b.rl[i]; if (!L) continue; const r0 = rate(i);
+    const tryLv = n => { if (!(n >= 1) || L + n > CFG.maxLevel) return; const c = lvlCost('r', b, i, n); if (!(c <= cash)) return; b.rl[i] = L + n; let r1 = 0; try { r1 = rate(i); } finally { b.rl[i] = L; } take('line', i, n, fin(r1 - r0), c); };
+    tryLv(1); const m = nextTier(L, CFG.mile) - L; if (m > 1 && m <= 400) tryLv(m);
+    if (!b.mr[i]) take('mgr', i, 1, r0, mgrCost('r', b, i, S));
+  }
+  const j = openRoutes(b); if (j < 10 && j < maxRoutes(b) && !b.rl[j] && (j === 0 || b.rl[j - 1])) { const c = routeOpenCost(b, j); if (c <= cash) { b.rl[j] = 1; bxV++; let r1 = 0; try { r1 = rate(j); } finally { b.rl[j] = 0; bxV++; } take('open', j, 1, r1, c); } }
+  if (!best) return null;
+  best.pay = best.ratio > 0 ? Math.min(1e9, 1 / best.ratio) : 1e9; best.bk = b.k;
+  best.txt = (best.kind === 'line' ? 'Niv. +' + best.n : best.kind === 'mgr' ? 'Chef' : 'Ouvrir') + ' ' + lineN(b.k, best.i) + ' : +' + eur(best.gain) + '/s';
+  return best;
+}
+
+// ---------- n°14. Suivre un vol ----------
+function followSeen(S, k, i) {
+  S = S || curS; if (!S || !Array.isArray(S.bases)) return false; k = Math.floor(+k); i = Math.floor(+i);
+  const b = S.bases[k]; if (!b || !b.open || !(i >= 0 && i < 10) || !b.rl[i]) return false;
+  const o = v75o(S), key = k * 10 + i; if (o.fs[key]) return false; o.fs[key] = 1;
+  let inc = fin(rates(S, b).income); if (!(inc > 0)) inc = fin(refIncome(S, b)); const amount = inc > 0 ? addCash(S, b, fin(inc * CFG.follow.secs)) : 0;
+  cnt(S, 'follow', 1); fx({ type: 'follow', bk: k, i, amount, n: lineN(k, i), lvl: 1 }); return true;
+}
+
+// ---------- n°1. Consigne d'absence ----------
+function awayInfo(S) {
+  S = S || curS; const mode = S && CFG.away.modes[S.away] ? S.away : 'cash', M = CFG.away.modes[mode];
+  return { mode, label: M.label, short: M.short, txt: M.txt, mul: M.mul, modes: CFG.away.order.map(id => { const x = CFG.away.modes[id]; return { id, label: x.label, short: x.short, txt: x.txt, mul: x.mul, cur: id === mode }; }) };
+}
+function setAway(S, mode) { S = S || curS; if (!S || !CFG.away.modes[mode]) return false; if (S.away !== mode) { S.away = mode; fx({ type: 'awaySet', mode, label: CFG.away.modes[mode].label, lvl: 0 }); } return true; }
+const offline0 = offline;
+offline = function (S, sec, now) {
+  const res = offline0(S, sec, now); if (!S || !res) return res;
+  const mode = CFG.away.modes[S.away] ? S.away : 'cash', M = CFG.away.modes[mode], mul = M.mul;
+  if (mul !== 1) { let total = 0, totL = -Infinity, best = -1, bestG = 0;
+    for (const o of res.gains) { o.amount = fin(o.amount * mul); o.rate = fin(o.rate * mul); total = fin(total + o.amount); totL = lgAdd(totL, o.amount); if (o.amount > bestG) { bestG = o.amount; best = o.k; } }
+    res.total = total; res.totL = totL; res.best = best;
+    res.text = res.gains.map(o => o.n + ' : ' + fmt(o.trips) + ' vols, +' + eur(o.amount) + (o.part < 1 ? ' (à mi-régime)' : '')); }
+  const asked = Math.max(0, num(res.asked, 0)); let ing = 0, xp = 0, txt = '';
+  if (mode === 'gold') {
+    const n = Math.min(CFG.away.goldMax, Math.floor(asked / CFG.away.goldEvery)), seed = num(S.last, 0);
+    for (let t = 0; t < n; t++) if ((seed > 0 ? hash01('away' + seed + ':' + t) : Math.random()) < CFG.away.goldP) ing++;
+    txt = n < 1 ? 'Consigne « Lingots » : absence trop courte (4 h par chance de lingot)' : ing > 0 ? 'Consigne « Lingots » : ' + ing + (ing > 1 ? ' lingots trouvés' : ' lingot trouvé') : 'Consigne « Lingots » : pas de lingot cette fois';
+  } else if (mode === 'crew') {
+    const nCrew = S.crew ? Object.keys(S.crew).length : 0; xp = Math.floor(CFG.away.crewXp * Math.max(0, num(res.sec, 0)));
+    txt = nCrew && xp > 0 ? 'Consigne « Équipage » : +' + fmt(xp, { grp: true }) + ' XP pour chaque membre' : 'Consigne « Équipage » : personne à entraîner';
+    if (!nCrew) xp = 0;
+  } else txt = 'Consigne « Recettes » : gain normal';
+  res.away = { mode, label: M.label, mul, ing, xp, txt };
+  return res;
+};
+const applyOffline0 = applyOffline;
+applyOffline = function (S, res, mul) {
+  const r = applyOffline0(S, res, mul) || { mx: [] };
+  if (S && res && isObj(res.away)) {
+    if (!res.awayDone) { res.awayDone = 1; const A = res.away;
+      if (A.ing > 0) award(S, Math.min(CFG.away.goldMax, Math.floor(A.ing)), 'away');
+      if (A.xp > 0 && S.crew) for (const id in S.crew) crewGainXp(S, id, A.xp);
+      if (A.ing > 0 || A.xp > 0) fx({ type: 'away', mode: A.mode, ing: A.ing, xp: A.xp, txt: A.txt, lvl: 1 }); }
+    r.away = Object.assign({}, res.away);
+  }
+  return r;
+};
+
+// ---------- n°26. Marché d'occasion ----------
+function mkWeek(now) { now = num(now, Date.now()); let off = new Date(now).getTimezoneOffset(); if (!Number.isFinite(off)) off = 0; const loc = now - off * 60000, W = isoWeek(loc); return { key: W.key, seed: W.y * 100 + W.w, next: Math.max(0, W.end - loc) }; }
+const mkRng = (seed, s) => hash01('mk' + seed + ':' + s);
+function mkGen(S, W) {
+  const C = CFG.market, unl = CFG.fleet.filter(F => unlOk(S, F.unl)), lock = CFG.fleet.find(F => !unlOk(S, F.unl)), items = [], used = {};
+  const bk = S.cur, types = (CFG.missions[bk] || []).map(m => m[0]);
+  const fitsBase = F => types.some(t => F.ok.indexOf(t) >= 0);
+  for (let n = 0; n < C.n; n++) {
+    const r = s => mkRng(W.seed, n + ':' + s); let F = null, gold = false;
+    if (n === C.n - 1 && lock && r('rare') < C.rareP) { F = lock; gold = true; }
+    if (!F) { let pool = unl.filter(x => !used[x.id] && fitsBase(x)); if (!pool.length) pool = unl.filter(x => !used[x.id]); if (!pool.length) pool = unl.length ? unl : [CFG.fleet[0]];
+      F = pool[Math.min(pool.length - 1, Math.floor(Math.pow(r('m'), 0.7) * pool.length))]; }
+    used[F.id] = 1;
+    const st = gold ? (r('s') < 0.6 ? 'A' : 'B') : ['A', 'B', 'B', 'C', 'C'][Math.min(4, Math.floor(r('s') * 5))], H = C.hours[st];
+    const hours = Math.round((H[0] + r('h') * (H[1] - H[0])) / 10) * 10;
+    let reg = 'F-H'; for (let q = 0; q < 3; q++) reg += String.fromCharCode(65 + Math.floor(r('reg' + q) * 26) % 26);
+    const story = MK_ORIGIN[Math.floor(r('o') * MK_ORIGIN.length) % MK_ORIGIN.length] + ' ; ' + MK_DETAIL[st][Math.floor(r('d') * MK_DETAIL[st].length) % MK_DETAIL[st].length] + '.';
+    items.push({ id: W.key + '-' + n, model: F.id, state: st, hours, reg, story, cur: gold ? 'gold' : 'cash', secs: C.secs[st] * (0.85 + 0.3 * r('p')), gold: C.gold[st] });
+  }
+  return items;
+}
+function market(S, now) {
+  S = S || curS; now = num(now, Date.now()); const W = mkWeek(now);
+  if (!S || !Array.isArray(S.bases)) return { week: W.key, next: W.next, nextTxt: '', bk: 0, open: false, why: '', items: [] };
+  const o = v75o(S), mk = o.mk, bk = S.cur, b = S.bases[bk];
+  if (mk.week !== W.key || mk.items.length !== CFG.market.n) { mk.week = W.key; mk.sold = {}; mk.items = mkGen(S, W); }
+  const open = !S.tuto || !!S.tuto.done || !!S.tuto.skip, inc = Math.max(0, fin(refIncome(S, b))), floor = CFG.baseF[bk] * CFG.market.floor;
+  const types = (CFG.missions[bk] || []).map(m => m[0]);
+  const items = mk.items.map(x => {
+    const F = FLEET_BY[x.model], gold = x.cur === 'gold', price = gold ? x.gold : fin(Math.max(floor, inc * x.secs)), sold = !!mk.sold[x.id];
+    const fits = []; for (let i = 0; i < 10; i++) if (b.rl[i] && F.ok.indexOf(types[i]) >= 0) fits.push(i);
+    const have = gold ? (S.ing || 0) : (b.cash || 0), can = open && !sold && have >= price;
+    const why = sold ? 'Vendu' : !open ? 'Après le tutoriel' : have < price ? (gold ? 'Il manque ' + fmt(Math.ceil(price - have)) + ' lingots' : 'Il manque ' + eur(price - have)) : !fits.length ? 'Aucune ligne adaptée ici : il attendra au hangar' : '';
+    return { id: x.id, model: x.model, n: F.n, short: F.short, reg: x.reg, hours: x.hours, hoursTxt: fmt(x.hours, { grp: true }) + ' h', state: x.state, stateN: CFG.market.stateN[x.state], mul: CFG.market.mul[x.state], mulTxt: fmtX(CFG.market.mul[x.state]),
+      story: x.story, price, priceTxt: gold ? fmt(price) + (price > 1 ? ' lingots' : ' lingot') : eur(price), cur: x.cur, sold, can, why, fits, locked: !unlOk(S, F.unl) };
+  });
+  return { week: W.key, next: W.next, nextTxt: 'Nouveaux appareils lundi (dans ' + durTxt(W.next / 1000) + ')', bk, open, why: open ? '' : 'Après le tutoriel', items };
+}
+function occPlace(S, c, bk, i) { // pose l'occasion c sur la ligne i (sans contrôle de déblocage : l'appareil est à nous)
+  const o = v75o(S); for (const x of o.occ) if (x !== c && x.bk === bk && x.i === i) x.i = -1;
+  const r = rareFor(S, bk, i); if (r) rareAssign(S, r.id, -1, -1);
+  if (!isObj(S.fleet71)) S.fleet71 = {}; S.fleet71[fleetKey(bk, i)] = c.model; c.bk = bk; c.i = i; bxV++;
+}
+function buyMarket(S, id) {
+  S = S || curS; if (!S || typeof id !== 'string') return false; const M = market(S), x = M.items.find(y => y.id === id); if (!x || !x.can) return false;
+  const b = S.bases[S.cur]; if (x.cur === 'gold') { if (!((S.ing || 0) >= x.price)) return false; S.ing = Math.max(0, S.ing - x.price); } else { if (!(b.cash >= x.price)) return false; b.cash = fin(b.cash - x.price); }
+  const o = v75o(S), raw = o.mk.items.find(y => y.id === id); o.mk.sold[id] = 1;
+  const c = { uid: id, model: x.model, n: x.n, reg: x.reg, state: x.state, mul: x.mul, hours: x.hours, story: x.story, bk: b.k, i: -1 }; o.occ.push(c);
+  // meilleure ligne compatible : celle où l'appareil gagne le plus par rapport à l'actuel (jamais moins bien)
+  let bi = -1, bg = 0, br = -1; const types = (CFG.missions[b.k] || []).map(m => m[0]), ref = Date.now() + 1e12;
+  for (const i of x.fits) { if (rareFor(S, b.k, i) || o.occ.some(y => y !== c && y.bk === b.k && y.i === i && fleetGet(S, b.k, i) === y.model)) continue;
+    const cur = fleetMul(fleetGet(S, b.k, i), types[i]), nw = fleetMul(x.model, types[i]) * x.mul, g = nw / cur; if (g < 1) continue; const rt = (route(S, b, i, ref) || { rate: 0 }).rate;
+    if (g > bg + 1e-9 || (Math.abs(g - bg) <= 1e-9 && rt > br)) { bi = i; bg = g; br = rt; } }
+  if (bi >= 0) occPlace(S, c, b.k, bi);
+  bxV++; cnt(S, 'occ', 1); addXp(S, 20); if (raw) raw.bought = 1;
+  fx({ type: 'market', id, model: x.model, n: x.n, reg: x.reg, bk: b.k, i: bi, mul: x.mul, lvl: 2 });
+  logAdd(S, 'fleet', 'Occasion achetée : ' + x.n + ' ' + x.reg + (bi >= 0 ? ' (' + lineN(b.k, bi) + ')' : ' (au hangar)'), b.k);
+  return true;
+}
+function occList(S, bk) {
+  S = S || curS; if (!S || !Array.isArray(S.bases)) return []; const o = v75o(S), all = bk === undefined || bk === null || bk === -1; if (!all) bk = bkOf(S, bk);
+  return o.occ.filter(c => all || c.bk === bk).map(c => ({ uid: c.uid, model: c.model, n: c.n || (FLEET_BY[c.model] || {}).n || '', reg: c.reg, state: c.state, stateN: CFG.market.stateN[c.state], mul: c.mul, mulTxt: fmtX(c.mul), hours: c.hours, bk: c.bk, i: c.i,
+    line: c.i >= 0 ? lineN(c.bk, c.i) : '', on: c.i >= 0 && !!(S.bases[c.bk] && S.bases[c.bk].rl[c.i]) && !rareFor(S, c.bk, c.i) && fleetGet(S, c.bk, c.i) === c.model, story: c.story }));
+}
+function occAssign(S, uid, bk, i) {
+  S = S || curS; if (!S || !Array.isArray(S.bases)) return false; const o = v75o(S), c = o.occ.find(x => x.uid === uid); if (!c) return false;
+  bk = Math.floor(+bk); i = Math.floor(+i); if (bk !== c.bk) return false; const b = S.bases[bk];
+  if (i === -1) { c.i = -1; bxV++; return true; }
+  if (!b || !b.open || !(i >= 0 && i < 10) || !b.rl[i] || FLEET_BY[c.model].ok.indexOf(missionType(bk, i)) < 0) return false;
+  occPlace(S, c, bk, i); fx({ type: 'fleet', bk, i, id: c.model, n: c.n, mul: fleetMul(c.model, missionType(bk, i)), occ: c.uid, lvl: 1 }); return true;
+}
+// modèles : une occasion achetée débloque son modèle pour sa base
+const fleetModels0 = fleetModels;
+fleetModels = function (S, bk, i) { const out = fleetModels0(S, bk, i); S = S || curS; const o = S && S.v75o; if (!o || !Array.isArray(o.occ) || !o.occ.length) return out; const k = bkOf(S, bk);
+  for (const m of out) if (!m.rare && o.occ.some(c => c.bk === k && c.model === m.id)) { m.occ = true; if (!m.unl) { m.unl = true; m.lockTxt = ''; } } return out; };
+const fleetSet0 = fleetSet;
+fleetSet = function (S, bk, i, id) { S = S || curS; const ok = fleetSet0(S, bk, i, id); if (!ok || !S || !S.v75o) return ok; const k = bkOf(S, bk), j = Math.floor(+i), o = S.v75o;
+  for (const c of o.occ) if (c.bk === k && c.i === j && c.model !== id) c.i = -1; // l'occasion retourne au hangar
+  if (!o.occ.some(c => c.bk === k && c.i === j)) { const c = o.occ.find(x => x.bk === k && x.i < 0 && x.model === id); if (c) c.i = j; }
+  bxV++; return ok; };
+
+// ---------- n°49. Équilibrage des pales ----------
+function bladeVib(offs) {
+  if (!Array.isArray(offs) || !offs.length) return 0; const v = offs.slice(0, 3).map(x => clamp(num(x, 0), -50, 50)); const s = Math.max(...v) - Math.min(...v);
+  return Math.round(clamp((s - 1) / 29, 0, 1) * 1000) / 1000;
+}
+const mmTxt = v => (v > 0 ? '+' : v < 0 ? '−' : '') + frNum(Math.abs(v), Math.abs(v) % 1 ? 1 : 0) + ' mm';
+function bladeOut(S, p) {
+  const b = S.bases[p.k], F = fleetFor(S, p.k, p.i), C = CFG.blade, line = lineN(p.k, p.i);
+  return { k: p.k, i: p.i, n: line, model: F.n, offs: p.offs.slice(), vib: bladeVib(p.offs), tries: C.tries, step: C.step, colors: C.colors.slice(),
+    why: p.why === 'visit' ? 'Sortie de visite : contrôle du tracking et de l\'équilibrage du rotor principal (' + F.n + ', ' + line + ')' : 'L\'équipage de ' + line + ' signale une vibration 1/rev en stationnaire',
+    txt: 'Tracking hors tolérance : ' + p.offs.map((v, q) => 'pale ' + C.colors[q] + ' ' + mmTxt(v)).join(', '),
+    tip: 'Règle les biellettes de pas pour aligner les traces des trois pales : la vibration 1/rev tombe. Les masselottes finissent de corriger le balourd.',
+    bonus: 'Rotor équilibré : recettes de ' + line + ' ×1,1 à ×1,3 pendant 2 h', mul: [C.base, C.base + C.q], dur: C.dur };
+}
+function bladeJob(S, now) {
+  S = S || curS; if (!S || !Array.isArray(S.bases)) return null; now = num(now, Date.now());
+  const bk = S.cur, b = S.bases[bk]; if (!b || !b.open || (S.tuto && !S.tuto.done && !S.tuto.skip)) return null;
+  const o = v75o(S), j = o.bj, day = dayKey(bk, now);
+  const p0 = j.pend[bk]; if (p0 && b.rl[p0.i] && now - p0.t < 864e5 && !(b.mxT[p0.i] > now)) return bladeOut(S, p0); if (p0) delete j.pend[bk];
+  const cur = (Array.isArray(b.mxN) ? b.mxN : []).slice(0, 10).map(v => Math.max(0, num(v, 0))), prev = j.mx[bk];
+  if (!prev) { j.mx[bk] = cur; }
+  let i = -1, why = '';
+  if (prev && now - j.t[bk] > CFG.blade.gap * 1000) for (let k = 0; k < 10; k++) if (b.rl[k] && cur[k] > num(prev[k], 0) && !(b.mxT[k] > now)) { i = k; why = 'visit'; }
+  if (i < 0 && j.day[bk] !== day) { let br = -1; const ref = now + 1e12; for (let k = 0; k < 10; k++) if (b.rl[k] && !(b.mxT[k] > now)) { const r = (route(S, b, k, ref) || { rate: 0 }).rate; if (r > br) { br = r; i = k; } } why = 'day'; }
+  if (i < 0) return null;
+  const r = s => hash01('blade' + bk + day + ':' + i + ':' + j.n + ':' + s); let offs;
+  for (let g = 0; g < 6; g++) { offs = [0, 1, 2].map(q => Math.round((r(q + '/' + g) * 2 - 1) * 15)); if (Math.max(...offs) - Math.min(...offs) >= 10) break; }
+  if (Math.max(...offs) - Math.min(...offs) < 10) offs = [0, 9, -5];
+  j.pend[bk] = { k: bk, i, why, offs, t: now };
+  return bladeOut(S, j.pend[bk]);
+}
+function bladeDone(S, quality, now) {
+  S = S || curS; if (!S || !Array.isArray(S.bases)) return { ok: false, k: -1, i: -1, mul: 1, until: 0, txt: '', xp: 0, crewId: '' }; now = num(now, Date.now());
+  const o = v75o(S), j = o.bj; let p = j.pend[S.cur]; if (!p) { for (const key in j.pend) if (!p || j.pend[key].t > p.t) p = j.pend[key]; }
+  if (!p) return { ok: false, k: -1, i: -1, mul: 1, until: 0, txt: 'Aucun équilibrage en attente', xp: 0, crewId: '' };
+  const b = S.bases[p.k]; delete j.pend[p.k]; if (!b || !b.open || !b.rl[p.i]) return { ok: false, k: p.k, i: p.i, mul: 1, until: 0, txt: 'Ligne indisponible', xp: 0, crewId: '' };
+  let q = +quality; if (!(q === q)) q = 0; q = clamp(q, 0, 1);
+  const C = CFG.blade, mul = Math.round((C.base + C.q * q) * 1000) / 1000, until = now + C.dur * 1000;
+  o.bb = o.bb.filter(e => e.until > now && !(e.bk === p.k && e.i === p.i)); o.bb.push({ bk: p.k, i: p.i, mul, until });
+  j.day[p.k] = dayKey(p.k, now); j.mx[p.k] = b.mxN.slice(0, 10).map(v => Math.max(0, num(v, 0))); j.t[p.k] = now; j.n++;
+  const M = mxMech(S, p.k), xp = Math.round(C.xp[0] + (C.xp[1] - C.xp[0]) * q); if (M.id) { crewGainXp(S, M.id, xp); crewXpVis(S, M.id, xp, p.k, p.i); } addXp(S, 10);
+  bxV++; cnt(S, 'blade', 1); fx({ type: 'blade', bk: p.k, i: p.i, mul, q, crewId: M.id, lvl: 1 });
+  const line = lineN(p.k, p.i), qt = q >= 0.9 ? 'Traces parfaitement alignées' : q >= 0.5 ? 'Rotor dans les tolérances' : 'Rotor équilibré';
+  logAdd(S, 'mx', qt + ' sur ' + line + ' : recettes ' + fmtX(mul) + ' pendant 2 h', p.k);
+  return { ok: true, k: p.k, i: p.i, mul, until, txt: qt + ' : ' + line + ' ' + fmtX(mul) + ' pendant 2 h', xp, crewId: M.id };
+}
+function v75Force(S, what) { S = S || curS; const o = v75o(S); if (what === 'blade') { o.bj.day[S.cur] = ''; delete o.bj.pend[S.cur]; if (S.tuto) S.tuto.done = 1; return bladeJob(S); } if (what === 'market') { o.mk.week = ''; if (S.tuto) S.tuto.done = 1; return market(S); } if (what === 'follow') { o.fs = {}; return true; } return null; }
+
 CFG.evList = EVD.map(d => d.id);
 // v7 : programme de la compagnie (nouveautés v7 en priorité, à leur jour)
 CFG.prog.splice(6, 0, ...CFG.v7.items.map(x => ({ k: 'v7', id: x.id, base: -1, prio: true, d: x.d })));
@@ -4220,5 +4522,7 @@ Object.assign(API, { presPreview, presPrime, presStartN, tutoState, tutoAck, tut
 Object.assign(API, { helpOn, v72Fix, visK, ingQ, presExplain, nightState, guide, mxAct, mxState, crewList, crewGainXp, crewAt, crewLook, crewSetLook, crewCard, crewGrade, boss, bossSet, recruitList, recruit, qualList, qualBuy, qualCost, pairState,
   missionFor, fleetFor, fleetModels, fleetSet, busFor, busModels, busSet, loadWin, perfectLoad, durTxt, v71Fix,
   v71Force(S, what, a) { S = S || curS; if (what === 'mx') { const b = S.bases[S.cur], k = Math.floor(+a || 0); b.fh[k] = Math.max(b.fh[k], ((b.mxN[k] || 0) + 1) * CFG.mx.intv); return mxState(S, S.cur)[k]; } if (what === 'night') { for (const b of S.bases) b.nvg = b.nvg || 0; return nightState(S, S.cur); } if (what === 'ev') return evSpawn(S, Date.now(), a); if (what === 'fleet') { S.rank = Math.max(S.rank || 1, 30); S.dayAdv = Math.max(S.dayAdv || 0, 12); return fleetModels(S, S.cur, 0); } if (what === 'recruit') { S.rank = Math.max(S.rank || 1, 4); if (S.tuto) S.tuto.done = 1; return recruitList(S); } return null; } });
+// ----- v7.5 (ajouts) -----
+Object.assign(API, { offline, applyOffline, fleetModels, fleetSet, overview, bestBuy, followSeen, awayInfo, setAway, market, buyMarket, occList, occAssign, bladeJob, bladeVib, bladeDone, v75Fix, v75Force });
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HTG = API;
 })(typeof window !== 'undefined' ? window : globalThis);

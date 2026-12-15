@@ -1428,6 +1428,14 @@
   function chordNotes(tr, tok, center) { var c = parseChord(tr.scale, tok); return voicing(tr.root, c.t, center); }
   function stingInst(tr) { return INST[tr.sting] || INST.horn; }
   var CUE = {
+    // v7.5 blade balancing done: torque-wrench click on the balance weights, two soft vibraphone notes (third -> octave)
+    balance_ok: function (tr) {
+      var t = now() + 0.01, R = tr.root, sc = tr.scale, t0 = onBeat(t + 0.14, '8th', 0.25);
+      duck(0.85, 0.9);
+      click(t, { f: 1900, q: 5, vol: 0.08, thock: 0 }); click(t + 0.012, { f: 2700, q: 6, vol: 0.05, thock: 0 });
+      INST.vibes(STL, t0, R + 24 + degSemi(sc, 2), 0.5, 0.045, RV);
+      INST.vibes(STL, t0 + 0.15, R + 24 + degSemi(sc, 7), 0.9, 0.05, RV);
+    },
     rankup: function (tr) {
       var t = qTime('beat'), d = Math.min(0.11, tr.sd * 1.2), R = tr.root, li = stingInst(tr);
       duck(0.45, 1.3);
@@ -3730,7 +3738,7 @@
   // ---------- B8: idle / mute suspension ----------
   function idleCheck(t) {
     if (testMode || !ctx || ctx.state !== 'running' || selfSusp) return;
-    var quiet = (!musicOn || muted) && (!ambOn || muted) && !rotorH && !winchH && !evLoops.length && !players.length && !alertLevel() && t - lastSoundAt > 4 && !pending;
+    var quiet = (!musicOn || muted) && (!ambOn || muted) && !rotorH && !winchH && !vibH && !evLoops.length && !players.length && !alertLevel() && t - lastSoundAt > 4 && !pending;
     if (!quiet && !muted) return;
     if (muted && t - lastSoundAt < 0.5) return;
     selfSusp = true; stopEngine();
@@ -3763,6 +3771,7 @@
     if (sm.H < 0.002 && !hang.on) sm.H = 0;
     mixTick();
     if (winchH && t0Winch() > 30) winchSet(false); // safety net: the UI forgot to release the winch
+    if (vibH && Date.now() - vibCall > 60000) vibApi(null); // safety net: the balancing view closed without vib(null)
     if (scene.boost && !prevBoost && main) main.crash = true; // boost kicks in: cymbal on the next downbeat
     prevBoost = scene.boost;
   }
@@ -3802,7 +3811,8 @@
     } catch (e) { errCount++; if (errLog.length < 20) errLog.push('tick: ' + String(e && e.stack || e).slice(0, 300)); }
   }
   function resetState() {
-    players = []; main = null; restart = null; silence = null; amb = null; TA = null; WXL = null; NL = null; SL = null; HL = null; rotorH = null; winchH = null; mixH = -1;
+    players = []; main = null; restart = null; silence = null; amb = null; TA = null; WXL = null; NL = null; SL = null; HL = null; rotorH = null; winchH = null; vibH = null; mixH = -1;
+    if (vibOffT) { clearTimeout(vibOffT); vibOffT = null; }
     if (rotorOffTimer) { clearTimeout(rotorOffTimer); rotorOffTimer = null; }
     evLoops = []; vEnds = []; hEnds = []; mVoices = 0; sVoices = 0; lastTick = 0; mixN = -1; mixF = -1; mixS = -1; duckEnd = -1; duckAmt = 1;
     lastPlay = {}; apiLast = {}; cueLast = {}; busyUntil = 0; sarWinLast = -9; sarAlertLast = -9; payLast = -9; cashLast = -9; bellLast = -9;
@@ -3819,6 +3829,7 @@
     if (!build()) return;
     resumeCtx(); applyVol(); applyMenu(); startEngine(); ambStart(); applyRotor();
     if (winchWant) winchSet(true);
+    if (vibWant) vibApply();
     for (var k in evActive) if (evActive[k].F.loop) evLoopStart(k, evActive[k].F);
   }
   function startEngine() { if (!engineTimer && !testMode) engineTimer = setInterval(tick, 25); }
@@ -3973,7 +3984,7 @@
   function doCue(name, opts) {
     name = str(name);
     if (!ctx || muted || !CUE.hasOwnProperty(name)) return;
-    if (!ready()) { pend(function () { doCue(name, opts); }); return; }
+    if (!ready()) { if (name !== 'balance_ok') pend(function () { doCue(name, opts); }); return; }
     var t = now();
     if (cueLast[name] != null && t - cueLast[name] < 0.4) return;
     if (!takeVoice(name === 'prestige' || name === 'unlock' ? 3 : 1.5, name === 'prestige' ? 3 : 2)) return;
@@ -4819,6 +4830,170 @@
       }
     });
   }
+  // =====================================================================================================
+  // v7.5 SOUNDS (n°36 flight phases, n°49 blade balancing): phase(name, opts), vib(level), cue('balance_ok').
+  // Discreet by design (Julien is a helicopter technician and found loud / repetitive audio tiring): no music,
+  // no duck for the phases, peaks well under the v6 take-off, everything on the "effets" bus, cut by the mute.
+  // =====================================================================================================
+  // gate WITHOUT pending: these sounds follow what is on screen, so while the iOS context is still locked they
+  // are simply dropped (nothing queued, nothing thrown)
+  function gateNow(key, prio, len, gap, fn) {
+    if (!ctx || muted || !ready()) return false;
+    var t = now();
+    if (apiLast[key] != null && t - apiLast[key] < gap) return false;
+    if (!takeVoice(len, prio)) return false;
+    apiLast[key] = t;
+    fn(t + 0.006);
+    return true;
+  }
+  var PH_LEN = { start: 3.4, spool: 2.8, hover: 2.4, transition: 3.0, land: 3.2, shutdown: 4.0 }, PH_GAP = 1.5;
+  function phaseName(v) {
+    var s = normId(arg(v, 'name', 'phase'));
+    if (!s) return null;
+    if (/shut|arret|extinc|coupur|stop|cut ?off/.test(s)) return 'shutdown';
+    if (/spool|regime|montee|run ?up|accel/.test(s)) return 'spool';
+    if (/hover|station|vol stat/.test(s)) return 'hover';
+    if (/trans|depart|decol|takeoff|take off|nose|nez/.test(s)) return 'transition';
+    if (/land|pose|atter|arriv|approche|touch/.test(s)) return 'land';
+    if (/start|demar|lance|allum|light/.test(s)) return 'start';
+    return null;
+  }
+  // rotor / turbine pitch factor of the machine: small singles turn faster, heavies are deeper
+  function phaseK(m) {
+    var id = normId(m);
+    if (!id) return 1;
+    if (MODEL_K.hasOwnProperty(id)) return MODEL_K[id];
+    if (/heavy|lourd|super/.test(id)) return 0.8;
+    if (/mono|single|leger|light/.test(id)) return 1.08;
+    return 1;
+  }
+  // fade-in / fade-out envelope over u (0..1)
+  function phEnv(u, a, r) { return Math.min(1, u / a, (1 - u) / r); }
+  function phaseApi(name, opts) {
+    var ph = phaseName(name);
+    if (!ph) return false;
+    if (typeof opts === 'number') opts = { vol: opts };
+    var v = clamp(num(arg(opts, 'vol', 'volume'), 1), 0, 1), far = clamp(num(arg(opts, 'far', 'distance'), 0), 0, 1);
+    var pn = clamp(num(arg(opts, 'pan'), 0), -1, 1), k = clamp(phaseK(arg(opts, 'model', 'id')), 0.7, 1.2);
+    var g = v * (1 - 0.55 * far), G = 0.34 * g, lpK = 1 - 0.6 * far, dur = PH_LEN[ph];
+    if (g <= 0.001) return false;
+    return gateNow('phase_' + ph, 1, dur, PH_GAP, function (t) {
+      var sh = function (at, d, fn) { return heliShot(at, d, function (u, tt) { var s = fn(u, tt); s.dop = (s.dop || 1) * k; s.lp = (s.lp || 8000) * lpK; s.pan = clamp((s.pan || 0) + pn, -1, 1); return s; }, 0.05); };
+      switch (ph) {
+        case 'start':                                                                                      // starter switch, starter-generator, igniters, light-off
+          click(t, { f: 2600, q: 4, vol: 0.12 * g, thock: 300 });
+          voice(110, t + 0.05, 1.9, { type: 'sawtooth', to: 290, glide: 1.8, lp: 650, vol: 0.026 * g, attack: 0.3, sustain: 0.85 });
+          whine(t + 0.05, 2.2, 650 * k, 2300 * k, 0.02 * g);
+          for (var i = 0; i < 8; i++) click(t + 0.4 + i * 0.13, { f: 5200, q: 6, vol: 0.03 * g, thock: 0, len: 0.008 });
+          thump(t + 1.4, 60, 0.08 * g);                                                                    // light-off
+          noiseAt(t + 1.4, 1.8, { filter: 'lowpass', f1: 280, f2: 900, q: 0.7, vol: 0.06 * g, attack: 0.6 });
+          sh(t + 0.9, dur - 0.9, function (u) {                                                             // N1 climbs, blades start to turn slowly
+            return { rpm: 0.03 + 0.25 * u * u, n1: 0.15 + 0.45 * u, load: 0.05, vol: G * 0.75 * phEnv(u, 0.3, 0.15), lp: 5000 };
+          });
+          break;
+        case 'spool':                                                                                      // run-up to flight RPM: the beat speeds up, whine climbs
+          whine(t, dur - 0.1, 2300 * k, 5200 * k, 0.012 * g);
+          sh(t, dur, function (u) {
+            var e = 1 - Math.pow(1 - u, 1.6);
+            return { rpm: 0.3 + 0.7 * e, n1: 0.6 + 0.37 * e, load: 0.08 + 0.1 * e, vol: G * (0.8 + 0.3 * e) * phEnv(u, 0.12, 0.12), lp: 5000 + 3000 * e };
+          });
+          break;
+        case 'hover':                                                                                      // steady hover in ground effect, gentle collective trims
+          noiseAt(t + 0.2, dur - 0.3, { filter: 'lowpass', f1: 420, q: 0.6, vol: 0.045 * g, attack: 0.6 }); // downwash
+          sh(t, dur, function (u) {
+            return { rpm: 1, n1: 0.96, load: 0.68 + 0.07 * Math.sin(u * 7.5), vol: G * phEnv(u, 0.15, 0.2), lp: 7000 };
+          });
+          break;
+        case 'transition': {                                                                               // nose down, more power, translational lift, away
+          var dir = pn ? (pn > 0 ? 1 : -1) : (Math.random() < 0.5 ? -1 : 1);
+          sh(t, dur, function (u) {
+            var a = Math.max(0, (u - 0.35) / 0.65), lift = Math.exp(-Math.pow((u - 0.3) / 0.09, 2));
+            return { rpm: 1, n1: 0.97 + 0.03 * Math.min(1, u / 0.25), load: 0.7 + 0.35 * Math.min(1, u / 0.25) + 0.25 * lift - 0.35 * a,
+              vol: G * 0.9 * phEnv(u, 0.1, 0.25) * (1 - 0.6 * a), lp: 8000 - 5000 * a, pan: dir * 0.6 * a, dop: 1 - 0.04 * a };
+          });
+          break;
+        }
+        case 'land':                                                                                       // approach, flare (blade slap), skids touch, collective down
+          sh(t, dur, function (u) {
+            var appr = Math.min(1, u / 0.5), flare = Math.exp(-Math.pow((u - 0.55) / 0.08, 2)), down = u > 0.72 ? Math.min(1, (u - 0.72) / 0.12) : 0;
+            return { rpm: 1 - 0.03 * down, n1: 0.97 - 0.1 * down, load: 0.6 + 0.55 * flare - 0.45 * down, vol: G * (0.35 + 0.65 * appr) * phEnv(u, 0.2, 0.15),
+              lp: 2200 + 5800 * appr, dop: 1.03 - 0.03 * appr };
+          });
+          thump(t + dur * 0.72, 72, 0.07 * g);                                                             // skids on the pad
+          noiseAt(t + dur * 0.72, 0.25, { filter: 'bandpass', f1: 700, f2: 450, q: 1.2, vol: 0.03 * g, attack: 0.01 });
+          click(t + dur * 0.72 + 0.05, { f: 1300, q: 3, vol: 0.04 * g, thock: 0 });                         // skid cross-tube creak
+          break;
+        case 'shutdown':                                                                                   // throttle to cut-off, N1 runs down, blades slow
+          click(t, { f: 2000, q: 3, vol: 0.09 * g, thock: 200 });
+          whine(t + 0.05, 2.4, 5000 * k, 900 * k, 0.012 * g);
+          sh(t, dur, function (u) {
+            var n = Math.exp(-u * 5), r = Math.exp(-u * 1.9);
+            return { rpm: 0.05 + 0.95 * r, n1: 0.95 * n, load: 0.06, vol: G * 1.1 * Math.min(1, u / 0.08) * Math.pow(1 - u, 0.8), lp: 2500 + 5000 * r };
+          });
+          break;
+      }
+    });
+  }
+  // ---- 1/rev vibration hum (rotor out of track / balance): airframe rumble beating at the rotor frequency ----
+  var vibH = null, vibLvl = 0, vibWant = false, vibHz = 5.6, vibOffT = null, vibCall = 0;
+  var VIB_G = 0.15;
+  function vibStart() {
+    var t = now() + 0.01;
+    var ns = noiseSrc(1), nbp = biq('bandpass', 120, 0.8), ng = gainN(1.0);
+    var buzz = O('sawtooth', 36, t), blp = biq('lowpass', 360, 0.9), pre = gainN(2.2), sh = ctx.createWaveShaper(), bg = gainN(0.32);
+    sh.curve = softCurve;
+    var rbp = biq('bandpass', 1150, 3), rg = gainN(0);                                                    // panel / cowling rattle (grows with level)
+    var am = gainN(0.4), lfo = O('sine', vibHz, t), ld = gainN(0.6), out = gainN(0);
+    ns.connect(nbp); nbp.connect(ng); ng.connect(am);
+    buzz.connect(blp); blp.connect(pre); pre.connect(sh); sh.connect(bg); bg.connect(am);
+    ns.connect(rbp); rbp.connect(rg); rg.connect(am);
+    lfo.connect(ld); ld.connect(am.gain);                                                                  // 1/rev amplitude beat
+    am.connect(out); out.connect(sfxBus);
+    ns.start(t, Math.random() * 2); buzz.start(t); lfo.start(t);
+    var srcs = [ns, buzz, lfo], nodes = srcs.concat([nbp, ng, blp, pre, sh, bg, rbp, rg, am, ld, out]);
+    cleanup(ns, nodes, false);
+    vibH = { srcs: srcs, out: out.gain, rat: rg.gain, lfo: lfo.frequency };
+    lastSoundAt = t;
+  }
+  function vibStop(fast) {
+    var h = vibH; vibH = null;
+    if (vibOffT) { clearTimeout(vibOffT); vibOffT = null; }
+    if (!h || !ctx) return;
+    var t = now() + 0.005;
+    try { h.out.cancelScheduledValues(t); h.out.setValueAtTime(h.out.value, t); h.out.setTargetAtTime(0, t, fast ? 0.04 : 0.15); } catch (e) { /* ignore */ }
+    for (var i = 0; i < h.srcs.length; i++) { try { h.srcs[i].stop(t + (fast ? 0.3 : 0.9)); } catch (e) { /* ignore */ } }
+  }
+  function vibApply() {
+    if (!ctx) return;
+    if (!vibWant || vibLvl <= 0) {
+      if (vibH) {
+        var t0 = now() + 0.005;
+        setP(vibH.out, 0, t0, 0.3); setP(vibH.rat, 0, t0, 0.3);
+        if (!vibWant) vibStop(false);
+        else if (!vibOffT) vibOffT = setTimeout(function () { vibOffT = null; if (vibLvl <= 0) vibStop(false); }, 2500);
+      }
+      return;
+    }
+    if (vibOffT) { clearTimeout(vibOffT); vibOffT = null; }
+    if (!vibH) { if (muted || !ready()) return; vibStart(); }
+    var t = now() + 0.005, l = vibLvl;
+    setP(vibH.out, VIB_G * Math.pow(l, 0.8), t, 0.35);                                                   // follows the level smoothly
+    setP(vibH.rat, 0.5 * l * l, t, 0.35);
+    setP(vibH.lfo, vibHz, t, 0.2);
+    lastSoundAt = t;
+  }
+  function vibApi(level, opts) {
+    vibCall = Date.now();
+    var lv = arg(level, 'level', 'vib');
+    var hz = num(arg(opts, 'hz', 'rev'), NaN);
+    if (isFinite(hz)) vibHz = clamp(hz, 4, 8);
+    if (lv == null) { vibWant = false; vibLvl = 0; vibStop(false); return 0; }
+    var n = num(lv, 0);
+    if (lv === true) n = 1;
+    vibWant = true; vibLvl = clamp(n, 0, 1);
+    vibApply();
+    return vibLvl;
+  }
   var A = window.HTAudio = {
     init: safe(function () {
       // B2: iOS 17+ "playback" session: the game is heard even with the silent switch on, and survives interruptions
@@ -4835,6 +5010,7 @@
       ambStart();
       applyRotor();
       if (winchWant) winchSet(true);
+      if (vibWant) vibApply();
       for (var k in evActive) if (evActive[k].F.loop) evLoopStart(k, evActive[k].F);
     }),
     winch: safe(function (on) { winchSet(on); }),
@@ -4848,11 +5024,11 @@
       if (!ctx) return;
       ramp(master.gain, muted ? 0 : vol.master, 0.1);
       if (muted) {
-        ambStop(); stopAllMusic(); evLoopsStopAll(); if (winchH) winchStop(); pending = null;
+        ambStop(); stopAllMusic(); evLoopsStopAll(); if (winchH) winchStop(); if (vibH) vibStop(true); pending = null;
         lastSoundAt = now();                                         // B8: the context is suspended ~0.5 s later
       } else {
         if (was || selfSusp) wake();
-        ambStart(); if (winchWant) winchSet(true);
+        ambStart(); if (winchWant) winchSet(true); if (vibWant) vibApply();
         for (var k in evActive) if (evActive[k].F.loop) evLoopStart(k, evActive[k].F);
       }
     }),
@@ -4922,6 +5098,9 @@
     busSwap: safe(busSwapApi),
     mx: safe(mxApi),
     actEvent: safe(actEventApi),
+    // ---- v7.5 ----
+    phase: safe(phaseApi),
+    vib: safe(vibApi),
     getState: safe(function () {
       var ev = []; for (var k in evActive) ev.push(k);
       if (ctx) { var tn = now(); for (var i = vEnds.length - 1; i >= 0; i--) if (vEnds[i].e <= tn) vEnds.splice(i, 1); }
