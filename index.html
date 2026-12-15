@@ -1613,6 +1613,44 @@ body.mq #sheet .d-h{margin-left:-14px;margin-right:-14px;padding-left:14px;paddi
 body.mq #mny,body.mq #rkN{font-family:var(--serif)}
 body.mq .money small{font-family:var(--pf)}
 #tutoSkip{font-size:11.5px}
+
+/* =====================================================================================================
+   v7.3 · variante A (sobre) : plus d'objets du décor en bas. Achat ×1, Carte, Agrandir, Carnet, Boutique sont une
+   icône au trait fin et un mot, écrits directement sur la scène (sans fond ni barre) ; un voile en dégradé de la teinte
+   de scène et une ombre portée gardent la lecture, de jour comme de nuit, sur les 6 bases.
+   ===================================================================================================== */
+body.mqA #nav{bottom:calc(var(--sb) + 2px)}
+body.mqA #nav::before{height:calc(var(--sb) + 118px);
+ background:linear-gradient(0deg,rgba(18,26,43,.2),rgba(18,26,43,0) 58%),linear-gradient(0deg,rgba(var(--scnD),.82) 0,rgba(var(--scnD),.62) 34%,rgba(var(--scnD),.3) 64%,rgba(var(--scnD),.1) 84%,rgba(var(--scnD),0))}
+body.mqA #nav button{height:66px;justify-content:flex-end;gap:5px;padding:0 0 8px;min-width:44px}
+body.mqA #nav button>.lic{display:block;width:24px;height:24px;flex:none;color:var(--sky-ink);stroke-width:1.5;
+ filter:drop-shadow(0 1px 1px rgba(18,26,43,.55)) drop-shadow(0 0 4px rgba(18,26,43,.3));transition:transform .12s}
+body.mqA #nav b{display:block;font:600 11.5px/1 var(--pf);letter-spacing:.03em;color:var(--sky-ink);text-shadow:var(--sky-sh);white-space:nowrap;background:none;border:0;box-shadow:none;padding:0}
+body.mqA #nav button:active>.lic,body.mqA #nav button:active #modeV{transform:translateY(1px) scale(.94)}
+/* Achat : le mode écrit en serif dans un cercle fin, « ACHAT » en petites capitales miel dessous */
+body.mqA #modeChip{flex:0 1 66px!important;background:none!important;box-shadow:none!important;gap:4px!important}
+body.mqA #modeChip b{order:0;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;padding:0;border:1.4px solid rgba(255,250,240,.88);
+ font:600 13px/1 var(--serif);letter-spacing:0;color:var(--sky-ink)!important;text-shadow:var(--sky-sh);box-shadow:0 2px 8px rgba(18,26,43,.22),inset 0 0 0 30px rgba(var(--scnD),.12);transition:transform .12s}
+body.mqA #modeChip small{display:block!important;order:1;font:700 8.5px/1 var(--pf);letter-spacing:.16em;text-transform:uppercase;color:#fde7b0;text-shadow:0 1px 1.5px rgba(18,26,43,.6),0 0 6px rgba(18,26,43,.4);margin-top:1px}
+/* notifications : le point corail sur l'épaule de l'icône */
+body.mqA #nav .dot{top:auto;bottom:40px;right:calc(50% - 17px)}
+/* lingots : discrets, au-dessus de l'icône de la Boutique */
+body.mqA #nav small.u72ing{display:flex!important;position:absolute;top:1px;left:50%;transform:translateX(-50%);height:16px;padding:0 6px 0 4px;gap:2px;align-items:center;border-radius:8px;
+ background:rgba(var(--scnD),.42);box-shadow:inset 0 0 0 1px rgba(255,250,240,.22);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fde7b0;font:700 10px/1 var(--pf);letter-spacing:.02em;text-shadow:var(--sky-sh);white-space:nowrap;max-width:none;z-index:1}
+body.mqA #nav small.u72ing .ing{width:11px;height:11px;filter:drop-shadow(0 1px 1px rgba(18,26,43,.45))}
+/* tutoriel : l'entrée visée luit et se soulève */
+body.mqA #nav button.u7tg{animation:none;box-shadow:none}
+body.mqA #nav button.u7tg>.lic{animation:u73tg 1.6s ease-in-out infinite}
+body.mqA #nav button.u7tg b{color:#fde7b0}
+@keyframes u73tg{50%{filter:drop-shadow(0 1px 1px rgba(18,26,43,.55)) drop-shadow(0 0 8px rgba(253,214,120,1));transform:translateY(-3px) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){body.mqA #nav button.u7tg>.lic{animation:none;filter:drop-shadow(0 0 7px rgba(253,214,120,1))}}
+@media (max-width:374px){
+ body.mqA #nav b{font-size:10.5px;letter-spacing:.01em}
+ body.mqA #nav button{height:62px;padding-bottom:7px;gap:4px}
+ body.mqA #nav button>.lic{width:22px;height:22px}
+ body.mqA #modeChip b{width:28px;height:28px;font-size:12px}
+ body.mqA #nav .dot{bottom:37px;right:calc(50% - 16px)}
+ body.mqA #nav small.u72ing{font-size:9.5px}}
 </style>
 <!-- PWA (heli-tycoon-pwa/build.py) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -1625,7 +1663,7 @@ body.mq .money small{font-family:var(--pf)}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="f20fde5768a4">
+<meta name="ht-build" content="2c0248432d65">
 <script id="ht-pwa">
 /* PWA (ajouté par heli-tycoon-pwa/build.py) : service worker, stockage persistant, bandeau de mise à jour. */
 (function(){
@@ -1652,7 +1690,7 @@ body.mq .money small{font-family:var(--pf)}
 })();
 </script>
 </head>
-<body class="mq mqB" data-base="0">
+<body class="mq mqA" data-base="0">
 <svg id="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
  <defs>
   <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe7b0"/><stop offset=".45" stop-color="#e9b949"/><stop offset="1" stop-color="#b98a25"/></linearGradient>
@@ -1749,11 +1787,11 @@ body.mq .money small{font-family:var(--pf)}
 <div id="ev" class="glass bn" role="status" aria-live="polite"></div>
 <div id="wx" class="glass bn" role="status" aria-live="polite"></div>
 <nav id="nav" class="glass">
-  <button id="modeChip" aria-label="Quantité d'achat : ×1"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="17" ry="2.6" fill="rgba(18,26,43,.25)"/><rect x="8" y="12" width="32" height="32" rx="2.5" fill="#b98352"/><rect x="8" y="12" width="32" height="32" rx="2.5" fill="none" stroke="#7a4f2a" stroke-width="1.4"/><path d="M8 19.5h32M8 36.5h32" stroke="#8c5d34" stroke-width="1.2"/><rect x="10.5" y="20.5" width="27" height="15" fill="#d6a86f"/><path d="M11 14.5h26" stroke="#e2bd8a" stroke-width="1" opacity=".7"/></svg><small>Achat</small><b id="modeV">×1</b></button>
-  <button data-nav="map" aria-label="Carte des bases"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="13" ry="2.4" fill="rgba(18,26,43,.25)"/><rect x="22.4" y="6" width="3.2" height="39" rx="1" fill="#7a4f2a"/><circle cx="24" cy="6" r="2.2" fill="#e9b949"/><path d="M9 11h24l5 4.5-5 4.5H9z" fill="#f6efe3" stroke="#b98a25" stroke-width="1.2" stroke-linejoin="round"/><path d="M13 15.5h14" stroke="#1d2433" stroke-width="1.4" stroke-linecap="round" opacity=".55"/><path d="M40 24H16l-5 4.5 5 4.5h24z" fill="#ee7b5b" stroke="#b5573a" stroke-width="1.2" stroke-linejoin="round"/><path d="M19 28.5h15" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".8"/></svg><svg class="lic" aria-hidden="true"><use href="#l-map"/></svg><b>Carte</b><small><span id="navMap">Côte d'Azur</span></small><span class="dot"></span></button>
-  <button data-nav="pres" aria-label="Agrandir la base"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="20" ry="2.6" fill="rgba(18,26,43,.25)"/><path d="M4 44V29C4 18 13 11 24 11s20 7 20 18v15z" fill="#cfc6b8"/><path d="M4 44V29C4 18 13 11 24 11s20 7 20 18v15" fill="none" stroke="#8d8477" stroke-width="1.3"/><path d="M11 17.5 14 44M24 11v33M37 17.5 34 44" stroke="#b3a998" stroke-width="1"/><rect x="13" y="27" width="22" height="17" rx="1" fill="#2a3245"/><path d="M13 31.5h22M13 36h22M13 40.5h22" stroke="#e9b949" stroke-width="1.1" opacity=".75"/><path d="M24 20.5v-6M21 17l3-3 3 3" stroke="#ee7b5b" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="lic" aria-hidden="true"><use href="#l-expand"/></svg><b>Agrandir</b><small><span id="navPres">×1</span></small><span class="dot"></span></button>
-  <button data-nav="ach" aria-label="Carnet de bord : brief, équipe, journal, album, succès"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="11" ry="2.4" fill="rgba(18,26,43,.25)"/><rect x="21.6" y="27" width="4.8" height="18" fill="#7a4f2a"/><path d="M10 29V18a8 8 0 0 1 8-8h14a7 7 0 0 1 7 7v12z" fill="#e9b949"/><path d="M10 29V18a8 8 0 0 1 8-8h14a7 7 0 0 1 7 7v12z" fill="none" stroke="#a87a1e" stroke-width="1.3"/><path d="M18 10a8 8 0 0 1 8 8v11" fill="none" stroke="#a87a1e" stroke-width="1.2"/><rect x="13" y="19" width="10" height="2.2" rx="1.1" fill="#1d2433" opacity=".6"/><path d="M36 22V8" stroke="#1d2433" stroke-width="1.6" stroke-linecap="round"/><path d="M36 8h7.5v5H36z" fill="#ee7b5b"/></svg><svg class="lic" aria-hidden="true"><use href="#l-log"/></svg><b>Carnet</b><small><span id="navAch">0</span></small><span class="dot"></span></button>
-  <button data-nav="shop" aria-label="Boutique"><svg class="obj" viewBox="0 0 48 48" aria-hidden="true"><ellipse cx="24" cy="45" rx="18" ry="2.6" fill="rgba(18,26,43,.25)"/><rect x="9" y="22" width="30" height="22" fill="#f6efe3" stroke="#b9ad97" stroke-width="1.1"/><rect x="13" y="26" width="13" height="9" fill="#fde7b0"/><path d="M13 30.5h13M19.5 26v9" stroke="#e9b949" stroke-width="1"/><rect x="29" y="28" width="7" height="16" fill="#3f6b55"/><path d="M5 13 24 5l19 8z" fill="#1d2433"/><path d="M6 13h36v6.5c-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0-1.5 2-4.5 2-6 0z" fill="#f6efe3"/><path d="M6 13h6v6.5c-1.5 2-4.5 2-6 0zM18 13h6v6.5c-1.5 2-4.5 2-6 0zM30 13h6v6.5c-1.5 2-4.5 2-6 0z" fill="#ee7b5b"/></svg><svg class="lic" aria-hidden="true"><use href="#l-shop"/></svg><b>Boutique</b><small class="u72ing"><svg class="ing" aria-hidden="true"><use href="#i-bar"/></svg><span id="navIng">0</span></small><span class="dot"></span></button>
+  <button id="modeChip" aria-label="Quantité d'achat : ×1"><small>Achat</small><b id="modeV">×1</b></button>
+  <button data-nav="map" aria-label="Carte des bases"><svg class="lic" aria-hidden="true"><use href="#l-map"/></svg><b>Carte</b><small><span id="navMap">Côte d'Azur</span></small><span class="dot"></span></button>
+  <button data-nav="pres" aria-label="Agrandir la base"><svg class="lic" aria-hidden="true"><use href="#l-expand"/></svg><b>Agrandir</b><small><span id="navPres">×1</span></small><span class="dot"></span></button>
+  <button data-nav="ach" aria-label="Carnet de bord : brief, équipe, journal, album, succès"><svg class="lic" aria-hidden="true"><use href="#l-log"/></svg><b>Carnet</b><small><span id="navAch">0</span></small><span class="dot"></span></button>
+  <button data-nav="shop" aria-label="Boutique"><svg class="lic" aria-hidden="true"><use href="#l-shop"/></svg><b>Boutique</b><small class="u72ing"><svg class="ing" aria-hidden="true"><use href="#i-bar"/></svg><span id="navIng">0</span></small><span class="dot"></span></button>
 </nav>
 <div id="sheetBg"></div>
 <div id="sheet"></div>
@@ -2004,7 +2042,7 @@ function consSec(){if(!gCall('canConcede')){const cs=gCall('concState')||{};retu
 function mapSheet(){const nextK=S.bases.findIndex(x=>!x.open),rich=S.bases.filter(x=>x.open).sort((x,y)=>y.cash-x.cash)[0];
  return`${HD('map','','Carte des bases')}<div class="sub">Chaque base a sa propre caisse et tourne en même temps que les autres.</div>`+
  S.bases.map((b,k)=>{const nm=G.BASES[k].n;if(b.open){const r=G.rates(S,b);return`<div class="card ${k===S.cur?'hi':''}"><div class="base"><span class="bi">${k===S.cur?I('pin'):k+1}</span><div style="flex:1"><b style="font-size:18px">${nm}</b><div class="sub">${eur(b.cash)} · ${G.fullyManaged(b)?eur(r.income)+'/s':'pas encore automatisée'} · agrandissement ${b.pres}</div></div>${k===S.cur?'<span class="pill g">Ici</span>':`<button class="b go blue" data-go="${k}">Y aller</button>`}</div></div>`}
-  if(k===nextK){const c=C.baseOpen[k];return`<div class="card"><div class="base"><span class="bi" style="background:linear-gradient(160deg,#ff8a8a,#ef3b4a);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 3px 0 #a91d2b">${k+1}</span><div style="flex:1"><b style="font-size:18px">${nm}</b></div></div><div class="sub" style="margin-top:4px">Payé avec la caisse la plus riche (${G.BASES[rich.k].n} : ${eur(rich.cash)}). Tout y rapporte ${fmt(C.baseF[k])}× plus.</div><div class="pbar"><i style="width:${Math.min(100,rich.cash/c*100)}%"></i></div><div class="btns"><button class="b red" data-open="${k}" ${rich.cash<c?'disabled':''}>Ouvrir la base<small>${eur(c)}</small></button></div></div>`}
+  if(k===nextK){const c=C.baseOpen[k],nbi0=G.nextBaseInfo?G.nextBaseInfo(S):null;return`<div class="card"><div class="base"><span class="bi" style="background:linear-gradient(160deg,#ff8a8a,#ef3b4a);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 3px 0 #a91d2b">${k+1}</span><div style="flex:1"><b style="font-size:18px">${nm}</b></div></div><div class="sub" style="margin-top:4px">Payé avec la caisse la plus riche (${G.BASES[rich.k].n} : ${eur(rich.cash)}). Tout y rapporte ${fmt(C.baseF[k])}× plus.</div><div class="pbar"><i style="width:${Math.min(100,rich.cash/c*100)}%"></i></div><div class="btns"><button class="b red" data-open="${k}" ${(nbi0?!nbi0.ok:rich.cash<c)?'disabled':''}>Ouvrir la base<small>${nbi0&&nbi0.why?esc(nbi0.why):eur(c)}</small></button></div></div>`}
   return`<div class="card dim"><div class="base"><span class="bi lk">${I('lock')}</span><div style="flex:1"><b>${nm}</b><div class="sub">Ouvre d'abord la base précédente</div></div></div></div>`}).join('')}
 const ACH=[
  ['lv10','Ligne 1 au niveau 10',s=>s.bases[0].rl[0]>=10],['m1','Embaucher ton premier chef',s=>s.bases.some(b=>b.mr.some(x=>x))],['o2','Ouvrir une 2e ligne',s=>s.bases.some(b=>G.openRoutes(b)>=2)],
@@ -2569,11 +2607,11 @@ function mSet(el,h){if(el&&el._h!==h){el._h=h;el.innerHTML=h}}
 function mUpd(){const nk=S.bases.findIndex(x=>!x.open),now=Date.now(),no=S.bases.filter(x=>x.open).length;
  mPins.forEach((p,k)=>{const b=S.bases[k],nd=(mNeed[k]||0)>now;
   if(b.open){const man=G.fullyManaged(b);mSet(p.querySelector('.l2'),man?'+'+eur(G.rates(S,b).income)+'/s':'Caisse '+eur(b.cash));mSet(p.querySelector('.l3'),b.pres?'Phase '+b.pres:'Phase initiale')}
-  else if(k===nk){const c=C.baseOpen[k],rich=mRich(),ok=rich.cash>=c;p.querySelector('.pb i').style.width=(mProg(rich.cash,c)*100).toFixed(1)+'%';
+  else if(k===nk){const c=C.baseOpen[k],rich=mRich(),nbi=G.nextBaseInfo?G.nextBaseInfo(S):null,ok=nbi?!!nbi.ok:rich.cash>=c;p.querySelector('.pb i').style.width=(mProg(rich.cash,c)*100).toFixed(1)+'%';
    mSet(p.querySelector('.ob'),ok?'Ouvrir la base':LI('lock')+' Ouvrir');p.querySelector('.ob').classList.toggle('ok',ok);
-   const n=p.querySelector('.nd');n.hidden=!(nd&&!ok);if(!n.hidden)mSet(n,'Pas encore : agrandis tes bases pour y arriver<small>Payée avec la caisse de '+esc(G.BASES[rich.k].n)+'</small>')}
+   const n=p.querySelector('.nd');n.hidden=!(nd&&!ok);if(!n.hidden)mSet(n,'Pas encore : '+esc((nbi&&nbi.why)||'agrandis tes bases pour y arriver')+'<small>Payée avec la caisse de '+esc(G.BASES[rich.k].n)+'</small>')}
   else{const n=p.querySelector('.nd');n.hidden=!nd;if(nd)mSet(n,'Ouvre d\'abord '+esc(G.BASES[nk].n))}});
- const ok=nk>0&&mRich().cash>=C.baseOpen[nk];
+ const ok=nk>0&&(G.nextBaseInfo?!!(G.nextBaseInfo(S)||{}).ok:mRich().cash>=C.baseOpen[nk]);
  {const t=mMsg&&mMsg.until>now?mMsg.t:ok?'À ouvrir : '+G.BASES[nk].n:ferSub()||no+' base'+(no>1?'s':'')+' sur 6';if($('mSub').textContent!==t){$('mSub').textContent=t;fitLine($('mSub'),10)}}
  ferMapUpd();
  document.querySelectorAll('#mstrip button').forEach((x,k)=>{if(k===nk){const s=x.querySelector('.cl'),i=x.querySelector('.cb i');if(ok){if(s.textContent!=='Ouvrir')s.textContent='Ouvrir';if(i)i.parentNode.remove()}else if(i)i.style.width=(mProg(mRich().cash,C.baseOpen[k])*100).toFixed(1)+'%'}})}

@@ -32,7 +32,7 @@ const CFG = {
   pCost: 5e11, pGrow: 100, pMul: 5, baseRoutes: 6, // 6 lignes avant le 1er agrandissement, +1 par agrandissement
   pKnee: 4, pMulLate: 8, pGrowLate: 26, pQ: 0, pKnee2: 60, pMulLate2: 3, pGrowLate2: 5.6, // phase 2 : au-delà de 60 agrandissements d'une base, ×3 de gain pour ×5,6 de coût (même rapport coût/gain, ordres de grandeur deux fois plus lents)
   // v6 : au-delà de 4 agrandissements, ×8 de gain pour ×16 de coût, plus un terme doux 10^(pQ·q²) (q = agrandissements après le genou) : ralentissement progressif, jamais de mur
-  baseReqPres: [0, 6, 15, 23, 29, 33],     // v6 : agrandissements de la base précédente exigés pour ouvrir la base k
+  baseReqPres: [0, 3, 15, 23, 29, 33],     // v6 : agrandissements de la base précédente exigés pour ouvrir la base k
   baseDay: [0, 0, 3, 8, 18, 35],           // v6 phase 2 : « licence d'exploitation » — jours calendaires depuis le début de la partie avant la PREMIÈRE ouverture de la base k (jamais exigé à nouveau après une Concession)
   concDay: 38,                             // v6 phase 2 : jours depuis le début avant la PREMIÈRE Concession (licence de concession)
   // bases : facteur d'échelle et coût d'ouverture (payé avec l'argent de la base précédente)
