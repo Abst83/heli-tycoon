@@ -1787,6 +1787,8 @@ body.u72tuto.u76acc #tutoSkip{top:var(--u76sy,140px)!important}
 .bn.u76side>.tx{flex:1 1 calc(100% - 50px)}
 .bn.u76side>.bt,.bn.u76side>button{margin-left:auto}
 @media(max-width:359px){.bn.u76side>.si{display:none}.bn.u76side{padding:2px 4px 3px 10px;row-gap:2px}.bn.u76side>.tx{flex-basis:100%}.bn.u76side{right:4px}.bn.u76side .tx b{font-size:12px!important;line-height:14px}.bn.u76side .tx small{font-size:10px!important;line-height:12px}.bn.u76side button{font-size:13px;padding:0 10px;min-height:36px}}
+.u80-pips{display:flex;gap:3px;flex:none}.u80-pips i{width:7px;height:7px;border-radius:50%;background:rgba(246,239,227,.22)}.u80-pips i.on{background:#e9b949}
+.u7-c.u80-it{padding:8px 10px;margin:6px 0}.u7-c.u80-it.on{background:rgba(47,122,85,.07)}.u80-why{color:#9c3f22!important}.u80-bt{margin-top:8px}
 </style>
 <!-- PWA (heli-tycoon-pwa/build.py) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -1799,7 +1801,7 @@ body.u72tuto.u76acc #tutoSkip{top:var(--u76sy,140px)!important}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="5fc6faf8cf3a">
+<meta name="ht-build" content="69f609b5263a">
 <script id="ht-pwa">
 /* PWA (ajouté par heli-tycoon-pwa/build.py) : service worker, stockage persistant, bandeau de mise à jour. */
 (function(){
@@ -2120,14 +2122,15 @@ function stageSheet(){const b=B(),{kind,i}=sel,lv=kind==='r'?b.rl[i]:kind==='s'?
  const cur=stat(kind,b,i,0),nx=n>0?stat(kind,b,i,n):cur,rt=G.rates(S,b),bott=!u74NT()&&{r:'routes',s:'shuttle',t:'terminal'}[kind]===rt.bottleneck;
  const away=!u74NT()&&!bott&&rt.income<{r:rt.routes,s:rt.shuttle,t:rt.terminal}[kind]*.5?`<div class="card warn"><b style="color:#8a5a00">Ça bloque ailleurs : ${{routes:'tes lignes',shuttle:'le minibus de piste',terminal:'l\'accueil passagers'}[rt.bottleneck]}</b><div class="sub">Ta chaîne ne rapporte que ${eur(rt.income)}/s : elle va au rythme de son étape la plus lente.</div>${rt.bottleneck!=='routes'?`<div class="btns"><button class="b gold" data-goto="${rt.bottleneck[0]}">Améliorer ${rt.bottleneck==='shuttle'?'le minibus':'l\'accueil'}</button></div>`:''}</div>`:'';
  const title=kind==='r'?G.BASES[b.k].routes[i]:kind==='s'?'Minibus de piste':'Accueil passagers';
- const sub=kind==='r'?'Ligne '+(i+1)+(u74NT()?' · chaque rotation de ses hélicos est encaissée directement en caisse':' · ses hélicos ramènent des passagers sur leur hélisurface'):kind==='s'?'Roule sur la piste de service, dessert chaque hélisurface et conduit les passagers à l\'accueil':'Les agents d\'accueil enregistrent les passagers et encaissent leurs billets';
+ const sub=kind==='r'?'Ligne '+(i+1)+(u74NT()?(u7f('heliStage')?' · chaque rotation de son appareil est encaissée directement en caisse':' · chaque rotation de ses hélicos est encaissée directement en caisse'):' · ses hélicos ramènent des passagers sur leur hélisurface'):kind==='s'?'Roule sur la piste de service, dessert chaque hélisurface et conduit les passagers à l\'accueil':'Les agents d\'accueil enregistrent les passagers et encaissent leurs billets';
  let stats='';const up=(a,c)=>c>a*1.0001?`<i> → ${fmt(c)}</i>`:'';
- if(kind==='r')stats=`<div class="st">Hélicos<b>${cur.helis}${nx.helis>cur.helis?`<i> → ${nx.helis}</i>`:''}</b></div><div class="st">Par aller-retour<b>${eur(cur.trip)}${up(cur.trip,nx.trip)}</b></div><div class="st">Production<b>${eur(cur.rate)}/s${up(cur.rate,nx.rate)}</b></div><div class="st">Durée du vol<b>${fmtT(cur.T)}</b></div>`;
+ const s80=kind==='r'?u80Stage(i):null;
+ if(kind==='r')stats=(s80?`<div class="st">Appareil<b>${u7q(s80.name||U80ST[+s80.st||0])}</b></div>`:`<div class="st">Hélicos<b>${cur.helis}${nx.helis>cur.helis?`<i> → ${nx.helis}</i>`:''}</b></div>`)+`<div class="st">Par aller-retour<b>${eur(cur.trip)}${up(cur.trip,nx.trip)}</b></div><div class="st">Production<b>${eur(cur.rate)}/s${up(cur.rate,nx.rate)}</b></div><div class="st">Durée du vol<b>${fmtT(cur.T)}</b></div>`;
  else if(kind==='s')stats=`<div class="st">Places à bord<b>${eur(cur.cap)}${up(cur.cap,nx.cap)}</b></div><div class="st">Vitesse sur piste<b>×${dec(cur.speed,2)}${nx.speed>cur.speed?`<i> → ×${dec(nx.speed,2)}</i>`:''}</b></div><div class="st">Débit<b>${eur(cur.rate)}/s${up(cur.rate,nx.rate)}</b></div><div class="st">Tournée<b>${dec(cur.round,1)} s</b></div>`;
  else stats=`<div class="st">Agents d'accueil<b>${cur.agents}${nx.agents>cur.agents?`<i> → ${nx.agents}</i>`:''}</b></div><div class="st">Par cycle<b>${eur(cur.thr)}${up(cur.thr,nx.thr)}</b></div><div class="st">Débit<b>${eur(cur.rate)}/s${up(cur.rate,nx.rate)}</b></div><div class="st">Cycle<b>${fmtT(cur.T)}</b></div>`;
  const tArr=kind==='r'?C.mile:kind==='s'?C.shMile:C.teMile,nt=G.nextTier(lv,tArr),pt=[0,...tArr].filter(m=>m<=lv).pop();
  let tier=nt?`<div class="tier">Prochain palier : <b>niveau ${nt}</b> · ${kind==='r'?'production ×2':kind==='s'?'places ×2':'débit ×2'}</div><div class="pbar"><i style="width:${(lv-pt)/(nt-pt)*100}%"></i></div>`:'<div class="tier"><b>Tous les paliers atteints</b></div>';
- if(kind==='r'){const nh=G.nextTier(lv,C.heliAt);if(nh)tier+=`<div class="tier">Niveau ${nh} : <b>+1 hélico</b></div>`}
+ if(kind==='r'){if(s80){const nx8=s80.next;if(nx8&&+nx8.lvl>lv)tier+=`<div class="tier">Niveau ${fmt(+nx8.lvl)} : <b>appareil « ${u7q(nx8.name)} »</b></div>`}else{const nh=G.nextTier(lv,C.heliAt);if(nh)tier+=`<div class="tier">Niveau ${nh} : <b>+1 hélico</b></div>`}}
  const has=kind==='r'?b.mr[i]:kind==='s'?b.ms:b.mt,key=kind==='r'?'r'+i:kind,mname=kind==='r'?'Chef de ligne '+MGR_R[i]:kind==='s'?'Cheffe de piste Zoé':'Chef d\'accueil Omar';
  const mc=G.mgrCost(kind,b,i,S),now=Date.now(),cd=(b.cd[key]||0)-now,bo=(b.bo[key]||0)-now;
  const mgr=has?`<div class="card"><div class="row"><div style="flex:1"><b>${mname}</b><div class="sub">Fait tourner cette étape tout seul, même appli fermée.</div></div><span class="pill g">En poste</span></div><div class="btns"><button class="b gold" data-boost ${cd>0?'disabled':''}>${I('bolt')} ${bo>0?'Boost ×2 actif · '+fmtT(bo/1000):cd>0?'Boost prêt dans '+fmtT(cd/1000):'Coup de boost ×2 · '+fmtT(C.boostDur*G.boostLen(S))}</button></div></div>`
@@ -2140,7 +2143,7 @@ function stageSheet(){const b=B(),{kind,i}=sel,lv=kind==='r'?b.rl[i]:kind==='s'?
 // ---------- pages « dossier » (Agrandir, Succès, Boutique) : documents et équipements d'aérodrome ----------
 // LV : valeur vivante, mise à jour sur place (pas de reconstruction de la page à chaque seconde)
 const LV=t=>`<span data-l>${t}</span>`;
-const DOC=k=>k==='pres'||k==='ach'||k==='shop'||['snd','fleet','bus','crewc','boss'].includes(k);
+const DOC=k=>k==='pres'||k==='ach'||k==='shop'||['snd','fleet','bus','crewc','boss','hangar'].includes(k);
 const p2=n=>String(n).padStart(2,'0');
 // en-tête : panneau d'aérodrome (emplacement noir/jaune + indication jaune/noir)
 const DH=(sign,loc,extra='')=>`<div class="d-h"><div class="d-sg"><b>${sign}</b>${loc?`<span>${loc}</span>`:''}</div>${extra}<button class="d-x" data-close aria-label="Fermer">${LI('close')}</button></div>`;
@@ -2305,7 +2308,7 @@ function renderSheet(){if(!sel||hc)return;const h=u7Sheet()||(sel.kind==='pres'?
  while((m=LVR.exec(h))){const e=els[i++];if(e&&e._v!==m[1]){e._v=m[1];e.innerHTML=m[1]}}}
 $('sheet').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,b=B();if(t.dataset.hold&&d.extc===undefined)return;
  if('close'in d)return closeSheet();
- if(u75Click(t,d)){lastSheet='';renderSheet();return}
+ if(u75Click(t,d)||u80Click(t,d)){lastSheet='';renderSheet();return}
  {const u=u7Click(t,d);if(u==='closed')return;if(u){lastSheet='';renderSheet();return}}
  if(d.tab){if(sel&&sel.kind==='pres')presTab=d.tab;else if(sel&&sel.kind==='ach'){carTab=d.tab;carSeen()}else{if(shopTab==='liv'&&d.tab!=='liv')livMarkSeen();shopTab=d.tab}snd('tap');$('sheet').scrollTop=0;lastSheet='';renderSheet();return}
  if(d.claim){claimUI(+d.claim)}
@@ -2357,6 +2360,7 @@ $('sheet').addEventListener('contextmenu',e=>{if(e.target.closest('[data-hold]')
 function holdDone(k){const b=B();
  if(k.indexOf('liv:')===0){livBuyUI(k.slice(4));lastSheet='';renderSheet();return}
  if(k==='mech'){mechUI();lastSheet='';renderSheet();return}
+ if(k.indexOf('itm:')===0){u80Buy(k.slice(4));lastSheet='';renderSheet();return}
  if(k.indexOf('mkt:')===0){u75MktBuy(k.slice(4));lastSheet='';renderSheet();return}
  if(k.indexOf('ext:')===0){extChooseUI(k.slice(4));lastSheet='';renderSheet();return}
  if(k.indexOf('lic:')===0){licBuyUI(k.slice(4));lastSheet='';renderSheet();return}
@@ -2417,7 +2421,7 @@ function shopSheet(){const now=Date.now(),tabs=[['ct','Contrats'],['shop','Catal
 function claimUI(k){const r=G.claimContract(S,k);if(!r)return;cue('contract');flashSel='.d-tabs button.act,.d-bal';
  const y=world.scrollTop+Math.min(170,H*.25);R.burst&&R.burst(W/2,y,'confetti');R.burst&&R.burst(W/2,y,'ring');R.text&&R.text(W/2,y,'+'+lg(r.ing),'#ffe066',true);
  toast('Contrat rempli'+(r.boost?' · tout ×'+r.boost.mul+' pendant '+fmtT(r.boost.sec):''),{ing:r.ing,ic:'clip'});save()}
-function fxUI(){for(const e of G.drainFx()){if(fxV7(e))continue;if(fxV6(e))continue;
+function fxUI(){for(const e of G.drainFx()){if(u80Fx(e))continue;if(fxV7(e))continue;if(fxV6(e))continue;
  if(e.type==='rank'){cue('rankup');pulse($('rk'),'pop');toast('Rang de pilote '+e.rank,{meta:1,k:'rank',ing:e.ing});R.burst&&R.burst(34,world.scrollTop+30,'sparkle')}
  else if(e.type==='ing'&&e.why==='tier'){toast('Record de palier',{k:'ing',ing:e.n})}
  else if(e.type==='achT'){toast('Objectif «'+NB+e.name+NB+'» : palier '+e.tier,{meta:1,ic:'log',boot:1})}
@@ -3632,6 +3636,7 @@ function u7Pres(b){const pv=u7g('presPreview',S.cur)||{},ex=u7g('presExplain',S.
 function u7MxDo(k,act,x,wy){let r=null;try{r=G.mxAct(S,S.cur,k,act||undefined)}catch(e){r=null}
  const ok=!!(r&&r.ok!==false),a=r&&r.act;
  if(ok){if(u7A('mx'))u7au('mx',a==='start'?'capots':Math.random()<.5?'cle':'cliquet');else sndOr(a==='start'?'airtool':'ratchet','tap');try{R.burst&&x!=null&&R.burst(x,wy,'sparkle')}catch(e){}}else snd('error');
+ if(r&&r.txt&&u7f('padState'))r.txt=u7txt(r.txt).replace(' : au hangar, capots ouverts',' : ligne à l\'arrêt');
  if(r&&r.txt){if(x!=null&&R&&R.text)R.text(x,wy-24,u7txt(r.txt),ok?'#ffe0c2':'#ffb3b3',false);else toast(u7txt(r.txt),{ic:'wrench',k:'mx'})}
  lastSheet='';save();return ok}
 function u7StageExtra(kind,i){const b=B();let h='';const a=mxArr(b),k=kind==='r'?i:kind==='s'?MXK:-1,st=a&&k>=0?a[k]:null;
@@ -3642,15 +3647,15 @@ function u7StageExtra(kind,i){const b=B();let h='';const a=mxArr(b),k=kind==='r'
   ${st.bonusTxt?`<div class="sub"><b>${u7q(st.bonusTxt)}</b></div>`:bo>1.001?`<div class="sub"><b>Révisé : ×${dec(bo,2)}</b></div>`:''}
   <div class="sub">${st.benefit?u7q(st.benefit):'Une visite faite à l\'heure rend l\'appareil plus fiable et plus rapide.'}${st.late?' '+u7q(st.late):''}</div>
   ${chk.length?`<div class="sub">Au programme : ${chk.map(esc).join(', ')}.</div>`:st.why?`<div class="sub">${u7q(st.why)}</div>`:''}
-  <div class="sub">Dans le décor : quand la visite est due, touche l'appareil pour l'envoyer au hangar, puis touche-le encore pour aider la mécanicienne.</div>
-  ${can?`<div class="btns"><button class="b gold" data-u7mx="${k}">${act==='speed'||st.inProgress?'Donner un coup de main':'Envoyer au hangar'}</button></div>`:st.inProgress?`<div class="sub"><b>Au hangar, capots ouverts${st.auto?' (chef mécanicien)':''}</b></div>`:act==='wait'||(st.due&&busy)?'<div class="sub">Hangar occupé : une visite à la fois.</div>':''}</div>`;
+  ${u7f('padState')?'':`<div class="sub">Dans le décor : quand la visite est due, touche l'appareil pour l'envoyer au hangar, puis touche-le encore pour aider la mécanicienne.</div>`}
+  ${can?`<div class="btns"><button class="b gold" data-u7mx="${k}">${act==='speed'||st.inProgress?'Donner un coup de main':u7f('padState')?'Lancer la visite':'Envoyer au hangar'}</button></div>`:st.inProgress?`<div class="sub"><b>${u7f('padState')?'À l\'aéroport':'Au hangar'}, capots ouverts${st.auto?' (chef mécanicien)':''}</b></div>`:act==='wait'||(st.due&&busy)?'<div class="sub">Hangar occupé : une visite à la fois.</div>':''}</div>`;
   if(fn('hireMech')&&!b.mech){const mc=mechCost(b);h+=`<div class="card"><b>Chef mécanicien</b><div class="sub">Lance seul les visites dues (un peu plus lentement).</div></div>`+(b.cash>=mc?HOLD('mech','Embaucher le mécanicien · '+eur(mc),'Maintenir pour confirmer','sm'):`<button class="cta sm" disabled>Chef mécanicien<small>Reste ${LV(eur(mc-b.cash))}</small></button>`)}}
  if(kind==='r'){const ns=u7g('nightState',S.cur);
   if(ns&&typeof ns==='object'){h+=`<div class="card"><b>${LI('moon')} Vol de nuit · ${LV(u7q(ns.hhmm||locT(S.cur)))}</b><div class="sub">${u7q(ns.primeTxt||'')}${ns.night?' · active maintenant':' · la nuit venue'}</div>${ns.qual?'':`<div class="sub">${u7q(ns.hint||'')}</div>`}</div>`}
   else{const nk=nkOf(S.cur);if(nk!=null){const bon=Math.round((C.nightBonus||.3)*100),cost=nvgCost(b);
    h+=`<div class="card"><b>${LI('moon')} Vol de nuit</b><div class="sub">${b.nvg?'Équipage qualifié : prime de nuit +'+bon+' %'+(nk>.5?' · active maintenant':''):'Qualifie l\'équipage au vol de nuit : +'+bon+' % sur chaque vol de nuit.'} Heure locale : ${LV(locT(S.cur))}.</div></div>`;
    if(!b.nvg&&fn('buyNight'))h+=S.ing>=cost?HOLD('nvg','Qualifier · '+cost+' lingots','Maintenir pour confirmer','sm'):`<button class="cta sm" disabled>Qualification vol de nuit<small>${cost} lingots · il en manque ${cost-S.ing}</small></button>`}}
-  if(u7f('fleetModels')||u7f('rareFor')||u7f('nameSet'))h+=`<div class="btns"><button class="b" data-u7fleet-open="${i}">${I('heli')} Appareil, immatriculation, surnom</button></div>`}
+  if(u7f('heliItems'))h+=`<div class="btns"><button class="b" data-u80open="${i}">${I('heli')} Hangar : appareil et équipements</button></div>`;else if(u7f('fleetModels')||u7f('rareFor')||u7f('nameSet'))h+=`<div class="btns"><button class="b" data-u7fleet-open="${i}">${I('heli')} Appareil, immatriculation, surnom</button></div>`}
  if(kind==='s'&&!(G.CFG&&G.CFG.noBus)&&u7f('busModels'))h+=`<div class="btns"><button class="b" data-u7bus-open="1">${I('bus')} Changer de véhicule</button></div>`;
  return h}
 
@@ -3669,11 +3674,12 @@ function u7Pick(p,x,sy){const k=u7txt(p.kind),b=B(),i=+p.i,wy=sy+world.scrollTop
 
   const lw=u7g('loadWin',S.cur,i);if(lw&&lw.on&&!(+lw.cd>0)&&u7f('perfectLoad')){let r=null;try{r=G.perfectLoad(S,S.cur,i,Date.now())}catch(e){r=null}
    if(r&&r.ok){u7au('load',r.perfect?'perfect':'porte');try{R.text&&R.text(x,wy-22,r.perfect?'Chargement parfait ×'+dec(+r.mul||1.5,2):'Bien chargé ×'+dec(+r.mul||1.15,2),r.perfect?'#fff3c4':'#e7f5ea',false)}catch(_){}return true}}
-  u7FleetI=i;openSheet('fleet',i);return true}
+  return u80Open(i)}
  case'bus':{if((G.CFG&&G.CFG.noBus)||!b.ms||!u7f('busModels'))return false;openSheet('bus',0);return true}
  case'pres':presTab='ext';openSheet('pres');return true;
  case'crew':case'boss':{if(k==='boss'||p.id==='boss'){openSheet('boss');return true}if(!p.id)return false;openSheet('crewc',String(p.id));return true}
  case'load':{if(!u7f('perfectLoad'))return false;let r=null;try{r=G.perfectLoad(S,S.cur,isFinite(i)?i:0,Date.now())}catch(e){r=null}if(r&&r.ok){u7au('load',r.perfect?'perfect':'porte');try{R.text&&R.text(x,wy-20,r.perfect?'Chargement parfait !':'Bien chargé','#fff3c4',false)}catch(_){}}return true}
+ case'pad':{if(!isFinite(i)||i<0||i>=10)return false;return u80Open(i)}
  case'flying':{if(!isFinite(i)||i<0)return false;return u75FolStart(i)}
  case'acc':{if(!u76AccBtn())return false;if(!holdUsed)doBuy('acc',0);holdUsed=0;return true}
  case'cat':u7Cat();return true;
@@ -3848,8 +3854,8 @@ function u7CrewTop(){let h='';if(u7f('bossSet')){const bs=u7g('boss')||{};h+=`<d
  return h}
 
 // ---------- feuilles v7.1 ----------
-const U7K=['snd','fleet','bus','crewc','boss'];
-function u7Sheet(){if(!sel||!U7K.includes(sel.kind))return'';if(sel.kind==='bus'&&(G.CFG&&G.CFG.noBus)){closeSheet();return''}try{return sel.kind==='snd'?u7SndSheet():sel.kind==='fleet'?u7FleetSheet():sel.kind==='bus'?u7BusSheet():sel.kind==='crewc'?u7CrewCard():u7BossSheet()}catch(e){return DH('Heli Tycoon','')+'<p class="d-nt">Cette page se prépare.</p>'}}
+const U7K=['snd','fleet','bus','crewc','boss','hangar'];
+function u7Sheet(){if(!sel||!U7K.includes(sel.kind))return'';if(sel.kind==='bus'&&(G.CFG&&G.CFG.noBus)){closeSheet();return''}try{return sel.kind==='snd'?u7SndSheet():sel.kind==='fleet'?u7FleetSheet():sel.kind==='hangar'?u80Sheet():sel.kind==='bus'?u7BusSheet():sel.kind==='crewc'?u7CrewCard():u7BossSheet()}catch(e){return DH('Heli Tycoon','')+'<p class="d-nt">Cette page se prépare.</p>'}}
 function u7Post(){if(!sel)return;u7MixPaint();u7Bars();if(U7K.includes(sel.kind)&&typeof ptDraw==='function')ptDraw();if(sel.kind==='crewc'||sel.kind==='boss')u7PvDraw();if(sel.kind==='shop'&&shopTab==='liv')u7AtDraw()}
 // boutons des écrans v7.1 (renvoie true si traité ; la feuille est reconstruite ensuite)
 function u7Click(t,d){
@@ -4310,7 +4316,7 @@ function u76Stack(){const bns=BN_IDS.map(id=>$(id)).filter(Boolean),els=[$('goal
    const cs=getComputedStyle(e);if(cs.display==='none'){u76Push(e,0);continue}
    if(e.id==='toast'&&!e.classList.contains('show'))continue; // la notification qui s'efface garde sa place (pas de saut pendant le fondu)
    const q=e.getBoundingClientRect(),cur=parseFloat((u76D[e.id]||'0 0').split(' ')[1])||0,t0=q.top-cur,t1=q.bottom-cur;
-   if(!push&&a1>WT&&t1+6>a0&&t0-6<a1&&q.right+6>r.x&&q.left-6<r.x+r.w)push=Math.max(0,a1+8-t0);
+   if(!push&&a1>WT&&t1+6>a0&&t0-6<a1&&q.right+6>r.x&&q.left-6<r.x+r.w)push=Math.max(0,Math.max(a1,u80PadB(L,st))+8-t0);
    u76Push(e,push)}}
  // la pile a bougé : « Bases » et « Pales » s'effacent tout de suite si elle passe sur eux
  if(u76Chg){u76Chg=0;try{u75SkyTick();u75WrVis()}catch(_){}}}
@@ -4323,6 +4329,61 @@ function u76GoalAcc(g){{let L0=null;try{L0=G.layout(W,B())}catch(e){}if(L0&&L0.a
  if(k===u76TuK)return;u76TuK=k;const bd=document.body.classList;bd.toggle('u76acc',on);bd.toggle('u76cov',!!a&&!on);u72FitK='';if(!a)return;
  const de=document.documentElement.style,gt=$('goal')?parseFloat(getComputedStyle($('goal')).top)||0:0;
  de.setProperty('--u76gx',Math.round(a.x+a.w+10)+'px');de.setProperty('--u76sy',Math.round(WT+a.y+a.h+13)+'px');de.setProperty('--u76gh',Math.max(44,Math.round(WT+bot+4-gt))+'px')}
+// =====================================================================================================
+// v8.0 · Hangar de la ligne (plot de l'aéroport ou hélico de la ligne) : modèle, état de l'épave à la légende, 12 équipements,
+// entretien ; toasts discrets « Ligne 2 : Prestige ! » ; « En visite · 0:42 » sur une ligne arrêtée. Tout appel nouveau est testé.
+// =====================================================================================================
+const U80ST=['Épave','Rafistolé','Révisé','Repeint','Confort','Prestige','Élite','Légendaire'];
+function u80Lv(i){const b=B();return b&&b.rl?+b.rl[i]||0:0}
+function u80Stage(i){const s=u7g('heliStage',S.cur,i);return s&&typeof s==='object'&&isFinite(+s.st)?s:null}
+function u80Mx(i){const a=mxArr(B());return a&&a[i]?a[i]:null}
+function u80Away(i){const st=u80Mx(i);return!!(st&&st.away)}
+function u80Open(i){i=Math.floor(+i);if(!(i>=0&&i<10))return false;u7FleetI=i;openSheet('hangar',i);return true}
+function u80Sheet(){const i=sel.i,b=B(),lv=u80Lv(i),nm=routeN(S.cur,i);let h=DH('Hangar de la ligne '+(i+1),esc(nm));
+ if(!lv){return h+`<p class="d-nt">Ligne fermée · plot ${i+1} balisé, encore libre.</p>`}
+ const ps=u7arr(u7g('padState',S.cur))[i],fy=ps&&ps.ferry;
+ // état (de l'épave à la légende)
+ const s=u80Stage(i);
+ if(s){const st=Math.max(0,Math.min(7,Math.floor(+s.st))),n=u7txt(s.name)||U80ST[st],nx=s.next&&typeof s.next==='object'?s.next:null;
+  h+=`<div class="u7-c ink u80-st"><div class="u7-row"><div class="f"><small>État de l'appareil · niveau ${LV(fmt(lv))}</small><h4>${u7q(n)}</h4>${s.desc?`<small>${u7q(s.desc)}</small>`:''}</div><span class="u80-pips" aria-label="État ${st+1} sur 8">${[...Array(8).keys()].map(k=>`<i class="${k<=st?'on':''}"></i>`).join('')}</span></div>`+
+  (nx?`${u7Bar('u80st',+s.prog||0)}<small>Prochain état : <b>${u7q(nx.name||U80ST[st+1]||'')}</b> au niveau ${fmt(+nx.lvl||0)}${+nx.lvl>lv?' · encore '+LV(fmt(+nx.lvl-lv))+' niveaux':''}</small>`:`<small>État ultime atteint : appareil légendaire.</small>`)+`</div>`}
+ // modèle (flotte + occasions)
+ if(u7f('fleetModels')){const cur=u7g('fleetFor',S.cur,i)||{},cid=u7txt(cur.id),ms=u7arr(u7g('fleetModels',S.cur,i)),ok=ms.filter(m=>m.ok!==false);
+  h+=DSEC('01','Modèle',cur.n?u7q(cur.n):'')+(fy&&+fy.left>0?`<p class="d-nt">${fy.to==='apt'?'Retour vers l\'aéroport':'En vol vers la ligne'} · ${LV(mmss(+fy.left))}</p>`:'')+u7ModList(ok.filter(m=>!(m.unl===false||m.locked===true)),cid,'u7fleet')+(()=>{const lk=ok.filter(m=>m.unl===false||m.locked===true);return lk.length?`<p class="d-nt">Plus tard : ${lk.map(m=>u7q(m.n||m.id)+(m.lockTxt||m.why?' ('+u7q(u7txt(m.lockTxt||m.why).replace(/^Débloqué : /,''))+')':'')).join(' · ')}</p>`:''})();
+  const okId=new Set(ok.map(m=>u7txt(m.id))),oc=u7arr(u7g('occList',S.cur)).filter(c=>c&&c.i!==i&&okId.has(u7txt(c.model)));
+  if(oc.length&&u7f('occAssign'))h+=`<p class="d-nt">Occasions au hangar de la base :</p>`+oc.map(c=>`<button class="u7-mod" data-u80occ="${u7q(c.uid)}">${u7Thumb(false)}<span class="f"><b>${u7q(c.n)} · ${u7q(c.reg)}</b><small>État ${u7q(c.stateN||c.state||'')} · recettes ${u7q(c.mulTxt||'')}${c.line?' · sur '+u7q(c.line):' · au hangar'}</small></span></button>`).join('')}
+ // équipements
+ const it=u7arr(u7g('heliItems',S.cur,i));
+ if(it.length){const nh=it.filter(x=>x&&x.have).length;
+  h+=DSEC('02','Équipements',nh+' / '+it.length)+it.map(x=>{const id=u7q(x.id),c=+x.cost||0,gold=x.cur==='gold';
+   const pr=u7txt(x.costTxt)||(gold?fmt(c)+NB+(c>1?'lingots':'lingot'):eur(c));
+   const act=x.have?'<span class="u7-tag s">Posé</span>':x.ok?`<button class="l-hb" data-hold="itm:${id}" aria-label="Maintenir : ${u7q(x.name)}, ${esc(pr)}">${HRS}${gold?ingH(c):esc(pr)}</button>`:'';
+   return`<div class="u7-c u80-it${x.have?' on':''}"><div class="u7-row"><div class="f"><b>${u7q(x.name)}</b><small>${u7q(x.desc||'')}${x.have?'':' · recettes '+u7q(u7txt(x.mulTxt||'+4 %').replace(/ /g,NB))}</small>${!x.have&&!x.ok?`<small class="u80-why">${esc(pr)}${x.why?' · '+u7q(x.why):''}</small>`:''}</div>${act}</div></div>`}).join('')}
+ // entretien
+ const m=u80Mx(i);
+ if(m){const act=u7txt(m.act),away=!!m.away||!!m.inProgress,left=+m.left||0;
+  h+=DSEC('03','Entretien',u7q(mxKn(m.kind)));
+  h+=`<div class="u7-c">`+(away?`<b>En visite à l'aéroport · ${LV(mmss(left))}</b><small>La ligne reprend dès le retour de l'appareil.</small>`:`<b>${u7q(m.txt||'')}</b>${u7Bar('u80mx',+m.pct||0)}`)+
+   `${m.bonusTxt?`<small>${u7q(m.bonusTxt)}</small>`:''}${!away&&m.benefit?`<small>${u7q(m.benefit)}</small>`:''}`+
+   (act==='start'?`<div class="u7-row u80-bt"><button class="u7-b h" data-u7mx="${i}">Lancer la visite</button></div>`:act==='speed'?`<div class="u7-row u80-bt"><button class="u7-b g" data-u7mx="${i}">Donner un coup de main</button></div>`:act==='wait'?'<small>Hangar occupé : une visite à la fois.</small>':'')+`</div>`}
+ if(u7f('nameSet'))h+=`<div class="u7-row u80-bt"><button class="u7-b g" data-u7fleet-open="${i}">Immatriculation et surnom</button></div>`;
+ return h}
+function u80Click(t,d){if(d.u80open!==undefined){u80Open(+d.u80open);return'open'}if(d.u80occ){let r=false;try{r=G.occAssign(S,d.u80occ,S.cur,sel.i)}catch(e){}if(r){snd('upgrade');toast('Occasion en service sur '+routeN(S.cur,sel.i),{ic:'heli'});save()}else snd('error');return true}return false}
+function u80Buy(id){if(!sel||sel.kind!=='hangar'||!u7f('buyItem'))return;let r=false;try{r=G.buyItem(S,S.cur,sel.i,id)}catch(e){r=false}
+ if(r&&r.ok!==false){snd('upgrade');save()}else snd('error')}
+// FX moteur : une ligne discrète, jamais de fenêtre
+function u80Fx(e){const t=e&&e.type;if(t!=='stage'&&t!=='item')return false;if(e.bk!=null&&+e.bk!==S.cur){lastSheet='';return true}
+ const i=+e.i||0;lastSheet='';
+ if(t==='stage'){const s=u80Stage(i),n=u7txt(e.name)||(s&&s.name)||U80ST[Math.max(0,Math.min(7,+e.st||0))];toast('Ligne '+(i+1)+' : '+n+' !',{ic:'star',lv:2,pri:2});return true}
+ const x=u7arr(u7g('heliItems',S.cur,i)).find(q=>q&&q.id===e.id),n=u7txt(e.name||(x&&x.name)||'');toast('Ligne '+(i+1)+' · '+(n||'équipement')+' · recettes +4'+NB+'%',{ic:'star',pri:1});return true}
+// v8.0 : bas des plots de l'aéroport à l'écran (la pile du haut qui glisse sous la cabine passe aussi sous les plots) ; 0 sans plots
+function u80PadB(L,st){const ps=L&&L.airport&&Array.isArray(L.airport.pads)?L.airport.pads:null;if(!ps||!ps.length)return 0;let m=0;for(const q of ps)m=Math.max(m,(+q.y||0)+(+q.r||0)+4);return WT+m-st}
+// ligne arrêtée pendant une visite : « En visite · 0:42 » à la place de l'appareil, texte sobre
+function u80AwayDraw(L){const a=mxArr(B());if(!a||!L||!L.rows)return;const sy=world.scrollTop;let on=0;
+ for(const r of L.rows){const m=a[r.i];if(!m||!(m.away||m.stop)||r.locked)continue;const s=u7txt(m.awayTxt)||(m.away?'En visite · '+mmss(+m.left||0):'');if(!s)continue;const y=+r.padY-6-sy;if(y<-20||y>H+20)continue;
+  if(!on){on=1;ctx.save();ctx.font='600 12px system-ui,-apple-system,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'}
+  const x=+r.padX||126;ctx.lineWidth=3;ctx.strokeStyle='rgba(18,26,43,.55)';ctx.strokeText(s,x,y);ctx.fillStyle='#f6efe3';ctx.fillText(s,x,y)}
+ if(on)ctx.restore()}
 // ---------- boucle ----------
 const events=[];let eCur=-1,eLast=0,ema=0,clock=0,lt=performance.now()/1000,acc=0,pAcc=0,shown=0,lastCur=-1;
 function loop(){const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=dt;
@@ -4332,7 +4393,7 @@ function loop(){const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=
  if($('spacer').offsetHeight!==Math.round(L.height))$('spacer').style.height=Math.round(L.height)+'px';
  if(gold){gold.x+=gold.vx*dt;gold.t+=dt;if(gold.t>gold.ttl)gold=null}else{nextG-=dt;if(nextG<=0){const dir=Math.random()<.5?1:-1;gold={x:dir>0?-40:W+40,y:150+Math.random()*80,vx:dir*W/8,t:0,ttl:9,dir};nextG=fn('vipDelay')?+G.vipDelay(S)||90:(60+Math.random()*70)/G.vipRate(S)}}
  ctx.setTransform(DPR,0,0,DPR,0,0);
- if(!u75Frame(t)){if(R)R.draw(ctx,{buyMode:mode,W,H,scrollY:world.scrollTop,S,b,G,L,clock,events,gold:gold?{x:gold.x,y:gold.y,dir:gold.dir}:null});u76AccDraw(L);u75HaloDraw(L,t)}
+ if(!u75Frame(t)){if(R)R.draw(ctx,{buyMode:mode,W,H,scrollY:world.scrollTop,S,b,G,L,clock,events,gold:gold?{x:gold.x,y:gold.y,dir:gold.dir}:null});u76AccDraw(L);u80AwayDraw(L);u75HaloDraw(L,t)}
  u76Stack();
  events.length=0;
  if(lastCur!==S.cur){shown=b.cash;lastCur=S.cur}

@@ -1353,13 +1353,13 @@ function heliSprite(col, tier, s, gold, spin, ty, reg, liv, store) {
 function heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store) {
   ty = HT[ty] ? ty : 'l'; reg = reg || ''; store = store || spr;
   const L = gold ? null : livOf(liv);
-  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin ? 's' : '') + ty + reg + (L ? L.key : '');
+  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin ? 's' : '') + ty + reg + (L ? L.key : '') + (STG.on ? '|G' + STG.st + ',' + STG.it : '');
   let o = store.get(key); if (o) return o;
   const bx = HT[ty].box, ox = bx ? bx[0] : 36, oy = bx ? bx[1] : 19, w = bx ? bx[2] : 64, h = bx ? bx[3] : 36;
   o = mk(w * s, h * s); const c = o.c; c.scale(s, s); c.translate(ox, oy);
   if (gold) col = '#f5c518';
   o.ox = ox * s; o.oy = oy * s; o.s = s; o.g = HT[ty]; o.ty = ty;
-  heliBody(c, col, tier, gold, ty, spin, reg, L); punch(o.cv, 1.12);
+  heliBody(c, col, tier, gold, ty, spin, reg, L); if (STG.on) stageDress(c, HT[ty], STG.st, STG.it, spin); punch(o.cv, 1.12);
   store.set(key, o); return o;
 }
 function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
@@ -4070,7 +4070,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
   LRT[i] = rt;
   if (LRR[i] && !rr && !managed) LLAND[i] = clock; // vol manuel terminé : posé
   LRR[i] = rr ? 1 : 0;
-  if (hold === 2) return 0; // visite en cours sur l'aire : l'appareil y est en atelier, pas de trafic
+  if (hold >= 2) return 0; // visite en cours sur l'aire : l'appareil y est en atelier, pas de trafic
   let nv = 0, homeDust = 0, dstDust = 0, wave = 0, spin = true;
   const T = ROWT; // durée visuelle d'une rotation (route().T, déjà ralentie par le moteur), pour doser le nombre de passagers visibles
   if (ACCM) { for (let q = 0; q < 4; q++) V5[i * 4 + q] = 0; }
@@ -4153,6 +4153,8 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
     const bob = V.air ? Math.sin(clock * 3.1 + V.j * 1.7 + i) * 0.9 : 0;
     ROTOV = spin ? ROTA[i * 4 + (V.j & 3)] + i * 3 + V.j : null; RPMV = V.air ? 1 : V.rpm;
     drawHeli(c, spin ? spS : sp, V.x, V.y + bob, V.dir, V.tilt, spin, clock, i * 3 + V.j); ROTOV = null; RPMV = 1;
+    run8(c, spin ? spS : sp, V.x, V.y + bob, V.dir, V.tilt, V.air, spin, S8.st[i], S8.it[i], clock, i * 3 + V.j, i); // v8 : fumée, LED, halo, traînée, reflets
+    { const ui = since(IFX8[i]); if (ui < 1.3) { mxSweep(c, sp, V.x, V.y + bob, V.dir, ui / 1.3, 1); for (let q = 0; q < 5; q++) { const a = q * 1.26 + ui * 3; c.fillStyle = 'rgba(255,226,140,' + (1 - ui / 1.3).toFixed(3) + ')'; star8(c, V.x + Math.cos(a) * (14 + ui * 14) * sc, V.y + bob - 4 + Math.sin(a) * (8 + ui * 8) * sc, 2.2); } } }
     if (!V.air && V.ph === 0 && V.u < 1) padDress(c, V.x, V.y, sp, sc, Q, row, i, GK, V.u, V.gs, clock, V.cyc);
     else if (V.air && GSL && V.wu < 0) slingFly(c, V, sc, GSL === 'bucket' ? 'fire' : 'cargo', clock, i * 3 + V.j, row.padY + 4);
     if (V.wu >= 0) winchDraw(c, V, sc, V.wu, y + pd.y + 1);
@@ -4219,11 +4221,12 @@ function rowModel(G, S, b, i) {
 function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   const i = row.i, y = row.y, W = o.W;
   const L = b.rl[i], R = G.route(S, b, i, now);
-  const n = R.helis, tier = L >= 400 ? 3 : L >= 100 ? 2 : L >= 25 ? 1 : 0, sc0 = Math.round((0.86 + i * 0.035) * (W < 360 ? 0.86 : 1) * 100) / 100;
+  const n = 1, tier = L >= 400 ? 3 : L >= 100 ? 2 : L >= 25 ? 1 : 0, sc0 = Math.round((0.86 + i * 0.035) * (W < 360 ? 0.86 : 1) * 100) / 100;
   const RM = rowModel(G, S, b, i), ty = RM.ty, reg = RM.reg, sc = Math.round(sc0 * RM.k * 100) / 100;
   const lv = RM.liv || livForRow(G, S, b, i);
   GK = missionKind(G, S, b, i, RM); GKR[i] = GK; GR = (HT[ty].R || 23) * sc + 2; ROWT = R.T > 0.3 ? +R.T : 3.5; RU[i].kind = GK;
-  const sp = heliSprite(HELI_COL[i], tier, sc, false, false, ty, reg, lv), spS = heliSprite(HELI_COL[i], tier, sc, false, true, ty, reg, lv);
+  st8Read(G, S, b, i); const st8 = S8.st[i], it8 = S8.it[i], aw8 = away8(i), tr8 = TR8[i].on; // v8 : état de l'appareil (épave -> légende) et équipements
+  const sp = spr8(HELI_COL[i], sc, false, ty, reg, lv, st8, it8), spS = spr8(HELI_COL[i], sc, true, ty, reg, lv, st8, it8);
   const shP = heliShadow(ty, sc, false), shF = heliShadow(ty, sc, true);
   const running = !!(b.rr[i] || b.mr[i]);
   const padX = row.padX, padY = row.padY, dX = row.destX, dY = y + LY;
@@ -4240,8 +4243,9 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   // carnet technique : appareil en visite (sur l'aire si la ligne n'a qu'un appareil, sinon à l'atelier voisin)
   const mxOn = MX.on[i], mxDn = since(MX.done[i]), onPad = n <= 1;
   let hold = WX.hold[i] || (P2.pause && P2.pause[i]) ? 1 : 0;
-  if (mxOn && onPad) hold = 2;
-  if ((mxOn || mxDn < 1.6) && !onPad) {
+  if (mxOn && onPad && !AIRM) hold = 2;
+  if (AIRM && (aw8 || tr8)) hold = 3; // v8 : appareil à l'aéroport (visite, transfert) ou sous la bâche : rien sur l'aire de la ligne
+  if ((mxOn || mxDn < 1.6) && !onPad && !AIRM) {
     const SP = mxSpot(row, W), msp = heliSprite(HELI_COL[i], tier, SP.s, false, false, ty, reg, lv), mh = heliShadow(ty, SP.s, false), al = mxOn ? 1 : clamp((1.6 - mxDn) / 0.5, 0, 1);
     c.globalAlpha = 0.55 * al; c.drawImage(mh.cv, SP.x - mh.w / 2 - 1, SP.gy - mh.oy - 0.5, mh.w, mh.h); c.globalAlpha = 1;
     if (mxOn) { mxScene(c, msp, SP.x, SP.gy, -1, MX.kind[i], clock, i * 7, 1); const P0 = MPK[i] || (MPK[i] = { kind: 'mx', id: '', i, bk: 0 }); P0.bk = b.k; pkAdd(SP.x - 30 * SP.s, SP.gy - 34 * SP.s, 60 * SP.s, 36 * SP.s, P0); }
@@ -4250,9 +4254,10 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   { const Wd = windRead(G, S, b, now); if (NOTERM) sock2(c, padX - 38, y + 74, 21, Wd.side, WX.hold[i] && (WX.fx === 'gust' || WX.fx === 'gale' || WX.fx === 'willi') ? 1 : Wd.tense, Wd.fore, Wd.gust, clock, i * 1.7, dh('manche') ? ['#2f8f9d', '#f2c230', '#d1495b', '#ffffff'] : ['#ff6a1a', '#ffffff']); }
   const crewWave = traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstMode, dustCol, clock, hold);
   if (hold === 1) holdDress(c, padX, padY - cyOff, sc, clock, i, WX.fx, y);
+  if (tr8 && !aw8) { const T8 = TR8[i]; trDraw8(c, row, i, spr8(HELI_COL[i], sc, false, ty, reg, lv, T8.from, T8.it0), sp, padX, padY - cyOff, clock); const P0 = FPK[i] || (FPK[i] = { kind: 'fleet', id: '', i, bk: 0 }); P0.bk = b.k; P0.i = i; pkAdd(padX - 24 * sc, padY - cyOff - 17 * sc, 46 * sc, 32 * sc, P0); }
   if (!NOTERM && !running && hold !== 2 && CW.cabin[i]) { const PP = CW.cabin[i]; drawFig(c, PP, 'idle', (clock / 3.8 + i * 0.3) % 1, 8, padX + 25, y + 90, PH, -1); crewSeen(PP, padX + 25, y + 90, 1); } // pilote de la ligne, près de son appareil
   if (hold === 2) { mxScene(c, sp, padX, padY, 1, MX.kind[i], clock, i * 7, 1); const P0 = MPK[i] || (MPK[i] = { kind: 'mx', id: '', i, bk: 0 }); P0.bk = b.k; pkAdd(padX - 30 * sc, padY - 34 * sc, 60 * sc, 36 * sc, P0); }
-  else if (onPad && mxDn < 1.2) { mxSweep(c, sp, padX, padY - cyOff, 1, mxDn / 1.1, 1); mxDoneText(i, padX + 24, row.y + 63, 4); }
+  else if (onPad && mxDn < 1.2 && hold !== 3) { mxSweep(c, sp, padX, padY - cyOff, 1, mxDn / 1.1, 1); mxDoneText(i, padX + 24, row.y + 63, 4); }
   // voyageurs qui attendent leur vol (devant les appareils garés) et chariot à bagages
   if (paxNb > 0) { const cs = tintOf(cartSpr(paxNb, i % 4)), k = 0.56; c.drawImage(cs.cv, 19 - cs.ox * k, y + 97.6 - cs.oy * k, cs.w * k, cs.h * k); } // chariot à bagages sur le trottoir, devant l'abri
   rowPaxK[i] = paxK; const nbB = BOARD.i === i ? Math.min(3, paxK) : 0;
@@ -5782,12 +5787,15 @@ function drawInner(c, o) {
   if (heldK >= 0 && clock - heldAt > 30) heldK = -1;
   if (!SNAP) trackState(G, b, Lo);
   mxRead(G, S, b, now, clock); wxRead(G, S, b, now, dt, th); nightRead(G, S, b, now); lqN = 0;
+  if (AIRM) { pads8(Lo0, W); if (PADS8.list.length) AIRG.g.pads = []; } else PADS8.list = []; // v8 : plots de l'aéroport
+  if (!SNAP) { mxs8Read(G, S, b); eng8Read(G, S, b); watch8(G, S, b, Lo, clock); }
 
   // \u00e9v\u00e9nements de la frame
   const ev = o.events;
   if (ev && ev.length) {
     for (let k = 0; k < ev.length; k++) {
       const e = ev[k];
+      if (e && (e.type === 'stage' || e.type === 'item' || e.type === 'ferry')) { fx8(e, clock); continue; }
       if (e.type === 'mx') { const k = +e.k; if (k >= 0 && k < MXN && since(MX.done[k]) > 2 && !MX.on[k]) { MX.done[k] = clock; MX.told[k] = 0; } }
       else if (e.type === 'trip') {
         const row = Lo.rows[e.i]; if (!row) continue;
@@ -5897,6 +5905,7 @@ function drawInner(c, o) {
     const row = rows[r]; if (row.y + row.h < y0 - 40 || row.y > y1 + 40) continue;
     if (!row.locked) { drawRow(c, o, row, G, S, b, P, now, clock, base); if (MX.on[row.i] && row.y + RH > y0 && row.y < y1) MX.vis = 1; }
   }
+  if (AIRM && PADS8.list.length) ferryDraw8(c, G, S, b, Lo, clock); // v8 : vols de transfert aéroport <-> ligne
   // navette (ou, sans minibus, flux de passagers vers l'accueil)
   if (NOTERM) { for (let k = 0; k < RIDE.length; k++) RIDE[k].on = 0; } else if (NOBUS) paxFlow(c, Lo, W, y0, y1, clock, dt); else drawShuttle(c, o, G, S, b, Lo, now, clock);
   if (!NOTERM && y0 < Lo.head + 20) presDecor(c, G, S, b, Lo, clock);
@@ -8956,12 +8965,14 @@ function airDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1) {
     for (let k = 1; k <= 4; k++) c.lineTo(mx + 0.4 + k * 2.4, top + 0.4 + Math.sin(wv - k) * 0.7 * k / 4);
     for (let k = 4; k >= 0; k--) c.lineTo(mx + 0.4 + k * 2.4, top + 5 + Math.sin(wv - k) * 0.7 * k / 4); c.closePath(); c.fill(); }
   // appareils garés (statiques, rotor arrêté, pales amarrées) sur l'aire de stationnement
+  if (PADS8.list.length) padsDraw8(c, G, S, b, Lo, W, th, clock); // v8 : 10 plots numérotés, l'appareil de la ligne s'y pose
   for (let q = 0; q < g.pads.length; q++) { const px = g.pads[q], gy = g.apY + 50 + 4, s = W < 360 ? 0.6 : 0.66, ty = ['l', 't', 'l'][(b.k + q) % 3];
     const sp = heliSprite(['#f3f4f1', '#1f3a5f', '#c8553d'][(b.k + q) % 3], 1, s, false, false, ty, q ? 'F-HAPT' : 'F-HAER', ROWLIV[(b.k * 2 + q) % ROWLIV.length]);
     const sh = heliShadow(ty, s, false); c.globalAlpha = 0.5; c.drawImage(sh.cv, px + 4 - sh.ox, gy + 1 - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
     drawHeli(c, sp, px, gy - 12.5 * s, q ? -1 : 1, 0, false, 0, 0); }
   // manche à air au bord de l'aire, balise rotative en haut de la tour
-  { const Wd = windRead(G, S, b, Date.now()); sock2(c, W - 10, g.apY + 22, 18, Wd.side, Wd.tense, Wd.fore, Wd.gust, clock, 3.3, ['#ff6a1a', '#ffffff']); }
+  if (PADS8.list.length && Lo.airport && Lo.airport.strip && W - g.ax > 110) fuelTruck(c, W - 56, g.apY + 46); // v8 : l'aire libérée garde son avitailleur
+  if (!PADS8.list.length || (Lo.airport && Lo.airport.strip)) { const Wd = windRead(G, S, b, Date.now()); sock2(c, W - 10, g.apY + 22, 18, Wd.side, Wd.tense, Wd.fore, Wd.gust, clock, 3.3, ['#ff6a1a', '#ffffff']); }
   // taxis : arrivent de la gauche, déposent devant l'entrée, repartent (navette électrique sur la plateforme offshore)
   { const per = 9, ph = (clock + 3) % per, n = Math.floor((clock + 3) / per), xs = g.door - 10, fl = Math.round((g.rdY + g.rdB) / 2) + 3;
     let tx = -40; if (ph < 1.6) tx = lerp(-34, xs, sstep(ph / 1.6)); else if (ph < 4.4) tx = xs; else if (ph < 6.2) tx = lerp(xs, -34, sstep((ph - 4.4) / 1.8));
@@ -9001,18 +9012,416 @@ function airNight(c, W, y0, clock) {
   { const f = (clock * 0.5) % 1; glowAt(c, f < 0.5 ? '#ffffff' : '#3fd27a', g.tcx - 5, g.twTop + 2, 10, k * (f % 0.5 < 0.12 ? 0.9 : 0.15)); }
   for (let x = g.apX + 6; x < W - 2; x += 14) { glowAt(c, '#5dff9a', x, g.apY + 1.5, 4, 0.75 * k); glowAt(c, '#5dff9a', x, g.apB - 2, 4, 0.75 * k); }
   for (const px of g.pads) glowAt(c, '#ffe9c0', px, g.apY + 50, 26, 0.18 * k);
+  c.globalCompositeOperation = 'source-over'; padsNight8(c, clock); c.globalCompositeOperation = LIGHT_OP;
   for (const lx of [g.rx1 + 4, Math.round(g.rx1 * 0.3)]) if (lx > g.tx0 + 6 && lx < g.bt.x - 4) { glowAt(c, '#ffd9a0', lx, g.gy - 20, 10, 0.6 * k); glowAt(c, '#ffd9a0', lx, g.gy + 6, 20, 0.22 * k); }
   if (AIRS.tx > -30) { glowAt(c, '#fff4d6', AIRS.tx + 11, AIRS.ty - 3, 6, 0.8 * k); glowAt(c, '#ff3b30', AIRS.tx - 11, AIRS.ty - 3, 3, 0.7 * k); }
   if (AIRS.tx2 > -30) { glowAt(c, '#fff4d6', AIRS.tx2 - 11, AIRS.ty2 - 3, 6, 0.8 * k); }
   c.globalCompositeOperation = 'source-over';
 }
+/* ===================== v8.0 : un hélico par ligne, de l'épave à la légende, équipements, plots de l'aéroport =====================
+   Lu dans le moteur (tous facultatifs, avec repli) : G.heliStage(S, bk, i) -> {st} (repli : niveau de la ligne, seuils 10/25/50/100/200/400/800),
+   G.heliItems(S, bk, i) -> [{id, name, have}] (repli : aucun), airport.pads[k] = {i, x, y, r} (repli : 10 plots calculés à droite de la tour),
+   G.mxState(...)[i].away (repli : visite en cours). FX : 'stage' {bk, i, st}, 'item' {bk, i, id}, 'ferry' {bk, i, from, to}.
+   L'état s'applique au modèle choisi (flotte, occasions) : il change la peinture, la tôle, les vitrages, les feux et la fumée, jamais la silhouette du modèle. */
+const ST8N = ['Épave', 'Rafistolé', 'Révisé', 'Repeint', 'Confort', 'Prestige', 'Élite', 'Légendaire'], ST8L = [0, 10, 25, 50, 100, 200, 400, 800];
+const IT8 = [['paint', /peint|paint/], ['cuir', /cuir|leather|seat|si[eè]ge/], ['tint', /teint|tint/], ['led', /\bled/], ['spot', /projec|spot|search/], ['float', /flott|float/],
+  ['hook', /croch|hook|cargo/], ['winch', /treuil|winch|hoist/], ['glass', /glass|cockpit/], ['fair', /car[eé]n|fair/], ['cam', /cam[eé]ra|camera|gyro/], ['sig', /signat/]];
+const STG = { on: 0, st: 3, it: 0 };
+const S8 = { bk: -1, f: new Int32Array(10).fill(-99), st: new Int8Array(10).fill(-1), it: new Uint16Array(10), seen: new Int8Array(10).fill(-1), seenIt: new Int32Array(10).fill(-1),
+  rl: new Float64Array(10).fill(-1), mdl: [], mx: new Int8Array(10).fill(-1), t0: 0 };
+const TR8 = []; for (let k = 0; k < 10; k++) TR8.push({ on: 0, t0: 0, from: 0, to: 0, it0: 0 });
+const FY8 = []; for (let k = 0; k < 10; k++) FY8.push({ on: 0, t0: 0, kind: '', old: null, dur: 0 });
+const PS8 = []; for (let k = 0; k < 10; k++) PS8.push({ at: 'line', kind: '', f: 0, mx: 0, eng: 0, old: null });
+const IFX8 = new Float32Array(10).fill(-99), TRL8 = []; for (let k = 0; k < 10; k++) TRL8.push([]);
+const ID8 = { paint: 0, leather: 1, tint: 2, led: 3, search: 4, floats: 5, hook: 6, winch: 7, glass: 8, fair: 9, cam: 10, sign: 11 };
+function itBit(e) { if (e && ID8[e.id] != null) return 1 << ID8[e.id]; if (typeof e === 'string' && ID8[e] != null) return 1 << ID8[e]; const s = (String(e && e.id || '') + ' ' + String(e && (e.name || e.n) || '')).toLowerCase(); for (let k = 0; k < IT8.length; k++) if (IT8[k][1].test(s)) return 1 << k; return 0; }
+function st8Of(L) { let s = 0; for (let k = 1; k < 8; k++) if (L >= ST8L[k]) s = k; return s; }
+// état et équipements de la ligne i (lus toutes les ~20 images, mis en cache)
+function st8Read(G, S, b, i) {
+  if (S8.bk !== b.k) { S8.bk = b.k; S8.f.fill(-99); S8.seen.fill(-1); S8.seenIt.fill(-1); S8.rl.fill(-1); S8.mx.fill(-1); S8.mdl.length = 0; for (const t of TR8) t.on = 0; for (const f of FY8) f.on = 0; S8.t0 = nowClock; }
+  if (FRN - S8.f[i] < 20 && FRN >= S8.f[i]) return;
+  S8.f[i] = FRN;
+  let st = -1; const h = gcall(G, 'heliStage', S, b.k, i);
+  if (h && typeof h === 'object' && isFinite(+h.st)) st = clamp(Math.floor(+h.st), 0, 7); else if (typeof h === 'number' && isFinite(h)) st = clamp(Math.floor(h), 0, 7);
+  if (st < 0) st = st8Of(+b.rl[i] || 0);
+  let it = 0; const L = gcall(G, 'heliItems', S, b.k, i);
+  if (Array.isArray(L)) for (const e of L) if (e && e.have) it |= itBit(e);
+  S8.st[i] = st; S8.it[i] = it;
+}
+// livrée et finition propres à l'état (L0 : livrée de la ligne normalisée, col : couleur de la ligne)
+const LV8 = new Map();
+function liv8(st, L0, col) {
+  const a0 = L0 ? L0.a : col, b0 = L0 ? L0.b : '#fbf6ea', c0 = L0 ? L0.c : '#1d2433', k = st + '|' + a0 + b0 + c0 + (L0 ? L0.pat : '');
+  let v = LV8.get(k); if (v) return v;
+  const deep = lum(a0) > 0.7 ? (lum(b0) < 0.6 ? b0 : c0) : a0; // la couleur franche de la livrée
+  if (st === 0) v = { id: 'st0', pat: 'solid', a: mix(mix(a0, '#8a7d6c', 0.72), '#5e4a38', 0.18), b: '#74685a', c: '#5b4f43' };
+  else if (st === 1) v = { id: 'st1', pat: 'solid', a: mix(a0, '#a29b90', 0.5), b: mix(b0, '#a29b90', 0.45), c: '#6e675e' };
+  else if (st === 2) v = { id: 'st2', pat: 'solid', a: '#a7acae', b: '#b9bdbf', c: '#8f9497' };
+  else if (st === 3) v = { id: 'st3', pat: 'solid', a: deep, b: shade(deep, -0.12), c: shade(deep, -0.3) }; // livrée simple neuve : une seule couleur franche
+  else if (st === 4) v = L0 ? Object.assign({}, L0) : { id: 'st4', pat: 'band', a: col, b: '#fbf6ea', c: '#1d2433' }; // la livrée complète de la compagnie
+  else if (st === 5) v = { id: 'st5', pat: 'split', a: deep, b: '#2a2f36', c: '#d9b45a' }; // deux tons : couleur de la ligne sur anthracite, filet or
+  else if (st === 6) v = { id: 'st6', pat: 'swoosh', a: '#f4f2ee', b: deep, c: '#cbb27a' };
+  else v = { id: 'st7', pat: 'swoosh', a: '#f6efdc', b: '#c99a2e', c: '#7a5410' };
+  v.key = '|V' + st + v.a + v.b + v.c + v.pat; LV8.set(k, v); return v;
+}
+const TIER8 = [0, 0, 0, 0, 1, 2, 3, 3];
+// rouille : tache irrégulière (cœur brun sombre, auréole orangée)
+function rust8(c, x, y, r) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(84,38,14,.95)'); g.addColorStop(0.45, 'rgba(150,72,26,.8)'); g.addColorStop(1, 'rgba(170,90,40,0)');
+  c.fillStyle = g; c.beginPath(); c.ellipse(x, y, r, r * 0.75, 0.4, 0, TAU); c.fill();
+}
+function tape8(c, x, y, w, h, a, col) { sv(c); c.translate(x, y); c.rotate(a); c.fillStyle = col || '#c9cdd0'; c.fillRect(-w / 2, -h / 2, w, h); c.strokeStyle = 'rgba(60,64,68,.55)'; c.lineWidth = 0.3; c.strokeRect(-w / 2, -h / 2, w, h); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(-w / 2, -h / 2, w, h * 0.3); rs(c); }
+// habillage de l'état et des équipements, posé sur le fuselage dessiné (coordonnées locales du type, nez vers la droite)
+function stageDress(c, g, st, it, spin) {
+  const R = rng(st * 31 + 7), dr = g.door, cw = g.cowl, w0 = g.win && g.win[0];
+  const skidY = 13, cx0 = g.cross ? g.cross[0] : -5, cx1 = g.cross ? g.cross[1] : 9;
+  if (st === 0) {
+    const fresh = it & 1;
+    sv(c); g.body(c); c.clip();
+    c.fillStyle = vgrad(c, -14, 10, ['rgba(70,50,30,.25)', 'rgba(80,52,26,.35)', 'rgba(46,28,12,.7)']); c.fillRect(-40, -20, 80, 40);
+    if (!fresh) for (let k = 0; k < 11; k++) rust8(c, -15 + R() * 34, -11 + R() * 20, 1.8 + R() * 3.4);
+    c.strokeStyle = 'rgba(110,52,18,.65)'; c.lineWidth = 0.7; c.beginPath(); for (let k = 0; k < 8; k++) { const x = -13 + R() * 30, y = -8 + R() * 6; c.moveTo(x, y); c.lineTo(x + 0.4, y + 5 + R() * 7); } c.stroke();
+    c.strokeStyle = 'rgba(20,14,10,.55)'; c.lineWidth = 0.5; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(-10 + R() * 24, -6 + R() * 12, 1.6 + R(), 0.3, 2.6); c.stroke(); } // bosses
+    rs(c);
+    // porte dépareillée (vert armée délavé) retenue par du fil de fer
+    if (dr) { rr(c, dr[0], dr[1], dr[2], dr[3], 1.2); c.fillStyle = 'rgba(96,112,72,.93)'; c.fill(); c.strokeStyle = 'rgba(30,34,20,.7)'; c.lineWidth = 0.5; c.stroke();
+      rust8(c, dr[0] + dr[2] * 0.7, dr[1] + dr[3] * 0.75, 2.2);
+      c.strokeStyle = '#c9ccd0'; c.lineWidth = 0.45; c.beginPath(); const wx = dr[0] + dr[2], wy = dr[1] + dr[3] * 0.45; c.moveTo(wx - 1.5, wy - 1.5); for (let k = 0; k < 4; k++) c.lineTo(wx + (k & 1 ? 1.6 : -1.6), wy - 1 + k * 0.9); c.stroke(); }
+    // hublot condamné : contreplaqué et ruban
+    if (w0) { rr(c, w0[0], w0[1], w0[2], w0[3], w0[4]); c.fillStyle = '#b48a52'; c.fill(); c.strokeStyle = 'rgba(70,46,20,.7)'; c.lineWidth = 0.35; c.stroke();
+      c.strokeStyle = 'rgba(90,60,30,.5)'; c.beginPath(); for (let k = 1; k < 3; k++) { c.moveTo(w0[0], w0[1] + w0[3] * k / 3); c.lineTo(w0[0] + w0[2], w0[1] + w0[3] * k / 3 + 0.4); } c.stroke();
+      tape8(c, w0[0] + w0[2] / 2, w0[1] + w0[3] / 2, w0[2] * 1.25, 1.1, 0.7, '#9fa4a8'); tape8(c, w0[0] + w0[2] / 2, w0[1] + w0[3] / 2, w0[2] * 1.25, 1.1, -0.7, '#9fa4a8'); }
+    // capot en apprêt rouge oxyde, une tôle bleue rapportée sur la poutre
+    if (cw) { rr(c, cw[0], cw[1], cw[2], cw[3], 1.6); c.fillStyle = '#9a4a30'; c.fill(); rust8(c, cw[0] + cw[2] * 0.3, cw[1] + cw[3] * 0.5, 2.4); }
+    if (g.boom) { const b = g.boom; sv(c); poly(c, b); c.clip(); c.fillStyle = 'rgba(70,50,30,.4)'; c.fillRect(b[2] - 1, b[1] - 3, b[0] - b[2] + 2, 16);
+      c.fillStyle = '#7d98ab'; const x0 = lerp(b[2], b[0], 0.35); c.fillRect(x0, b[1] - 3, 5.5, 16); c.strokeStyle = 'rgba(20,20,20,.5)'; c.lineWidth = 0.3; c.strokeRect(x0, b[1] - 3, 5.5, 16);
+      if (!fresh) { rust8(c, lerp(b[2], b[0], 0.15), (b[3] + b[5]) / 2, 2.2); rust8(c, lerp(b[2], b[0], 0.75), (b[1] + b[7]) / 2, 2.6); } rs(c); }
+    if (g.fin) { sv(c); poly(c, g.fin); c.clip(); rust8(c, g.fin[2] + 1.5, g.fin[3] + 2, 2.6); rs(c); }
+    // pare-brise fendu
+    if (g.ws) { sv(c); g.ws(c); c.clip(); c.fillStyle = 'rgba(120,110,90,.35)'; c.fillRect(-5, -14, 30, 16); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(8, -9); c.lineTo(10, -6); c.lineTo(9.4, -3); c.moveTo(10, -6); c.lineTo(12.6, -5); rs(c); c.stroke(); }
+    if (g.gear === 's') { c.strokeStyle = '#7a4522'; c.lineWidth = 1; c.beginPath(); c.moveTo(-15, 13); c.lineTo(8, 13); c.stroke(); c.fillStyle = '#3b2a1e'; c.fillRect(1, 12.2, 3, 1.6); }
+  } else if (st === 1) {
+    sv(c); g.body(c); c.clip(); c.fillStyle = 'rgba(90,80,64,.16)'; c.fillRect(-40, -20, 80, 40);
+    for (let k = 0; k < 4; k++) rust8(c, -12 + R() * 28, -2 + R() * 9, 1.1 + R() * 1.2);
+    rs(c);
+    if (dr) { rr(c, dr[0], dr[1], dr[2], dr[3], 1.2); c.fillStyle = 'rgba(160,166,168,.95)'; c.fill(); c.strokeStyle = 'rgba(40,44,48,.5)'; c.lineWidth = 0.4; c.stroke(); }
+    tape8(c, -9 + R() * 3, -3, 6, 2.4, 0.2, '#cfd3d6'); tape8(c, 8, 4.5, 5, 2.2, -0.35, '#cfd3d6'); tape8(c, 2, -9.5, 4.2, 2, 0.1, '#cfd3d6');
+    if (g.boom) { const b = g.boom; tape8(c, lerp(b[2], b[0], 0.5), (b[1] + b[7]) / 2, 5, 2.6, 0.05, '#cfd3d6'); }
+    if (w0) { c.strokeStyle = 'rgba(210,214,216,.95)'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(w0[0], w0[1]); c.lineTo(w0[0] + w0[2], w0[1] + w0[3]); c.stroke(); }
+    if (cw) { rr(c, cw[0] + cw[2] * 0.45, cw[1], cw[2] * 0.55, cw[3], 1.4); c.fillStyle = '#b4532f'; c.fill(); }
+  } else if (st === 2) {
+    sv(c); g.body(c); c.clip(); c.fillStyle = 'rgba(160,165,168,.28)'; c.fillRect(-40, -20, 80, 40); // apprêt mat
+    for (const p of [[-8, -2, 3], [6, 3, 2.6], [12, -4, 2]]) { circ(c, p[0], p[1], p[2]); c.fillStyle = '#c9cdcf'; c.fill(); c.fillStyle = '#6c7378'; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; c.fillRect(p[0] + Math.cos(a) * (p[2] - 0.5) - 0.2, p[1] + Math.sin(a) * (p[2] - 0.5) - 0.2, 0.4, 0.4); } }
+    rs(c);
+    if (cw) { rr(c, cw[0], cw[1], cw[2], cw[3], 1.6); c.fillStyle = 'rgba(190,196,200,.6)'; c.fill(); }
+    // flamme « remove before flight » au tube de Pitot
+    c.fillStyle = '#d3262e'; c.beginPath(); c.moveTo(15, 2.5); c.lineTo(17.2, 6.2); c.lineTo(15.8, 6.6); c.lineTo(14, 3); c.closePath(); c.fill();
+  } else if (st === 4) {
+    if (g.gear === 's') { c.fillStyle = lgrad(c, 0, 10, 0, 12, '#ffffff', '#8d969d'); rr(c, cx0 - 3.4, 10.2, 5, 1.3, 0.5); c.fill(); c.fillStyle = 'rgba(255,255,255,.95)'; c.fillRect(cx0 - 3, 10.3, 4, 0.35); } // marchepied chromé
+  } else if (st >= 5) {
+    if (cw) { // carénage moteur peint, filet doré
+      c.beginPath(); c.moveTo(cw[0] - 2, cw[1] + cw[3] + 0.6); c.bezierCurveTo(cw[0] - 1, cw[1] - 1.6, cw[0] + cw[2] + 1, cw[1] - 2, cw[0] + cw[2] + 4, cw[1] + cw[3] + 0.6); c.closePath();
+      c.fillStyle = vgrad(c, cw[1] - 2, cw[1] + cw[3], st === 7 ? ['#fff8e6', '#e9dcc0', '#b9a47a'] : st === 6 ? ['#ffffff', '#e6e8ec', '#a9b0b8'] : ['#ffffff', '#e8e4dc', '#a8a296']); c.fill();
+      c.strokeStyle = st === 7 ? '#c99a2e' : '#d9b45a'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(cw[0] - 1, cw[1] + cw[3] - 0.3); c.lineTo(cw[0] + cw[2] + 3, cw[1] + cw[3] - 0.3); c.stroke();
+      if (st >= 6) { // bimoteur moderne : deux entrées d'air, deux tuyères
+        c.fillStyle = '#20262b'; rr(c, cw[0] + cw[2] - 4, cw[1] + 0.2, 2.6, 1.6, 0.5); c.fill(); rr(c, cw[0] + cw[2] - 8, cw[1] + 0.4, 2.6, 1.5, 0.5); c.fill();
+        ell(c, g.ex + 3.4, g.ey + 0.4, 1.2, 1.4); c.fillStyle = '#3a3532'; c.fill(); ell(c, g.ex + 3.2, g.ey + 0.4, 0.6, 0.9); c.fillStyle = '#0e0d0c'; c.fill(); }
+    }
+    // feux LED de série : barrette blanche sous le nez, feu de queue
+    c.fillStyle = '#eaf6ff'; rr(c, 12, 6.6, 3.4, 0.8, 0.4); c.fill();
+    if (st >= 6) { sv(c); g.body(c); c.clip(); c.globalCompositeOperation = 'source-atop'; // peinture nacrée : reflets rose et bleu
+      const pg = c.createLinearGradient(-16, -12, 18, 10); pg.addColorStop(0, 'rgba(255,190,220,.22)'); pg.addColorStop(0.45, 'rgba(255,255,255,0)'); pg.addColorStop(0.7, 'rgba(150,210,255,.25)'); pg.addColorStop(1, 'rgba(255,230,180,.2)');
+      c.fillStyle = pg; c.fillRect(-40, -20, 80, 40); rs(c);
+      ell(c, 3, -8.8, 13, 1.2); c.fillStyle = 'rgba(255,255,255,.75)'; c.fill(); ell(c, 4, 1.5, 10, 0.6); c.fillStyle = 'rgba(255,255,255,.45)'; c.fill(); }
+    if (st === 7) { // or et ivoire : patins dorés, cadres de vitrage dorés, étoile sur la dérive
+      if (g.gear === 's') { c.strokeStyle = '#d8a920'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-15, 13); c.lineTo(15, 13); c.quadraticCurveTo(19, 13, 20, 9.6); c.stroke(); c.strokeStyle = '#fff0a8'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(-14, 12.6); c.lineTo(15, 12.6); c.stroke(); }
+      if (g.win) for (const wv of g.win) { rr(c, wv[0], wv[1], wv[2], wv[3], wv[4]); c.strokeStyle = '#e2b84a'; c.lineWidth = 0.6; c.stroke(); }
+      if (g.ws) { g.ws(c); c.strokeStyle = '#e2b84a'; c.lineWidth = 0.6; c.stroke(); }
+      if (g.fin) { const fx = (g.fin[0] + g.fin[2] + g.fin[4] + g.fin[6]) / 4, fy = (g.fin[1] + g.fin[3] + g.fin[5] + g.fin[7]) / 4; c.fillStyle = '#ffd84d'; star8(c, fx, fy - 1, 2.4); }
+    }
+  }
+  // ---------- équipements ----------
+  if (it & 1 && st >= 3) { sv(c); g.body(c); c.clip(); ell(c, 1, -6.2, 12, 0.9); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill(); ell(c, 6, 5.4, 9, 0.5); c.fillStyle = 'rgba(255,255,255,.4)'; c.fill(); rs(c); } // vernis brillant
+  if (it & 1 && st < 3) { sv(c); g.body(c); c.clip(); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(-40, -20, 80, 40); ell(c, 1, -6.2, 12, 0.9); c.fillStyle = 'rgba(255,255,255,.5)'; c.fill(); rs(c); }
+  if (it & 2 && g.win) for (const wv of g.win) { sv(c); rr(c, wv[0], wv[1], wv[2], wv[3], wv[4]); c.clip(); c.fillStyle = '#9a5a2a'; for (let x = wv[0] + 0.6; x < wv[0] + wv[2] - 1; x += 2.6) { rr(c, x, wv[1] + wv[3] * 0.38, 1.9, wv[3] * 0.7, 0.7); c.fill(); } c.fillStyle = '#c98a4e'; for (let x = wv[0] + 0.6; x < wv[0] + wv[2] - 1; x += 2.6) c.fillRect(x + 0.3, wv[1] + wv[3] * 0.42, 0.5, wv[3] * 0.4); rs(c); } // sièges cuir
+  if ((it & 4 || st === 4) && !(st === 0 && !(it & 4))) { const tint = it & 4 ? 'rgba(14,12,10,.78)' : 'rgba(92,58,22,.62)'; // vitres teintées (fumé) ; état Confort : vitrage solaire bleuté
+    const cover = fn => { sv(c); fn(); c.clip(); c.fillStyle = tint; c.fillRect(-40, -20, 80, 40); c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.moveTo(-30, -14); c.lineTo(-27, -14); c.lineTo(-33, 4); c.lineTo(-36, 4); c.fill(); rs(c); };
+    if (g.ws) cover(() => g.ws(c)); if (g.win) for (const wv of g.win) { if (st === 0 && wv === w0) continue; cover(() => rr(c, wv[0], wv[1], wv[2], wv[3], wv[4])); } }
+  if (it & 256 && g.ws) { sv(c); g.ws(c); c.clip(); c.fillStyle = '#0d1a24'; c.fillRect(8, -3.6, 8, 3); c.fillStyle = '#39e0c8'; c.fillRect(8.6, -3.2, 2.4, 1.8); c.fillStyle = '#5fb4ff'; c.fillRect(11.4, -3.2, 2.4, 1.8); c.fillStyle = '#ffcf5a'; c.fillRect(14.2, -3.2, 1.4, 1.8); rs(c); } // glass cockpit
+  if (it & 8) { c.fillStyle = '#e8fbff'; for (let x = -10; x < 14; x += 3) { circ(c, x, 8.4, 0.45); c.fill(); } c.fillStyle = '#8fd8ff'; rr(c, 12.4, 5.6, 3, 0.7, 0.3); c.fill(); } // feux LED
+  if (it & 16) { c.fillStyle = '#3a4248'; rr(c, 7, 8.3, 4.2, 2.2, 0.8); c.fill(); c.fillStyle = '#fffbe0'; circ(c, 11.4, 9.4, 1.2); c.fill(); c.strokeStyle = '#1b2025'; c.lineWidth = 0.35; c.stroke(); } // projecteur de recherche
+  if (it & 32 && g.gear === 's') { rr(c, -14, 10.6, 30, 2.1, 1); c.fillStyle = vgrad(c, 10.6, 12.7, ['#f6e27a', '#d9b62c', '#9e8220']); c.fill(); c.fillStyle = '#d3262e'; rr(c, -9, 10.2, 2.6, 1.4, 0.5); c.fill(); c.strokeStyle = 'rgba(60,50,10,.5)'; c.lineWidth = 0.3; c.beginPath(); for (let x = -10; x < 14; x += 5) { c.moveTo(x, 10.7); c.lineTo(x, 12.6); } c.stroke(); } // flotteurs repliés
+  if (it & 64) { c.strokeStyle = '#3a4248'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-1, 8.4); c.lineTo(-1, 10.4); c.stroke(); c.fillStyle = '#f2c230'; rr(c, -2.6, 10, 3.2, 1.8, 0.5); c.fill(); c.strokeStyle = '#1b2025'; c.lineWidth = 0.5; c.beginPath(); c.arc(-1, 12.4, 0.9, 0, PI); c.stroke(); } // crochet de charge
+  if (it & 128) { c.fillStyle = '#4a535a'; rr(c, -6, -13.8, 9.5, 2.2, 0.8); c.fill(); c.fillStyle = '#ff6a1a'; c.fillRect(-6, -13, 9.5, 0.6); c.fillStyle = '#2b3238'; c.fillRect(2.6, -12.6, 2.6, 1.2); c.strokeStyle = '#2b3238'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(4.6, -11.4); c.lineTo(4.6, -9.2); c.stroke(); c.fillStyle = '#ffb300'; c.fillRect(4, -9.4, 1.2, 1); } // treuil
+  if (it & 512) { if (g.gear === 's') { c.fillStyle = vgrad(c, 7, 13, ['#e8eaec', '#9aa3aa']); for (const x of [cx0, cx1]) { c.beginPath(); c.moveTo(x - 1.6, 7.6); c.quadraticCurveTo(x + 0.4, 9, x - 0.2, 13); c.lineTo(x - 2.6, 13); c.quadraticCurveTo(x - 2.6, 9.5, x - 1.6, 7.6); c.fill(); } rr(c, 14, 11.4, 6.4, 2.2, 1.1); c.fill(); }
+    else if (g.wh) for (const wv of g.wh) { ell(c, wv[0], wv[1] - 0.4, wv[2] * 1.6, wv[2] * 1.05); c.fillStyle = vgrad(c, wv[1] - wv[2], wv[1] + wv[2], ['#f2f4f5', '#9aa3aa']); c.fill(); } } // carénages
+  if (it & 1024) { c.strokeStyle = '#3a4248'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(14.4, 6.6); c.lineTo(15, 8); c.stroke(); circ(c, 15.4, 10, 2.4); c.fillStyle = lgrad(c, 13, 8, 18, 12, '#f4f6f8', '#7d878f'); c.fill(); circ(c, 16.8, 10, 1.1); c.fillStyle = '#16202a'; c.fill(); c.fillStyle = 'rgba(140,200,255,.9)'; circ(c, 17.1, 9.7, 0.35); c.fill(); } // caméra
+  if (it & 2048) { c.strokeStyle = '#d8a920'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-28, -3); c.bezierCurveTo(-12, -1, 0, 7, 17, 0); c.stroke(); c.strokeStyle = '#fff0a8'; c.lineWidth = 0.25; c.stroke(); // livrée signature : filet doré et étoile de dérive
+    if (g.fin) { const fx = (g.fin[0] + g.fin[2] + g.fin[4] + g.fin[6]) / 4, fy = (g.fin[1] + g.fin[3] + g.fin[5] + g.fin[7]) / 4; c.fillStyle = '#ffd84d'; star8(c, fx, fy + 1.2, 1.8); } }
+}
+// sprite de la ligne pour un état donné (st, it) : passe par le cache des sprites (clé étendue)
+function spr8(col, s, spin, ty, reg, liv, st, it, store) {
+  const o0 = STG.on, s0 = STG.st, i0 = STG.it; STG.on = 1; STG.st = st; STG.it = it;
+  const L = liv8(st, livOf(liv) || null, col);
+  const o = heliSprite(col, TIER8[st], s, false, spin, ty, reg, L, store);
+  STG.on = o0; STG.st = s0; STG.it = i0; return o;
+}
+// effets vivants de l'état autour de l'appareil (coordonnées monde)
+function star8(c, x, y, r) { star(c, x, y, r, r * 0.45, 0); c.fill(); }
+const P8 = { x: 0, y: 0 };
+function lp8(sp, x, y, dir, tilt, lx, ly) { const th = dir < 0 ? -tilt : tilt, ca = Math.cos(th), sa = Math.sin(th), s = sp.s; P8.x = x + (lx * s * dir) * ca - ly * s * sa; P8.y = y + (lx * s * dir) * sa + ly * s * ca; return P8; }
+function run8(c, sp, x, y, dir, tilt, air, spin, st, it, clock, seed, i) {
+  const g = sp.g, s = sp.s; if (!g) return;
+  if (st <= 1 && (spin || st === 0)) { // fumée : noire et grasse pour l'épave, grise pour le rafistolé
+    const n = st === 0 ? (spin ? 7 : 2) : 3, P = lp8(sp, x, y, dir, tilt, g.ex - 1, g.ey), ex = P.x, ey = P.y;
+    for (let q = 0; q < n; q++) { const ph = ((clock * (spin ? 0.9 : 0.35)) + q / n + seed * 0.17) % 1, r = (1.6 + ph * (st === 0 ? 7 : 4.5)) * Math.max(0.6, s);
+      c.globalAlpha = (st === 0 ? 0.62 : 0.32) * (1 - ph) * (spin ? 1 : 0.6); c.fillStyle = st === 0 ? (q & 1 ? '#1d1a18' : '#2c2724') : '#8b8784';
+      circ(c, ex - dir * ph * (air ? 26 : 10) * s + Math.sin(clock * 3 + q) * 1.5, ey - ph * (air ? 6 : 16) * s, r); c.fill(); }
+    c.globalAlpha = 1;
+    if (st === 0 && spin && (clock * 2.3 + seed) % 1 < 0.08) { const P2 = lp8(sp, x, y, dir, tilt, g.ex + 2, g.ey + 1); c.fillStyle = '#ffb347'; circ(c, P2.x, P2.y, 0.9 * s + 0.5); c.fill(); } // raté d'allumage
+  }
+  if ((st >= 5 || it & 8) && (clock * 1.6 + seed * 0.3) % 1 < 0.5) { // feux LED (blanc froid, nets)
+    const P = lp8(sp, x, y, dir, tilt, 14, 7); glowAt(c, '#cfefff', P.x, P.y, 4 + 3 * NK, 0.75); }
+  if (it & 16 && air && NK > 0.15) { const P = lp8(sp, x, y, dir, tilt, 11, 9.4); c.globalCompositeOperation = LIGHT_OP; const gr = c.createLinearGradient(P.x, P.y, P.x + dir * 18, P.y + 40); gr.addColorStop(0, 'rgba(255,248,210,' + (0.45 * NK).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,248,210,0)'); c.fillStyle = gr; poly(c, [P.x, P.y, P.x + dir * 4, P.y + 44, P.x + dir * 30, P.y + 40]); c.fill(); c.globalCompositeOperation = 'source-over'; }
+  if (st === 7) { // halo doré au posé, traînée de lumière en vol, paillettes
+    if (!air) { const gy = y + 13 * s; c.globalCompositeOperation = LIGHT_OP; const k = 0.55 + 0.15 * Math.sin(clock * 2.2 + seed); const gr = c.createRadialGradient(x + 2 * s, gy, 0, x + 2 * s, gy, 30 * s); gr.addColorStop(0, 'rgba(255,214,110,' + (0.55 * k).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,200,90,0)'); c.fillStyle = gr; ell(c, x + 2 * s, gy, 30 * s, 8 * s); c.fill(); c.globalCompositeOperation = 'source-over'; }
+    const T = TRL8[i & 15] || (TRL8[i & 15] = []);
+    if (air) { const P = lp8(sp, x, y, dir, tilt, g.boom ? g.boom[2] + 3 : -26, -3); T.push(P.x, P.y, clock); }
+    while (T.length && clock - T[2] > 0.7) T.splice(0, 3);
+    if (T.length >= 6) { c.lineCap = 'round'; for (let q = 3; q < T.length; q += 3) { const a = 1 - (clock - T[q + 2]) / 0.7; if (a <= 0) continue; c.strokeStyle = 'rgba(255,220,130,' + (0.5 * a).toFixed(3) + ')'; c.lineWidth = 2.2 * a * s + 0.4; c.beginPath(); c.moveTo(T[q - 3], T[q - 2]); c.lineTo(T[q], T[q + 1]); c.stroke(); } }
+    for (let q = 0; q < 3; q++) { const ph = (clock * 0.7 + q / 3 + seed * 0.11) % 1; if (ph > 0.25) continue; const P = lp8(sp, x, y, dir, tilt, -12 + q * 11, -10 + q * 5); c.fillStyle = 'rgba(255,240,190,' + (1 - ph * 4).toFixed(3) + ')'; star8(c, P.x, P.y, 1.6 + 1.4 * (1 - ph * 4)); }
+  }
+  if (st >= 6 && !tilt) { const u = ((clock + seed * 0.7) % (st === 7 ? 3.2 : 4.4)) / 1.1; if (u < 1) mxSweep(c, sp, x, y - 0 * s, dir, u, st === 7 ? 0.9 : 0.7); } // reflet qui balaie la carrosserie
+}
+// ---------- plots de l'aéroport ----------
+const PADS8 = { k: '', list: [] };
+function pads8(Lo, W) {
+  const a = Lo && Lo.airport, g = AIRG.g; if (!a || !g) { PADS8.list = []; return PADS8.list; }
+  if (Array.isArray(a.pads) && a.pads.length) {
+    const k = 'e' + a.pads.map(p => p && (p.x | 0) + ',' + (p.y | 0) + ',' + (p.r | 0)).join(';'); if (k === PADS8.k) return PADS8.list;
+    PADS8.k = k; PADS8.list = a.pads.map((p, q) => p && isFinite(+p.x) && isFinite(+p.y) ? { i: isFinite(+p.i) ? +p.i : q, x: +p.x, y: +p.y, r: +p.r > 4 ? +p.r : 14, eng: 1 } : null).filter(Boolean); return PADS8.list;
+  }
+  const k = 'f' + W + '|' + g.Y + '|' + g.bot + '|' + g.ax; if (k === PADS8.k) return PADS8.list;
+  // repli : 2 colonnes de 5, à droite de la tour, sous la bande du ciel (≥ 8 px sous « Bases »)
+  const x0 = g.ax + 34, x1 = W - 4, y0 = Math.max(g.Y + 6, 90), y1 = g.bot - 3, nc = 2, nr = 5, cw = (x1 - x0) / nc, ch = (y1 - y0) / nr, r = Math.max(9, Math.min(cw * 0.5 - 3, ch * 0.5 - 1, 20)), L = [];
+  for (let q = 0; q < 10; q++) { const cx = q % nc, cy = Math.floor(q / nc); L.push({ i: q, x: Math.round(x0 + cw * (cx + 0.5)), y: Math.round(y0 + ch * (cy + 0.5)), r }); }
+  PADS8.k = k; PADS8.list = L; return L;
+}
+function padOf8(i) { const L = PADS8.list; for (let q = 0; q < L.length; q++) if (L[q].i === i) return L[q]; return null; }
+// calque statique des plots (béton, cercle, numéro peint)
+function padLayer8(th, W, L, T, onStrip) {
+  if (!L.length) return null;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of L) { x0 = Math.min(x0, p.x - p.r - 6); y0 = Math.min(y0, p.y - p.r * 0.55 - 6); x1 = Math.max(x1, p.x + p.r + 6); y1 = Math.max(y1, p.y + p.r * 0.55 + 6); }
+  x0 = Math.max(0, Math.floor(x0)); x1 = Math.min(W, Math.ceil(x1)); y0 = Math.floor(y0); y1 = Math.ceil(y1);
+  const o = a76('pad8|' + (onStrip ? 's' : '') + th + '|' + W + '|' + L.map(p => p.x + ',' + p.y + ',' + p.r).join(';'), x1 - x0, y1 - y0, (c) => {
+    c.translate(-x0, -y0);
+    const ap = (T && T.apron) || '#b9b3a8';
+    if (!onStrip) { c.fillStyle = 'rgba(30,22,40,.16)'; rr(c, x0 + 1, y0 + 2, x1 - x0, y1 - y0, 5); c.fill();
+    c.fillStyle = vgrad(c, y0, y1, [shade(ap, 0.1), ap, shade(ap, -0.1)]); rr(c, x0, y0, x1 - x0, y1 - y0, 5); c.fill();
+    texture(c, 0.1, () => c.rect(x0, y0, x1 - x0, y1 - y0), x0, y0, x1 - x0, y1 - y0);
+    c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 0.6; c.beginPath(); for (let y = y0 + 10; y < y1; y += 14) { c.moveTo(x0, y); c.lineTo(x1, y); } c.stroke(); }
+    for (const p of L) {
+      const rx = p.r + 2, ry = (p.r + 2) * 0.52;
+      ell(c, p.x, p.y, rx, ry); c.fillStyle = 'rgba(40,44,50,.22)'; c.fill();
+      ell(c, p.x, p.y, rx, ry); c.strokeStyle = th === 'north' ? '#f2c230' : '#f4f2ec'; c.lineWidth = 1.4; c.stroke();
+      ell(c, p.x, p.y, rx - 2.2, ry - 1.2); c.strokeStyle = '#f2c230'; c.lineWidth = 0.6; c.stroke();
+      c.fillStyle = '#2b3036'; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; circ(c, p.x + Math.cos(a) * (rx + 1.6), p.y + Math.sin(a) * (ry + 1), 0.8); c.fill(); }
+    }
+  });
+  o.x0 = x0; o.y0 = y0; return o;
+}
+// numéro du plot (peint au sol, aplati) : 1–10
+function padNum8(c, p, col, a) { c.globalAlpha = a; c.fillStyle = col; c.font = '800 ' + Math.round(clamp(p.r * 0.95, 9, 16)) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; sv(c); c.translate(p.x, p.y + 0.5); c.scale(1, 0.62); c.fillText(String(p.i + 1), 0, 0); rs(c); c.globalAlpha = 1; }
+function pscale8(p) { return Math.round(clamp(p.r / 26, 0.34, 0.62) * 100) / 100; }
+const PPK8 = [];
+// bande des plots (airport.strip du moteur) : béton, joints, ligne de roulage, bord vers la 1re ligne
+function stripLayer8(th, W, st, T) {
+  return a76('strip8|' + th + '|' + W + '|' + st.y + '|' + st.h, W, st.h, (c) => {
+    const ap = (T && T.apron) || '#b9b3a8', h = st.h;
+    if (th === 'north') { c.fillStyle = '#4b555e'; c.fillRect(0, 0, W, h); c.fillStyle = 'rgba(20,26,32,.3)'; for (let x = 0; x < W; x += 4) c.fillRect(x, 0, 0.6, h); }
+    else { c.fillStyle = vgrad(c, 0, h, [shade(ap, 0.06), ap, shade(ap, -0.1)]); c.fillRect(0, 0, W, h); texture(c, 0.12, () => c.rect(0, 0, W, h), 0, 0, W, h); }
+    c.fillStyle = 'rgba(30,22,40,.2)'; c.fillRect(0, 0, W, 3); c.fillStyle = 'rgba(255,255,255,.08)'; for (let x = 18; x < W; x += 36) c.fillRect(x, 0, 0.6, h); c.fillRect(0, h * 0.5, W, 0.6);
+    c.fillStyle = '#f2c230'; c.fillRect(0, h * 0.5 - 0.8, W, 1.4); // ligne de roulage jaune entre les deux rangées
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, h - 4, W, 4); c.fillStyle = shade(ap, -0.25); c.fillRect(0, h - 1.5, W, 1.5);
+    c.fillStyle = '#2b3036'; for (let x = 8; x < W; x += 22) { circ(c, x, 4.5, 1.1); c.fill(); circ(c, x + 11, h - 6, 1.1); c.fill(); }
+  });
+}
+function padsDraw8(c, G, S, b, Lo, W, th, clock) {
+  const L = PADS8.list; if (!L.length) return;
+  const T = TH78[th] || TH78.sea, a = Lo.airport, bt = a && a.acc && a.acc.btn, strip = a && a.strip && okR(a.strip) ? a.strip : null;
+  if (strip) { const sl = stripLayer8(th, W, strip, T); c.drawImage(tintOf(sl).cv, 0, strip.y, sl.w, sl.h); }
+  const lay = padLayer8(th, W, L, T, !!strip); if (lay) c.drawImage(tintOf(lay).cv, lay.x0, lay.y0, lay.w, lay.h);
+  sv(c); c.beginPath(); c.rect(0, 0, W, 4000); if (bt && okR(bt)) c.rect(bt.x - 3, 0, bt.w + 6, bt.y + bt.h + 3); c.clip('evenodd'); // rien sur la cabine de l'aérogare
+  for (const p of L) {
+    const i = p.i, open = !!(b.rl && b.rl[i] > 0), Q = PS8[i];
+    padNum8(c, p, open ? '#ffffff' : 'rgba(255,255,255,.6)', open ? 0.95 : 0.75);
+    if (!open) { c.fillStyle = '#ff6a1a'; for (const ox of [-p.r * 0.85, p.r * 0.85]) { poly(c, [p.x + ox - 2, p.y + 2, p.x + ox + 2, p.y + 2, p.x + ox, p.y - 4]); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(p.x + ox - 0.9, p.y - 1.4, 1.8, 0.8); c.fillStyle = '#ff6a1a'; } }
+    let occ = 0, swap = 0;
+    if (open && Q.at === 'apt') occ = 1;
+    else if (open && Q.at === 'ferry' && Q.kind === 'swap' && Q.f >= 0.42 && Q.f < 0.58) { occ = 1; swap = (Q.f - 0.42) / 0.16; }
+    if (occ) {
+      const RM = rowModel(G, S, b, i), lv = RM.liv || livForRow(G, S, b, i), M = swap && swap < 0.5 && Q.old ? Q.old : { ty: RM.ty, k: RM.k, reg: RM.reg, liv: lv };
+      st8Read(G, S, b, i);
+      const sp = spr8(HELI_COL[i], Math.round(pscale8(p) * M.k * 100) / 100, false, M.ty, M.reg, M.liv, S8.st[i], S8.it[i]);
+      const gy = p.y + 2, sh = heliShadow(sp.ty || M.ty, sp.s, false); c.globalAlpha = 0.5; c.drawImage(sh.cv, p.x + 3 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
+      if (Q.mx && !swap) mxScene(c, sp, p.x, gy, -1, MX.kind[i] || '', clock, i * 7, 1);
+      else { drawHeli(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, false, clock, i); run8(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, 0, false, S8.st[i], S8.it[i], clock, i, i);
+        if (swap) { const k = 1 - Math.abs(swap - 0.5) * 2; c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#fff4d0', p.x, gy - 6, 22 * k + 2, 0.9 * k); c.globalCompositeOperation = 'source-over'; } }
+    }
+    const P0 = PPK8[i] || (PPK8[i] = { kind: 'pad', id: '', i, bk: 0 }); P0.bk = b.k; P0.i = i;
+    pkAdd(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2, P0);
+  }
+  rs(c);
+}
+function padsNight8(c, clock) {
+  const L = PADS8.list, k = NK; if (!L.length || k <= 0.03) return;
+  c.globalCompositeOperation = LIGHT_OP;
+  for (const p of L) { const on = lastB8 && lastB8.rl && lastB8.rl[p.i] > 0; for (let q = 0; q < 6; q++) { const a = q / 6 * TAU; glowAt(c, on ? '#5d9bff' : '#ffb347', p.x + Math.cos(a) * (p.r + 1.6), p.y + Math.sin(a) * (p.r * 0.5 + 1), 3.2, (on ? 0.8 : 0.45) * k); } glowAt(c, '#ffe9c0', p.x, p.y, p.r * 1.4, 0.12 * k); }
+  c.globalCompositeOperation = 'source-over';
+}
+let lastB8 = null;
+// ---------- suivi des changements : état (séquence « waouh »), équipements, visite (aller-retour à l'aéroport), modèle (échange), ouverture ----------
+function watch8(G, S, b, Lo, clock) {
+  lastB8 = b;
+  const warm = clock - S8.t0 > 1.2;
+  for (const row of Lo.rows) {
+    const i = row.i; if (i >= 10) continue;
+    st8Read(G, S, b, i);
+    const open = b.rl[i] > 0, st = S8.st[i], it = S8.it[i];
+    // état
+    if (S8.seen[i] >= 0 && open && st !== S8.seen[i]) { if (warm && st > S8.seen[i]) startTr8(i, S8.seen[i], st, S8.seenIt[i] < 0 ? it : S8.seenIt[i], clock, row); else TR8[i].on = 0; }
+    S8.seen[i] = open ? st : -1;
+    if (S8.seenIt[i] >= 0 && it !== S8.seenIt[i] && warm && (it & ~S8.seenIt[i])) IFX8[i] = clock;
+    S8.seenIt[i] = it;
+    // visite (moteur v8 : away ; sinon visite en cours)
+    let mx = MX.on[i] ? 1 : 0; const ms = MXS8[i]; if (ms && typeof ms.away === 'boolean') mx = ms.away ? 1 : 0;
+    if (!open) mx = 0;
+    if (S8.mx[i] >= 0 && mx !== S8.mx[i] && warm && !ENG8) { const f = FY8[i]; f.on = 1; f.t0 = clock; f.kind = mx ? 'out' : 'in'; f.dur = mx ? 3.4 : 4.4; f.old = null; }
+    S8.mx[i] = mx;
+    // modèle de la ligne
+    const RM = rowModel(G, S, b, i), m = S8.mdl[i], cur = RM.id + '|' + RM.ty;
+    if (m && open && m.key !== cur && warm && !mx) { const f = FY8[i]; f.old = { ty: m.ty, k: m.k, reg: m.reg, liv: m.liv, t: clock }; if (!ENG8) { f.on = 1; f.t0 = clock; f.kind = 'swap'; f.dur = 7.2; } }
+    S8.mdl[i] = { key: cur, ty: RM.ty, k: RM.k, reg: RM.reg, liv: RM.liv || livForRow(G, S, b, i) };
+    // ouverture : l'appareil part du plot de l'aéroport
+    if (S8.rl[i] === 0 && open && warm && !ENG8) { const f = FY8[i]; f.on = 1; f.t0 = clock; f.kind = 'in'; f.dur = 4.6; f.old = null; }
+    S8.rl[i] = open ? 1 : 0;
+    if (FY8[i].on && since(FY8[i].t0) > FY8[i].dur) FY8[i].on = 0;
+    if (TR8[i].on && since(TR8[i].t0) > 2.9) TR8[i].on = 0;
+    // position de l'appareil : moteur (padState) sinon repli local
+    const Q = PS8[i], E = ENG8 ? ENG8[i] : null; Q.eng = E ? 1 : 0; Q.old = FY8[i].old && clock - FY8[i].old.t < 12 ? FY8[i].old : null;
+    if (E) { Q.at = E.at === 'apt' || E.at === 'ferry' || E.at === 'none' ? E.at : 'line'; Q.mx = E.mx ? 1 : 0; Q.f = E.ferry ? clamp(+E.ferry.f || 0, 0, 1) : 0;
+      Q.kind = E.ferry ? (E.ferry.why === 'model' ? 'swap' : E.ferry.from === 'line' ? 'out' : 'in') : ''; if (E.ferry && E.ferry.why === 'mx') Q.mx = 1; if (!open) Q.at = 'none'; }
+    else { const f = FY8[i]; Q.at = !open ? 'none' : f.on ? 'ferry' : S8.mx[i] === 1 ? 'apt' : 'line'; Q.kind = f.on ? f.kind : ''; Q.f = f.on ? clamp(since(f.t0) / f.dur, 0, 1) : 0; Q.mx = S8.mx[i] === 1 ? 1 : 0; }
+  }
+}
+let ENG8 = null;
+function eng8Read(G, S, b) { const r = gcall(G, 'padState', S, b.k); ENG8 = Array.isArray(r) && r.length >= 10 ? r : null; }
+const MXS8 = [];
+function mxs8Read(G, S, b) { MXS8.length = 0; const r = gcall(G, 'mxState', S, b); if (Array.isArray(r)) for (let k = 0; k < 10; k++) MXS8.push(r[k] || null); }
+function fx8(e, clock) {
+  if (!e || e.bk != null && lastB8 && +e.bk !== lastB8.k) return;
+  const i = +e.i; if (!(i >= 0 && i < 10)) return;
+  if (e.type === 'stage') { const to = clamp(+e.st | 0, 0, 7); if (!TR8[i].on && S8.seen[i] >= 0 && to > S8.seen[i]) { const row = lastLo && lastLo.rows[i]; startTr8(i, S8.seen[i], to, S8.it[i], clock, row); S8.seen[i] = to; S8.st[i] = to; S8.f[i] = FRN; } }
+  else if (e.type === 'item') IFX8[i] = clock;
+  else if (e.type === 'ferry' && !ENG8 && !FY8[i].on) { const f = FY8[i]; f.on = 1; f.t0 = clock; f.kind = e.from === 'line' ? 'out' : 'in'; f.dur = f.kind === 'out' ? 3.4 : 4.4; f.old = null; }
+}
+function startTr8(i, from, to, it0, clock, row) {
+  const t = TR8[i]; t.on = 1; t.t0 = clock; t.from = from; t.to = to; t.it0 = it0;
+  if (!SNAP && row && row.y + RH > lastSY && row.y < lastSY + lastH) { try { const A = window.HTAudio; if (A && typeof A.cue === 'function') A.cue(to >= 7 ? 'rankup' : 'livery'); } catch (_) { /* rien */ } }
+}
+// séquence de transformation (2,8 s) sur l'aire de la ligne : bâche, étincelles, révélation, reflet, confettis dorés
+function trDraw8(c, row, i, sOld, sNew, x, y, clock) {
+  const t = TR8[i], u = since(t.t0), s = sNew.s, top = y - 20 * s, bot = y + 13 * s, l = x - 32 * s, r = x + 24 * s;
+  const tarp = (a, lift, rot) => { sv(c); c.globalAlpha = a; c.translate(x - 4 * s, top + 6 * s - lift); c.rotate(rot);
+    c.beginPath(); c.moveTo(-30 * s, 20 * s); c.bezierCurveTo(-28 * s, -4 * s, -10 * s, -18 * s, 4 * s, -17 * s); c.bezierCurveTo(18 * s, -16 * s, 30 * s, -2 * s, 30 * s, 20 * s); c.closePath();
+    c.fillStyle = vgrad(c, -18 * s, 20 * s, ['#3f6d8f', '#2d5574', '#1d3a52']); c.fill(); c.strokeStyle = 'rgba(10,20,30,.5)'; c.lineWidth = 0.6; c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 0.6; c.beginPath(); for (let k = -2; k <= 2; k++) { c.moveTo(k * 9 * s, -15 * s); c.quadraticCurveTo(k * 11 * s, 2 * s, k * 12 * s, 20 * s); } c.stroke();
+    c.fillStyle = '#f2c230'; for (const ox of [-26, 26]) { circ(c, ox * s, 18 * s, 1.1); c.fill(); } rs(c); c.globalAlpha = 1; };
+  if (u < 0.45) { drawHeli(c, sOld, x, y, 1, 0, false, clock, i); const k = sstep(u / 0.45); tarp(k, (1 - k) * 40, (1 - k) * 0.3); }
+  else if (u < 1.35) { tarp(1, Math.sin(u * 40) * 0.6, Math.sin(u * 23) * 0.02); // étincelles de chantier sous la bâche
+    for (let q = 0; q < 6; q++) { const ph = (u * 3 + q / 6) % 1, sx = lerp(l + 6, r - 4, ((q * 37) % 10) / 10), sy = bot - 2; c.strokeStyle = 'rgba(255,' + (200 + q * 8) + ',120,' + (1 - ph).toFixed(3) + ')'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + (q & 1 ? 1 : -1) * ph * 9, sy - ph * 10 + ph * ph * 8); c.stroke(); } }
+  else { const v = u - 1.35;
+    drawHeli(c, sNew, x, y, 1, 0, false, clock, i);
+    if (v < 1.2) mxSweep(c, sNew, x, y, 1, v / 1.2, 1);
+    if (v < 0.6) tarp(1 - v / 0.6, v * 90, v * 1.4);
+    if (v < 0.35) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, t.to >= 6 ? '#ffe7a0' : '#ffffff', x, y - 2, 40 * s, 1 - v / 0.35); c.globalCompositeOperation = 'source-over'; }
+    if (t.to >= 5 && v < 1.4) { sv(c); c.globalAlpha = 0.5 * (1 - v / 1.4); c.translate(x, y - 2); c.rotate(clock * 0.6); c.fillStyle = '#ffe8a8'; for (let k = 0; k < 10; k++) { c.rotate(TAU / 10); poly(c, [0, -2, 46 * s, -4, 46 * s, 4, 0, 2]); c.fill(); } rs(c); }
+    for (let q = 0; q < 16; q++) { const fall = v * (24 + (q % 5) * 6), cx = x + ((q * 53) % 60 - 30) * s + Math.sin(clock * 5 + q) * 3, cy = top - 8 + fall; if (cy > bot + 6) continue;
+      c.fillStyle = ['#ffd84d', '#f5c518', '#fff2b0', '#e9b949'][q & 3]; sv(c); c.translate(cx, cy); c.rotate(clock * 6 + q); c.fillRect(-1.2, -0.6, 2.4, 1.2); rs(c); }
+    if (v < 0.1 && !t.txt) { t.txt = 1; text(x + 4, row.y + 46, ST8N[t.to], t.to >= 6 ? '#ffd84d' : '#ffffff', true, 30); }
+  }
+  if (u < 0.2) t.txt = 0;
+}
+// vol de transfert aéroport <-> aire de départ de la ligne (au-dessus des lignes, sous l'interface)
+function ferryDraw8(c, G, S, b, Lo, clock) {
+  for (let i = 0; i < 10; i++) {
+    const Q = PS8[i]; if (Q.at !== 'ferry') continue;
+    const row = Lo.rows[i], p = padOf8(i); if (!row || !p || row.locked) continue;
+    let leg, k, old = 0; const f = Q.f;
+    if (Q.kind === 'out') { leg = -1; k = f; }
+    else if (Q.kind === 'swap') { if (f < 0.42) { leg = -1; k = f / 0.42; old = 1; } else if (f < 0.58) continue; else { leg = 1; k = (f - 0.58) / 0.42; } }
+    else { leg = 1; k = f; }
+    const RM = rowModel(G, S, b, i), sc0 = Math.round((0.86 + i * 0.035) * (lastW < 360 ? 0.86 : 1) * 100) / 100;
+    const mk0 = old && Q.old ? Q.old : { ty: RM.ty, k: RM.k, reg: RM.reg, liv: RM.liv || livForRow(G, S, b, i) };
+    const sL = Math.round(sc0 * mk0.k * 100) / 100, sA = Math.round(pscale8(p) * mk0.k * 100) / 100;
+    // trajectoire (sens aller : plot -> ligne) ; décollage vers la droite et le bas, virage, finale sur l'aire de la ligne
+    const w = leg > 0 ? k : 1 - k, P = path8(w, p.x, p.y + 2, row.padX, row.padY, lastW), sNow = lerp(sA, sL, sstep(w)), sQ = Math.round(sNow * 20) / 20;
+    st8Read(G, S, b, i);
+    const sp = spr8(HELI_COL[i], sQ, true, mk0.ty, mk0.reg, mk0.liv, S8.st[i], S8.it[i]);
+    let dir = P.vx >= 0 ? 1 : -1; if (leg < 0) dir = -dir;
+    const air = P.alt > 1 ? 1 : 0, tilt = air ? clamp(Math.abs(P.vx) * 0.0006, 0, 0.16) : 0, gy = P.gy, hy = gy - 12.5 * sQ - P.alt;
+    const sh = heliShadow(mk0.ty, sQ, true); c.globalAlpha = 0.35 * clamp(1 - P.alt / 120, 0.2, 1); c.drawImage(sh.cv, P.x + 4 + P.alt * 0.4 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
+    ROTOV = null; RPMV = 1; drawHeli(c, sp, P.x, hy, dir, tilt + 0.0001, true, clock, i * 3);
+    run8(c, sp, P.x, hy, dir, tilt, air, true, S8.st[i], S8.it[i], clock, i * 3, i);
+    if (P.alt < 8) downwash(c, P.x, gy + 2, 0.7 * (1 - P.alt / 8), 1, 18 * sQ + 6, clock * 30, clock, i, mbMode(curTh), shade('#b0a080', 0.2), 3);
+    const P0 = FLK[i] || (FLK[i] = { kind: 'flying', id: '', i, bk: 0 }); P0.bk = b.k; P0.i = i; // pas de pick « flying » pendant un transfert (suivi impossible)
+  }
+}
+// w : 0 au plot de l'aéroport, 1 posé sur l'aire de la ligne. Renvoie position au sol (x, gy), altitude, vitesse horizontale
+const PT8 = { x: 0, gy: 0, alt: 0, vx: 0 };
+function path8(w, ax, ay, lx, ly, W) {
+  const up = 0.14, dn = 0.84, cr = 46;
+  if (w <= up) { const v = sstep(w / up); PT8.x = ax + v * 4; PT8.gy = ay; PT8.alt = v * cr * 0.55; PT8.vx = 20; return PT8; }
+  if (w >= dn) { const v = sstep((w - dn) / (1 - dn)); PT8.x = lx; PT8.gy = ly; PT8.alt = (1 - v) * cr * 0.6; PT8.vx = -10; return PT8; }
+  const t = (w - up) / (dn - up), e = sstep(t);
+  // courbe de Bézier : vers la droite et le bas, puis grand virage vers l'aire de la ligne
+  const x0 = ax + 4, y0 = ay, x3 = lx, y3 = ly, x1 = Math.min(W - 14, ax + 50), y1 = ay + 70, x2 = Math.min(W - 30, Math.max(lx + 150, ax)), y2 = ly - 30;
+  const m = 1 - e; PT8.x = m * m * m * x0 + 3 * m * m * e * x1 + 3 * m * e * e * x2 + e * e * e * x3; PT8.gy = m * m * m * y0 + 3 * m * m * e * y1 + 3 * m * e * e * y2 + e * e * e * y3;
+  const dx = 3 * m * m * (x1 - x0) + 6 * m * e * (x2 - x1) + 3 * e * e * (x3 - x2); PT8.vx = dx; PT8.alt = cr * (0.55 + 0.45 * Math.sin(PI * t)) - (1 - Math.sin(PI * t)) * 0 ; PT8.alt = t > 0.85 ? lerp(cr, cr * 0.6, (t - 0.85) / 0.15) : t < 0.15 ? lerp(cr * 0.55, cr, t / 0.15) : cr; return PT8;
+}
+// l'aire de la ligne est vide : appareil en visite à l'aéroport ou en transfert
+function away8(i) { return PS8[i].at === 'apt' || PS8[i].at === 'ferry'; }
+// aperçu d'un état pour l'UI (feuille « Hangar de la ligne ») : HTR.stagePreview(canvas, {st, items:[ids]|masque, model, bk, i, t})
+function stagePreview(cv, o) {
+  if (!cv || !cv.getContext) return false; o = o || {};
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height; if (!c || W < 4 || H < 4) return false;
+  const d0 = DPR; depth = 0;
+  try {
+    const st = clamp(+o.st | 0, 0, 7); let it = 0; if (Array.isArray(o.items)) for (const e of o.items) it |= typeof e === 'string' ? itBit({ id: e, name: e }) : itBit(e); else it = +o.items | 0;
+    const G = window.HTG, S = lastS; let ty = geoOf(o.model) || 'l', liv = null, kk = 1;
+    if (o.model && MODEL[o.model]) kk = MODEL[o.model].k;
+    if (G && S && o.bk != null && o.i != null && !o.model) { const b = S.bases && S.bases[o.bk]; if (b) { const RM = rowModel(G, S, b, +o.i); ty = RM.ty; liv = RM.liv || livForRow(G, S, b, +o.i); kk = RM.k; } }
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+    const s = Math.max(0.4, Math.min(W / 78, (H * 0.8) / 42)) / kk, x = W / 2 + 4 * s, fy = H * 0.86, y = fy - 13 * s; DPR = 1;
+    if (prevSpr.size > 64) prevSpr.clear();
+    const sp = spr8(HELI_COL[(+o.i || 0) % 10], Math.round(s * 100) / 100, false, ty, o.reg || 'F-HLEG', liv, st, it, prevSpr);
+    c.fillStyle = 'rgba(4,10,18,.35)'; ell(c, x + 2 * s, fy + 0.5 * s, 22 * s, 2.6 * s); c.fill();
+    const tt = o.t != null ? +o.t : performance.now() / 1000;
+    if (st === 7) { const gr = c.createRadialGradient(x, fy, 0, x, fy, 34 * s); gr.addColorStop(0, 'rgba(255,214,110,.55)'); gr.addColorStop(1, 'rgba(255,214,110,0)'); c.fillStyle = gr; ell(c, x, fy, 34 * s, 9 * s); c.fill(); }
+    drawHeli(c, sp, x, y, 1, 0, false, tt, 0);
+    run8(c, sp, x, y, 1, 0, 0, st <= 1, st, it, tt, 0, 9);
+  } catch (e) { if (!errLogged) { errLogged = true; console.error('HTR.stagePreview', e); } }
+  DPR = d0; while (depth > 0) { try { c.restore(); } catch (_) { /* rien */ } depth--; }
+  return true;
+}
+
 let lastG = null;
 const TCC = new Map(); let TCCk = -1;
 function tintCol(col) { if (GQ <= 0 || !TINT) return col; const ek = GQ * 2 + LT.eve; if (ek !== TCCk) { TCC.clear(); TCCk = ek; } let v = TCC.get(col); if (!v) { const a = rgbOf(col), m = rgbOf(mix(gradeAt(GQ, LT.eve).mid, '#ffffff', 0.12)); v = 'rgb(' + Math.round(a[0] * m[0] / 255) + ',' + Math.round(a[1] * m[1] / 255) + ',' + Math.round(a[2] * m[2] / 255) + ')'; TCC.set(col, v); } return v; }
 const ACCPK = { kind: 'acc', id: '', i: -1, bk: 0, allow: 'kioskAccueil' };
 
 window.HTR = { mxVisible: () => !!MX.vis, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
-  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.9-sans-salles', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
+  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v8.0-legende', stagePreview, stageNames: ST8N.slice(), pads: () => PADS8.list.map(p => ({ i: p.i, x: p.x, y: p.y, r: p.r })), stageOf: (i) => S8.st[i] | 0, miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
   // bandes d'écran (px CSS) où le décor reste calme : aucun texte canvas (gains, bulles, pastilles de mission) ; l'UI y écrit l'argent (haut) et y pose ses objets (bas)
   safeTop: SAFE.top, safeBottom: SAFE.bottom }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
 })();

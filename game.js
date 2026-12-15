@@ -155,7 +155,7 @@ CFG.dailySec = 600;       // bonus du jour : 10 min de revenu de référence × 
 // fhTrip : heures de vol par vol d'une ligne ; fhShuttle : « heures moteur » par tournée du minibus ; intv : une visite toutes les 100 h
 // every : la n-ième visite est de ce type si n est multiple de every (le plus gros type l'emporte) ; dur (s) ; mul : bonus jusqu'à la visite suivante
 CFG.mx = { fhTrip: 0.04, fhShuttle: 0.06, intv: 100,
-  kinds: [{ id: 'v100', n: 'Visite 100 h', every: 1, dur: 20, mul: 1.25, xp: 20, ing: 0 }, { id: 'v500', n: 'Visite 500 h', every: 5, dur: 60, mul: 1.5, xp: 60, ing: 1 }, { id: 'gv', n: 'Grande visite 3 000 h', every: 30, dur: 180, mul: 2, xp: 250, ing: 5, liv: true }],
+  kinds: [{ id: 'v100', n: 'Visite 100 h', every: 1, dur: 45, mul: 1.25, xp: 20, ing: 0 }, { id: 'v500', n: 'Visite 500 h', every: 5, dur: 120, mul: 1.5, xp: 60, ing: 1 }, { id: 'gv', n: 'Grande visite 3 000 h', every: 30, dur: 300, mul: 2, xp: 250, ing: 5, liv: true }],
   autoSlow: 2, mechK: 3, bays: 1, pauseMax: 20,
   check: { v100: ['Tour avion', 'Graissage plateau cyclique', 'Contrôle jeu des commandes', 'Bouchons magnétiques BTP'], v500: ['Endoscopie turbine', 'Vidange BTP', 'Équilibrage des pales', 'Contrôle courroies et accouplements'], gv: ['Dépose rotor principal', 'Contrôle structure et corrosion', 'Révision du train', 'Pesée et centrage', 'Essais moteur'] },
   checkBus: ['Vidange moteur', 'Freins', 'Pneus', 'Contrôle portes'] };
@@ -437,7 +437,7 @@ function migrate(S) {
     S.v7 = 1;
   }
   v7CatchUp(S);
-  v72Fix(S, tuOld); v74Fix(S, tu72); v75Fix(S); v76Fix(S);
+  v72Fix(S, tuOld); v74Fix(S, tu72); v75Fix(S); v76Fix(S); v80Fix(S);
   fillContracts(S);
   return S;
 }
@@ -471,12 +471,12 @@ function tripCount(S, b, i) {
 function route(S, b, i, now) {
   const L = b.rl[i]; if (!L) return null;
   now = now || Date.now();
-  const helis = tiers(L, CFG.heliAt), mx = mxNow(b, i, now), X = bx(S, b, now);
-  const he = mx.on ? Math.max(1, helis - 1) : helis; // visite en cours : un hélico à l'atelier (ou la ligne en pause ≤ 20 s s'il est seul)
-  const lper = LG(CFG.rv[i]) + LG(L) + tiers(L, CFG.mile) * L2 + bigTiers(L) * L5 + bMulL(S, b, 'r' + i, now) + LG(mx.mul) + LG(X.r[i] || 1e-300) + LG(X.t > 0 ? X.t : 1) + accL(b); // v7.4 : X.t = recettes de la base (ex-accueil) ; v7.6 : accueil améliorable
-  const VS = visK(), per = fin(pw(softL(lper)) * VS), ltrip = softL(lper + LG(he)), trip = fin(pw(ltrip) * VS);
-  const Te = CFG.rTime / (spdMul(S) * X.spd), T = Te * VS, paused = mx.pause || X.pause[i];
-  return { L, helis, helisEff: he, mx: mx.on, mxPause: mx.pause, mxMul: mx.mul, per, trip, T, Te, vis: VS, rate: paused ? 0 : fin(trip / T), next: nextTier(L, CFG.mile), nextHeli: nextTier(L, CFG.heliAt), ev: X.r[i], pause: !!X.pause[i], big: bigTiers(L), nextBig: (bigTiers(L) + 1) * CFG.bigEvery };
+  const uM = tiers(L, CFG.heliAt), mx = mxNow(b, i, now), X = bx(S, b, now);
+  // v8.0 (E1) : un seul appareil par ligne ; les anciennes unités deviennent un multiplicateur uM (revenu identique) ; + équipements E4 ; visite = ligne arrêtée (mxNow.pause)
+  const lper = LG(CFG.rv[i]) + LG(L) + tiers(L, CFG.mile) * L2 + bigTiers(L) * L5 + bMulL(S, b, 'r' + i, now) + LG(mx.mul) + LG(X.r[i] || 1e-300) + LG(X.t > 0 ? X.t : 1) + accL(b) + itemL80(S, b, i); // v7.4 : X.t = recettes de la base (ex-accueil) ; v7.6 : accueil améliorable
+  const VS = visK(), ltrip = softL(lper + LG(uM)), trip = fin(pw(ltrip) * VS), per = trip;
+  const Te = CFG.rTime / (spdMul(S) * X.spd), T = Te * VS, fy = fyPause80(S, b, i, now), paused = mx.pause || X.pause[i] || fy;
+  return { L, helis: 1, helisEff: 1, uMul: uM, ferry: fy, mx: mx.on, mxPause: mx.pause, mxMul: mx.mul, per, trip, T, Te, vis: VS, rate: paused ? 0 : fin(trip / T), next: nextTier(L, CFG.mile), nextHeli: nextTier(L, CFG.heliAt), ev: X.r[i], pause: !!X.pause[i], big: bigTiers(L), nextBig: (bigTiers(L) + 1) * CFG.bigEvery };
 }
 function shuttle(S, b, now) { // v7.2 : minibus supprimé — stub sûr (jamais NaN), ne plus appeler
   return { off: true, L: 1, cap: 0, speed: 0, speedE: 0, round: 0, roundE: 0, vis: visK(), rate: 0, next: 0, mx: false, mxPause: false, mxMul: 1 };
@@ -696,6 +696,7 @@ function tickBase(S, b, dt, now, events) {
     if (wl && wph === 'front') continue;
     if (X.pause[i]) continue; // événement : ligne suspendue (drone, débris, grève…)
     if (b.mxT && b.mxT[i] > now && mxNow(b, i, now).pause) continue;
+    if (fyPause80(S, b, i, now)) continue; // v8.0 : vol de transfert aéroport ↔ ligne
     b.rt[i] += dt * spdMul(S) * X.spd / (CFG.rTime * visK());
     while (b.rt[i] >= 1) {
       const r = route(S, b, i, now); let trip = r.trip; { const lb = S.v71o && S.v71o.lb, lk = b.k * 10 + i; if (lb && lb[lk]) { trip = fin(trip * lb[lk]); delete lb[lk]; } }
@@ -1180,8 +1181,8 @@ function mxNow(b, k, now) {
   if (!b.mxT) return MX0;
   const t = b.mxT[k];
   if (!(t > 0)) { const m = mxBonus(b, k); return m > 1 ? { on: false, pause: false, mul: m } : MX0; }
-  const on = t > now, solo = k === 10 || tiers(b.rl[k] || 0, CFG.heliAt) <= 1;
-  return { on, pause: on && solo && now - (b.mxS[k] || 0) < CFG.mx.pauseMax * 1000, mul: 1 };
+  const on = t > now; // v8.0 (E5) : l'appareil (seul sur sa ligne) part à l'aéroport : la ligne est arrêtée pendant toute la visite
+  return { on, pause: on, mul: 1 };
 }
 const mxBays = b => { let n = 0; if (b.mxT) for (let k = 0; k < MXK; k++) if (b.mxT[k] > 0) n++; return n; };
 // étape à l'atelier (-1 : aucune)
@@ -1191,6 +1192,7 @@ function mxStartIn(S, b, k, now, auto) {
   const kind = mxKind(b.mxN[k] + 1), fast = (b.mxFast || 0) > now ? 0.25 : 1, dur = kind.dur * (auto ? CFG.mx.autoSlow : 1) * crewMxK(S, b) * fast * Math.max(0.4, 1 - 0.08 * extLv(b, 'atl')) * (1 - 0.1 * licL(S, 'p145')) * (S.v71 && crewQAt(S, b.k, 'b1') ? 0.85 : 1);
   if (fast < 1) { b.mxFast = 0; b.mxP = 1; } // arrivage de pièces : visite express et bonus +0,25
   b.mxS[k] = now; b.mxT[k] = now + dur * 1000; b.mxK[k] = kind.id; b.mxA[k] = auto ? 1 : 0;
+  if (k < 10) fyStart80(S, b.k, k, 'line', 'apt', 'mx', now, Math.min(CFG.ferry80.dur, dur));
   fx({ type: 'mxStart', bk: b.k, k, kind: kind.id, name: kind.n, dur, auto: !!auto });
   return { bk: b.k, k, kind: kind.id, name: kind.n, dur, end: b.mxT[k], auto: !!auto };
 }
@@ -1202,6 +1204,7 @@ function mxStart(S, k, now) {
 }
 function mxDone(S, b, k, off) {
   const kind = mxKindById(b.mxK[k]) || mxKind(b.mxN[k] + 1), man = !b.mxA[k];
+  if (!off && k < 10 && b.mxT[k] > 0) fyStart80(S, b.k, k, 'apt', 'line', 'back', Date.now()); // v8.0 : retour sur la ligne
   b.mxN[k]++; b.mxB[k] = Math.max(1, kind.mul) + (b.mxP ? 0.25 : 0) + (S.v71 && crewQAt(S, b.k, 'b2') ? 0.1 : 0); if (b.mxTap) b.mxTap[k] = 0; b.mxP = 0; b.mxT[k] = 0;
   if (S.crew) for (const id in S.crew) { const d = CREW_BY[id]; if (d && d.job === 'meca' && S.crew[id].bk === b.k) crewGainXp(S, id, 10); } b.mxS[k] = 0; b.mxK[k] = ''; b.mxA[k] = 0;
   addXp(S, kind.xp); const ing = man && !off ? award(S, kind.ing, 'mx') : 0;
@@ -1226,7 +1229,7 @@ function mxAccrue(S, b, sec) {
 }
 // absence : le chef mécanicien fait les visites dues, l'une après l'autre (durée ×autoSlow), XP seulement
 function mxOffline(S, b, sec) {
-  const out = []; if (!b.mech || !b.mxT) return out; let budget = sec;
+  const out = []; if (!b.mxT) return out; let budget = sec; // v8.0 (E5) : hors ligne, les visites dues se font seules (même sans chef mécanicien), sans arrêt
   for (let g = 0; g < 40; g++) {
     if (mxBays(b) >= CFG.mx.bays) break; const k = mxPick(b); if (k < 0) break;
     const kind = mxKind(b.mxN[k] + 1), cost = kind.dur * CFG.mx.autoSlow; if (cost > budget) break;
@@ -2189,9 +2192,9 @@ function nextGoals(S, n) {
   const add = (kind, label, cost, i, lvl, f) => { cost = fin(cost); const eta = cost <= cash ? 0 : (cost - cash) / inc; out.push({ kind, label, bk: b.k, i: i === undefined ? -1 : i, cost, f: f !== undefined ? f : Math.min(1, cash / Math.max(1e-300, cost)), eta: eta < 1e12 ? eta : -1, lvl: lvl || 1 }); };
   const R = BASES[b.k].routes;
   for (let i = 0; i < 10; i++) { const L = b.rl[i]; if (!L) continue;
-    const nt = nextTier(L, CFG.mile), nb = (bigTiers(L) + 1) * CFG.bigEvery, nh = nextTier(L, CFG.heliAt);
+    const nt = nextTier(L, CFG.mile), nb = (bigTiers(L) + 1) * CFG.bigEvery, nst = stageOf80(L).next, nh = nst ? nst.lvl : 0;
     if (nb === nt) add('big', 'Grand palier ×5 · ' + R[i], lvlCost('r', b, i, nt - L), i, 3); else if (nt) add('mile', 'Palier ×2 · ' + R[i], lvlCost('r', b, i, nt - L), i, 1);
-    if (nh && nh !== nt) add('heli', '+1 hélico · ' + R[i], lvlCost('r', b, i, nh - L), i, 1);
+    if (nh) add('heli', 'Appareil « ' + nst.name + ' » · ' + R[i], lvlCost('r', b, i, nh - L), i, nst.st >= 7 ? 3 : 2); // v8.0 (E2) : prochain état de l'appareil
     if (!b.mr[i]) add('chef', 'Chef de ligne · ' + R[i], mgrCost('r', b, i, S), i, 1);
     const a = albumNextL(S.album && S.album[b.k * 10 + i] || L); if (a > L) add('star', 'Étoile d\'album · ' + R[i], lvlCost('r', b, i, a - L), i, 1);
     if (b.k === 4 && i >= CFG.dep.from && !(b.dep && b.dep[i])) add('depot', 'Dépôt de carburant · ' + R[i], depotCost(b, i), i, 2);
@@ -2223,7 +2226,8 @@ function layout(W, b) {
   // largeur (band). Chaque ligne, de gauche à droite : aire de l'hélisurface (nom peint au sol, étiquette de visite sur son potelet) | chef debout |
   // cabine d'exploitation (= bouton d'amélioration). Mêmes x qu'en v7.2/v7.3 ; y décalés de −160 px. Rectangles = zones de toucher, ≥ 6 px entre eux.
   // v7.8 : head 132 → 260 ; un vrai aéroport (zone airport, y 84–260) sous une bande de ciel fine (y 0–84, argent) ; rangées décalées de +128 px
-  const head = 260, row = 128, KW = 56, KH = 42;
+  // v8.0 (E3) : head 260 → 340 ; aire de 10 plots (2 rangées de 5 en quinconce) sous l'aérogare, rangées décalées de +80 px, x inchangés
+  const head = 340, row = 128, KW = 56, KH = 42;
   W = +W > 0 ? +W : 390;
   const n = b ? openRoutes(b) : 1, showLocked = b && n < maxRoutes(b) ? 1 : 0;
   const rows = [];
@@ -2244,7 +2248,9 @@ function layout(W, b) {
   let lastOpen = 0; for (const r of rows) if (!r.locked) lastOpen = r.i;
   // v7.8 : l'accueil devient l'aérogare de l'aéroport (bâtiment à gauche, cabine « Niv. » sur le parvis, à droite de l'entrée) ; plus de navette ni de rail
   const ax = Math.round(W * 0.6), acc = { x: 6, y: 112, w: ax - 6, h: 138, btn: { x: ax - KW - 6, y: 208, w: KW, h: KH } };
-  const airport = { x: 0, y: 84, w: W, h: 176, acc, apron: { x: ax + 4, y: 150, w: W - ax - 4, h: 100 }, tower: { x: ax - 2, y: 90, w: 30, h: 120 } };
+  const pads = []; for (let k = 0; k < 10; k++) pads.push({ i: k, n: k + 1, x: Math.round((22 + (W - 44) * k / 9) * 10) / 10, y: k % 2 ? 318 : 276, r: 17 });
+  const airport = { x: 0, y: 84, w: W, h: head - 84, acc, apron: { x: ax + 4, y: 150, w: W - ax - 4, h: 100 }, tower: { x: ax - 2, y: 90, w: 30, h: 120 },
+    strip: { x: 0, y: 254, w: W, h: head - 254 }, pads };
   const rail = null; void lastOpen;
   const OFF = -1000; // leurres hors écran (dépréciés) : du code non migré ne plante pas, rien n'apparaît ni ne se touche
   return { W, head, row, rows, height: head + rows.length * row + 220, noBus: true, noTerm: true,
@@ -4065,7 +4071,7 @@ const fleetMul = (id, t) => { const m = FLEET_BY[id]; return m && m.good.indexOf
 function missionFor(S, bk, i) { S = S || curS; bk = bkOf(S, bk); i = clamp(Math.floor(+i || 0), 0, 9); const m = (CFG.missions[bk] || [])[i] || ['tour', 20], L = CFG.missionLoad[m[0]] || CFG.missionLoad.tour;
   const sling = m[0] === 'cargo' ? (bk === 0 || bk === 4 ? 'seau' : 'fret') : L.sling; return { bk, i, type: m[0], typeN: CFG.missionN[m[0]], dist: m[1], name: lineN(bk, i), load: Object.assign({}, L, { n: L.n.slice(), sling }) }; }
 // appareil de la ligne : {id, n, short, rare (bool), model, count (appareils de la ligne, un seul sur le pad), seats, eng, mission, mul, mulTxt, good}
-function fleetFor(S, bk, i) { S = S || curS; bk = bkOf(S, bk); i = clamp(Math.floor(+i || 0), 0, 9); const b = S.bases[bk], M = missionFor(S, bk, i), L = b ? b.rl[i] || 0 : 0, count = L ? tiers(L, CFG.heliAt) : 0;
+function fleetFor(S, bk, i) { S = S || curS; bk = bkOf(S, bk); i = clamp(Math.floor(+i || 0), 0, 9); const b = S.bases[bk], M = missionFor(S, bk, i), L = b ? b.rl[i] || 0 : 0, count = L ? 1 : 0; // v8.0 (E1) : un seul appareil par ligne
   const r = rareFor(S, bk, i); if (r) return { id: r.id, n: r.n, short: r.n, rare: true, model: r.shape || r.id, count, seats: 0, eng: 2, mission: M, mul: 1, mulTxt: '', good: false };
   const id = fleetGet(S, bk, i), F = FLEET_BY[id], mul = fleetMul(id, M.type); return { id, n: F.n, short: F.short, rare: false, model: id, count, seats: F.seats, eng: F.eng, kt: F.kt, mission: M, mul, mulTxt: mul > 1 ? 'Recettes ' + fmtX(mul) : '', good: mul > 1 }; }
 // modèles proposés pour la ligne (sélecteur léger) : [{id, n, short, ok (compatible), unl, lockTxt, cur, mul, eff, good, def, rare}]
@@ -4559,6 +4565,161 @@ function bladeDone(S, quality, now) {
 }
 function v75Force(S, what) { S = S || curS; const o = v75o(S); if (what === 'blade') { o.bj.day[S.cur] = ''; delete o.bj.pend[S.cur]; if (S.tuto) S.tuto.done = 1; return bladeJob(S); } if (what === 'market') { o.mk.week = ''; if (S.tuto) S.tuto.done = 1; return market(S); } if (what === 'follow') { o.fs = {}; return true; } return null; }
 
+// =====================================================================================================
+// ===================== v8.0 : un hélico par ligne, de l'épave à la légende, plots, équipements =====
+// =====================================================================================================
+CFG.stages80 = [
+  { st: 0, lvl: 1, name: 'Épave', desc: 'Rouille, tôles dépareillées, porte tenue au fil de fer' },
+  { st: 1, lvl: 10, name: 'Rafistolé', desc: 'Rustines rivetées, moteur qui tousse encore' },
+  { st: 2, lvl: 25, name: 'Révisé', desc: 'Apprêt gris, rustines propres' },
+  { st: 3, lvl: 50, name: 'Repeint', desc: 'Livrée simple, peinture neuve' },
+  { st: 4, lvl: 100, name: 'Confort', desc: 'Vitres teintées, marchepied chromé' },
+  { st: 5, lvl: 200, name: 'Prestige', desc: 'Livrée deux tons, feux LED, carénages' },
+  { st: 6, lvl: 400, name: 'Élite', desc: 'Bimoteur moderne, peinture nacrée' },
+  { st: 7, lvl: 800, name: 'Légendaire', desc: 'Livrée or et ivoire unique, halo doré' }];
+CFG.items80 = [
+  { id: 'paint', name: 'Peinture neuve', desc: 'Carrosserie repeinte, brillante', cur: 'cash' },
+  { id: 'leather', name: 'Sièges cuir', desc: 'Sièges en cuir, visibles par les vitres', cur: 'cash' },
+  { id: 'tint', name: 'Vitres teintées', desc: 'Verrière fumée', cur: 'cash' },
+  { id: 'led', name: 'Feux LED', desc: 'Feux de position et anticollision à LED', cur: 'cash' },
+  { id: 'search', name: 'Projecteur de recherche', desc: 'Projecteur orientable sous le nez', cur: 'cash' },
+  { id: 'floats', name: 'Flotteurs de secours', desc: 'Flotteurs gonflables repliés sur les patins', cur: 'cash' },
+  { id: 'hook', name: 'Crochet de charge', desc: 'Crochet sous le ventre pour l\'élingue', cur: 'cash' },
+  { id: 'winch', name: 'Treuil', desc: 'Treuil de sauvetage au-dessus de la porte', cur: 'cash' },
+  { id: 'glass', name: 'Glass cockpit', desc: 'Écrans numériques au tableau de bord', cur: 'gold', gold: 3 },
+  { id: 'fair', name: 'Carénages de patins', desc: 'Patins carénés, plus fins', cur: 'cash' },
+  { id: 'cam', name: 'Caméra gyrostabilisée', desc: 'Boule caméra sous le nez', cur: 'cash' },
+  { id: 'sign', name: 'Livrée signature', desc: 'Livrée signature de la compagnie', cur: 'gold', gold: 5 }];
+CFG.item80 = { mul: 1.04, secs: [60, 90, 130, 180, 250, 340, 450, 580, 740, 900], floor: 50 };
+CFG.ferry80 = { dur: 5 };
+const ITEM80_BY = {}; for (const x of CFG.items80) ITEM80_BY[x.id] = x;
+const k80 = (bk, i) => bk * 10 + i;
+function v80o(S) {
+  if (!isObj(S.v80o)) S.v80o = {}; const o = S.v80o;
+  if (!isObj(o.it)) o.it = {}; if (!isObj(o.fy)) o.fy = {}; if (!isObj(o.sg)) o.sg = {}; return o;
+}
+function v80Fix(S) {
+  if (!isObj(S) || !Array.isArray(S.bases)) return;
+  const o = v80o(S);
+  for (const key in o.it) { const v = o.it[key]; if (!(+key >= 0 && +key < 60) || !Array.isArray(v)) { delete o.it[key]; continue; }
+    const seen = {}; o.it[key] = v.filter(id => typeof id === 'string' && ITEM80_BY[id] && !seen[id] && (seen[id] = 1)); if (!o.it[key].length) delete o.it[key]; }
+  for (const key in o.fy) { const f = o.fy[key]; if (!(+key >= 0 && +key < 60) || !isObj(f) || !(+f.s > 0) || !(+f.e > +f.s) || +f.e - +f.s > 6e4) delete o.fy[key]; }
+  o.sg = {}; // états E2 repris en silence au premier tick (pas de FX au chargement)
+  S.v80 = 1; bxV++;
+}
+// E2 : état de l'appareil d'après le niveau
+function stageOf80(L) {
+  const A = CFG.stages80; L = +L || 0; let c = A[0]; for (const x of A) if (L >= x.lvl) c = x;
+  const nx = A[c.st + 1] || null, prog = nx ? clamp((L - c.lvl) / (nx.lvl - c.lvl), 0, 1) : 1;
+  return { st: c.st, name: c.name, desc: c.desc, lvl: c.lvl, next: nx ? { lvl: nx.lvl, name: nx.name, st: nx.st } : null, prog: L >= 1 ? prog : 0 };
+}
+function heliStage(S, bk, i) {
+  S = S || curS; const ok = !!(S && Array.isArray(S.bases)); bk = ok ? bkOf(S, bk) : 0; i = clamp(Math.floor(+i || 0), 0, 9);
+  const b = ok ? S.bases[bk] : null, L = b && b.open ? Math.max(0, num(b.rl && b.rl[i], 0)) : 0, x = stageOf80(L);
+  return { bk, i, L, st: x.st, name: x.name, desc: x.desc, next: x.next, prog: x.prog, open: L > 0 };
+}
+// E4 : équipements
+function items80(S, bk, i) { const o = S && isObj(S.v80o) && S.v80o.it; const v = o && o[k80(bk, i)]; return Array.isArray(v) ? v : []; }
+function itemL80(S, b, i) { if (!S || !b) return 0; const n = items80(S, b.k, i).length; return n ? n * LG(CFG.item80.mul) : 0; }
+function itemMul(S, bk, i) { S = S || curS; if (!S || !Array.isArray(S.bases)) return 1; bk = bkOf(S, bk); i = clamp(Math.floor(+i || 0), 0, 9); return fin(CFG.item80.mul ** items80(S, bk, i).length); }
+function itemCost80(S, b, i, x) {
+  if (x.cur === 'gold') return x.gold;
+  const have = items80(S, b.k, i), nc = have.filter(id => ITEM80_BY[id] && ITEM80_BY[id].cur === 'cash').length, sec = CFG.item80.secs[Math.min(nc, CFG.item80.secs.length - 1)];
+  const r = b.rl[i] ? (route(S, b, i, Date.now() + 1e12) || { rate: 0 }).rate : 0;
+  return fin(Math.max(CFG.item80.floor * (CFG.baseF[b.k] || 1), r * sec));
+}
+function heliItems(S, bk, i) {
+  S = S || curS; const ok = !!(S && Array.isArray(S.bases)); bk = ok ? bkOf(S, bk) : 0; i = clamp(Math.floor(+i || 0), 0, 9);
+  const b = ok ? S.bases[bk] : null, open = !!(b && b.open && b.rl[i]), have = ok ? items80(S, bk, i) : [], ing = (S && +S.ing) || 0;
+  return CFG.items80.map(x => {
+    const h = have.indexOf(x.id) >= 0, gold = x.cur === 'gold', cost = b ? itemCost80(S, b, i, x) : (x.gold || 0);
+    const can = gold ? ing >= cost : !!(b && b.cash >= cost && cost < MAXN), miss = gold ? Math.ceil(cost - ing) : 0;
+    const why = h ? 'Installé' : !open ? 'Ligne fermée' : can ? '' : gold ? 'Il manque ' + fmt(miss) + ' lingot' + (miss > 1 ? 's' : '') : 'Il manque ' + eur(cost - b.cash);
+    return { id: x.id, name: x.name, desc: x.desc, have: h, cost, costTxt: gold ? fmt(cost) + ' lingot' + (cost > 1 ? 's' : '') : eur(cost), cur: x.cur, ok: !h && open && can, why, mulTxt: '+4 %' };
+  });
+}
+function buyItem(S, bk, i, id) {
+  S = S || curS; if (!S || !Array.isArray(S.bases) || typeof id !== 'string' || !ITEM80_BY[id]) return false; bk = bkOf(S, bk); i = Math.floor(+i);
+  const b = S.bases[bk]; if (!b || !b.open || !(i >= 0 && i < 10) || !b.rl[i]) return false;
+  const o = v80o(S), key = k80(bk, i), have = items80(S, bk, i), x = ITEM80_BY[id]; if (have.indexOf(id) >= 0) return false;
+  const cost = itemCost80(S, b, i, x);
+  if (x.cur === 'gold') { if (!((S.ing || 0) >= cost)) return false; S.ing = Math.max(0, S.ing - cost); }
+  else { if (!(b.cash >= cost) || !(cost < MAXN)) return false; b.cash = fin(b.cash - cost); }
+  o.it[key] = have.concat([id]); bxV++; cnt(S, 'item80', 1); addXp(S, 10);
+  const n = o.it[key].length, mul = fin(CFG.item80.mul ** n);
+  fx({ type: 'item', bk, i, id, name: x.name, n, mul, lvl: 1 });
+  logAdd(S, 'fleet', x.name + ' : installé sur l\'appareil de ' + lineN(bk, i), bk);
+  return true;
+}
+// E3 : vols de transfert aéroport ↔ ligne (la ligne est en pause, aucun coût)
+function fyGet80(S, bk, i) { const o = S && isObj(S.v80o) && S.v80o.fy; return o ? o[k80(bk, i)] || null : null; }
+function fyPause80(S, b, i, now) { now = now || Date.now(); const f = fyGet80(S, b.k, i); return !!(f && f.e > now && f.s <= now + 1); }
+function fyStart80(S, bk, i, from, to, why, now, dur, id, old) {
+  if (!S || !Array.isArray(S.bases)) return; now = now || Date.now(); dur = dur > 0 ? dur : CFG.ferry80.dur; const o = v80o(S), key = k80(bk, i), p = o.fy[key];
+  if (p && p.s === now && p.why === why) return; // même transfert déjà lancé (enveloppes imbriquées)
+  if (!id) { try { id = fleetFor(S, bk, i).model; } catch (e) { id = ''; } }
+  o.fy[key] = { s: now, e: now + dur * 1000, from, to, why, id: id || '', old: old || '' };
+  fx({ type: 'ferry', bk, i, from, to, dur, why, id: id || '', old: old || '', lvl: 0 });
+}
+const mmss80 = s => { s = Math.max(0, Math.ceil(+s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+function padState(S, bk, now) {
+  S = S || curS; now = now || Date.now(); const out = [];
+  if (!S || !Array.isArray(S.bases)) { for (let i = 0; i < 10; i++) out.push({ i, n: i + 1, open: false, name: '', at: 'none', why: 'closed', ferry: null, mx: null, stage: 0, model: '', items: [], paused: false }); return out; }
+  bk = bkOf(S, bk); const b = S.bases[bk];
+  for (let i = 0; i < 10; i++) {
+    const open = !!(b && b.open && b.rl[i]), f = open ? fyGet80(S, bk, i) : null, fOn = !!(f && f.e > now), t = open && b.mxT ? b.mxT[i] : 0, inMx = t > 0;
+    let model = ''; if (open) { try { model = fleetFor(S, bk, i).model; } catch (e) { model = ''; } }
+    const kind = inMx ? (mxKindById(b.mxK[i]) || mxKind(b.mxN[i] + 1)) : null, dur = inMx ? Math.max(1, (t - (b.mxS[i] || t)) / 1000) : 0, left = inMx ? Math.max(0, (t - now) / 1000) : 0;
+    const ferry = fOn ? { from: f.from, to: f.to, f: clamp((now - f.s) / Math.max(1, f.e - f.s), 0, 1), left: Math.max(0, (f.e - now) / 1000), dur: (f.e - f.s) / 1000, why: f.why } : null;
+    const at = !open ? 'none' : ferry ? 'ferry' : inMx ? 'apt' : 'line';
+    const why = !open ? 'closed' : ferry ? (ferry.why === 'open' ? 'new' : ferry.why) : inMx ? 'mx' : '';
+    out.push({ i, n: i + 1, open, name: open ? lineN(bk, i) : '', at, why, ferry, mx: inMx ? { kind: kind.id, name: kind.n, left, f: clamp(1 - left / dur, 0, 1) } : null,
+      stage: stageOf80(open ? b.rl[i] : 0).st, model, items: items80(S, bk, i).slice(), paused: open && (inMx || fOn) });
+  }
+  return out;
+}
+// mxState enrichi : away, stop, leftTxt, awayTxt
+const mxState79 = mxState;
+mxState = function (S, b, now) {
+  const out = mxState79(S, b, now); S = S || curS; now = now || Date.now(); const B = typeof b === 'number' ? S.bases[b] : b || S.bases[S.cur];
+  for (const e of out) {
+    if (e.k >= 10 || !B) { e.away = false; e.stop = false; e.leftTxt = ''; e.awayTxt = ''; continue; }
+    const f = fyGet80(S, B.k, e.k), back = !!(f && f.why === 'back' && f.e > now && !e.inProgress);
+    e.away = !!e.inProgress; e.stop = e.away || back; e.leftTxt = e.stop ? mmss80(back ? (f.e - now) / 1000 : e.left) : '';
+    e.awayTxt = e.away ? 'En visite · ' + e.leftTxt : back ? 'Retour · ' + e.leftTxt : '';
+  }
+  return out;
+};
+// transferts déclenchés par les changements de modèle et l'ouverture d'une ligne
+function models80(S, bk) { const out = []; const b = S && S.bases && S.bases[bk]; for (let i = 0; i < 10; i++) { let m = ''; if (b && b.open && b.rl[i]) { try { m = fleetFor(S, bk, i).id; } catch (e) { m = ''; } } out.push(m); } return out; }
+function ferryWrap80(fn, bkOfArgs) {
+  return function () {
+    const S = arguments[0] || curS; if (!S || !Array.isArray(S.bases)) return fn.apply(null, arguments);
+    let bk; try { bk = bkOfArgs(S, arguments); } catch (e) { bk = S.cur; } if (!(bk >= 0 && bk < 6)) return fn.apply(null, arguments);
+    const before = models80(S, bk), r = fn.apply(null, arguments); if (!r) return r;
+    const after = models80(S, bk), now = Date.now();
+    for (let i = 0; i < 10; i++) if (before[i] && after[i] && before[i] !== after[i]) { let id = ''; try { id = fleetFor(S, bk, i).model; } catch (e) { id = after[i]; } fyStart80(S, bk, i, 'apt', 'line', 'model', now, 0, id, before[i]); }
+    return r;
+  };
+}
+fleetSet = ferryWrap80(fleetSet, (S, a) => bkOf(S, a[1]));
+occAssign = ferryWrap80(occAssign, (S, a) => Math.floor(+a[2]));
+buyMarket = ferryWrap80(buyMarket, S => S.cur);
+const openRoute79 = openRoute;
+openRoute = function (S, i) { const ok = openRoute79(S, i); if (ok && S && S.bases) { const b = S.bases[S.cur]; if (b && b.open) fyStart80(S, b.k, Math.floor(+i), 'apt', 'line', 'open', Date.now()); } return ok; };
+// E2 : FX « stage » au franchissement d'un seuil (base affichée), quel que soit le chemin d'achat
+function v80Tick(S, now) {
+  if (!S || !Array.isArray(S.bases)) return; const o = v80o(S);
+  for (const b of S.bases) { if (!b || !b.open || !Array.isArray(b.rl)) continue;
+    for (let i = 0; i < 10; i++) { const key = k80(b.k, i), L = b.rl[i] || 0, st = L ? stageOf80(L).st : -1, prev = o.sg[key];
+      if (prev === undefined || st <= prev || b.k !== S.cur || st < 1) { o.sg[key] = st; continue; }
+      o.sg[key] = st; const x = CFG.stages80[st]; fx({ type: 'stage', bk: b.k, i, st, prev: Math.max(0, prev), name: x.name, lvl: st >= 7 ? 3 : 2 });
+      logAdd(S, 'fleet', 'L\'appareil de ' + lineN(b.k, i) + ' passe à l\'état « ' + x.name + ' »', b.k); } }
+  for (const key in o.fy) if (!(o.fy[key] && o.fy[key].e > now - 2000)) delete o.fy[key];
+}
+const tick79 = tick;
+tick = function (S, dt, events) { tick79(S, dt, events); try { v80Tick(S, Date.now()); } catch (e) { /* jamais bloquant */ } };
+
 CFG.evList = EVD.map(d => d.id);
 // v7 : programme de la compagnie (nouveautés v7 en priorité, à leur jour)
 CFG.prog.splice(6, 0, ...CFG.v7.items.map(x => ({ k: 'v7', id: x.id, base: -1, prio: true, d: x.d })));
@@ -4601,5 +4762,7 @@ Object.assign(API, { helpOn, v72Fix, visK, ingQ, presExplain, nightState, guide,
 Object.assign(API, { offline, applyOffline, fleetModels, fleetSet, overview, bestBuy, followSeen, awayInfo, setAway, market, buyMarket, occList, occAssign, bladeJob, bladeVib, bladeDone, v75Fix, v75Force });
 // ----- v7.6 (ajouts) -----
 Object.assign(API, { accInfo, accUp, accMul, accEqName, accCostLog, accAfford, v76Fix });
+// ----- v8.0 (ajouts) -----
+Object.assign(API, { heliStage, heliItems, buyItem, itemMul, padState, mxState, fleetSet, occAssign, buyMarket, openRoute, tick, v80Fix, stageOf80 });
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HTG = API;
 })(typeof window !== 'undefined' ? window : globalThis);
