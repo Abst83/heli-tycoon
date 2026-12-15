@@ -3188,17 +3188,18 @@ function pkAdd(x, y, w, h, o) { if (PKN >= 128) return; let p = PK[PKN]; if (!p)
 // HTR.pick(x, y, monde) : x en px CSS ; y en coordonnées ÉCRAN du canvas (clientY - haut du monde), comme index.html l'appelle.
 // monde === true : y en coordonnées monde (avec le défilement). Sans 3e argument, on essaie l'écran puis le monde.
 // Ne vole jamais un toucher destiné à une commande (cabine, chef, plaque « Ouvrir »…), sauf l'étiquette de visite de la ligne visée.
-function pickAt(x, wy) {
+function pickAt(x, wy, lt) {
   const sy = wy - lastSY;
   for (let pass = 0; pass < 2; pass++) // v7.1 : les objets d'action (événements, act) passent avant le décor (flotte, bus, équipage, entretien : sans act)
   for (let k = PKlast.length - 1; k >= 0; k--) { const p = PKlast[k], m = 6; if (!p.o.act !== !!pass) continue; if (!(x >= p.x - m && x <= p.x + p.w + m && wy >= p.y - m && wy <= p.y + p.h + m)) continue;
     let blk = false; for (const b of LBlast) if (b.t === 0 && b.kind !== p.o.allow && x >= b.x && x <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) { blk = true; break; }
-    if (blk) continue; const r = { kind: p.o.kind, id: p.o.id, act: p.o.act, i: p.o.i }; if (p.o.bk != null) r.bk = p.o.bk; return r; }
-  return null;
+    if (blk) continue; const r = { kind: p.o.kind, id: p.o.id, act: p.o.act, i: p.o.i }; if (p.o.bk != null) r.bk = p.o.bk; if (p.o.p != null) r.p = p.o.p;
+    if (lt && SEL81.id && F81.on && r.kind !== 'pad' && !r.act) { const t = lineTarget81(x, wy); if (t) return t; } return r; }
+  return lt && F81.on ? lineTarget81(x, wy) : null; // v8.1 : sélection active -> toucher une ligne ouverte = l'y affecter
 }
 function pick(x, y, world) {
   x = +x; y = +y; if (!(x === x) || !(y === y) || !PKlast.length) return null;
-  const r = world === true ? pickAt(x, y) : pickAt(x, y + lastSY) || (world === false ? null : pickAt(x, y));
+  const r = world === true ? pickAt(x, y, 1) : pickAt(x, y + lastSY, 1) || (world === false ? null : pickAt(x, y, 0));
   if (r && r.kind === 'crew') { // prénom discret au toucher
     let n = CNM.get(r.id) || ''; if (!n) for (const F of [CW.boss].concat(CW.pad, CW.mech, CW.cabin, CW.desk, [CW.hangar], ...CW.padX.filter(Boolean))) if (F && F.cid === r.id) { n = F.cn; break; }
     if (n) { TAG.id = r.id; TAG.n = n; TAG.t = nowClock; }
@@ -4206,7 +4207,8 @@ const PH = 16.5, QSLOT = [[13, 83.5], [21, 84], [29, 83.6], [10, 88.5], [19, 89.
 const RMC = [];
 function gcall(G, fn, a, b2, c2, d2) { const f = G && G[fn]; if (typeof f !== 'function') return undefined; try { return f(a, b2, c2, d2); } catch (_) { return undefined; } }
 function rowModel(G, S, b, i) {
-  let m = RMC[i]; if (m && m.bk === b.k && m.th === curTh && FRN - m.f < 40 && FRN >= m.f) return m;
+  if (F81.on && F81.line[i]) return rowModel81(i); // v8.1 : modèle, immatriculation et livrée de l'appareil affecté
+  let m = RMC[i]; if (m && m.h81) m = null; if (m && m.bk === b.k && m.th === curTh && FRN - m.f < 40 && FRN >= m.f) return m;
   if (!m) m = RMC[i] = {}; m.bk = b.k; m.th = curTh; m.f = FRN;
   let id = '', ty = '', k = 1, liv = null;
   const rare = gcall(G, 'rareFor', S, b.k, i);
@@ -4226,7 +4228,7 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   const lv = RM.liv || livForRow(G, S, b, i);
   GK = missionKind(G, S, b, i, RM); GKR[i] = GK; GR = (HT[ty].R || 23) * sc + 2; ROWT = R.T > 0.3 ? +R.T : 3.5; RU[i].kind = GK;
   st8Read(G, S, b, i); const st8 = S8.st[i], it8 = S8.it[i], aw8 = away8(i), tr8 = TR8[i].on; // v8 : état de l'appareil (épave -> légende) et équipements
-  const sp = spr8(HELI_COL[i], sc, false, ty, reg, lv, st8, it8), spS = spr8(HELI_COL[i], sc, true, ty, reg, lv, st8, it8);
+  const hc = hc81(i), sp = spr8(hc, sc, false, ty, reg, lv, st8, it8), spS = spr8(hc, sc, true, ty, reg, lv, st8, it8);
   const shP = heliShadow(ty, sc, false), shF = heliShadow(ty, sc, true);
   const running = !!(b.rr[i] || b.mr[i]);
   const padX = row.padX, padY = row.padY, dX = row.destX, dY = y + LY;
@@ -4253,8 +4255,10 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   }
   { const Wd = windRead(G, S, b, now); if (NOTERM) sock2(c, padX - 38, y + 74, 21, Wd.side, WX.hold[i] && (WX.fx === 'gust' || WX.fx === 'gale' || WX.fx === 'willi') ? 1 : Wd.tense, Wd.fore, Wd.gust, clock, i * 1.7, dh('manche') ? ['#2f8f9d', '#f2c230', '#d1495b', '#ffffff'] : ['#ff6a1a', '#ffffff']); }
   const crewWave = traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstMode, dustCol, clock, hold);
+  { const LP = F81.LP[i]; LP.on = hold < 2 ? 1 : 0; LP.x = VIS[0].x; LP.y = VIS[0].y; LP.s = sc; LP.air = VIS[0].air; } // v8.1 : position de l'appareil (surbrillance de sélection)
+  if (F81.on && F81.lineEmpty[i]) emptyAire81(c, row, i, clock); // v8.1 : aire sans appareil, balisée
   if (hold === 1) holdDress(c, padX, padY - cyOff, sc, clock, i, WX.fx, y);
-  if (tr8 && !aw8) { const T8 = TR8[i]; trDraw8(c, row, i, spr8(HELI_COL[i], sc, false, ty, reg, lv, T8.from, T8.it0), sp, padX, padY - cyOff, clock); const P0 = FPK[i] || (FPK[i] = { kind: 'fleet', id: '', i, bk: 0 }); P0.bk = b.k; P0.i = i; pkAdd(padX - 24 * sc, padY - cyOff - 17 * sc, 46 * sc, 32 * sc, P0); }
+  if (tr8 && !aw8) { const T8 = TR8[i]; trDraw8(c, row, i, spr8(hc, sc, false, ty, reg, lv, T8.from, T8.it0), sp, padX, padY - cyOff, clock); const P0 = FPK[i] || (FPK[i] = { kind: 'fleet', id: '', i, bk: 0 }); P0.bk = b.k; P0.i = i; pkAdd(padX - 24 * sc, padY - cyOff - 17 * sc, 46 * sc, 32 * sc, P0); }
   if (!NOTERM && !running && hold !== 2 && CW.cabin[i]) { const PP = CW.cabin[i]; drawFig(c, PP, 'idle', (clock / 3.8 + i * 0.3) % 1, 8, padX + 25, y + 90, PH, -1); crewSeen(PP, padX + 25, y + 90, 1); } // pilote de la ligne, près de son appareil
   if (hold === 2) { mxScene(c, sp, padX, padY, 1, MX.kind[i], clock, i * 7, 1); const P0 = MPK[i] || (MPK[i] = { kind: 'mx', id: '', i, bk: 0 }); P0.bk = b.k; pkAdd(padX - 30 * sc, padY - 34 * sc, 60 * sc, 36 * sc, P0); }
   else if (onPad && mxDn < 1.2 && hold !== 3) { mxSweep(c, sp, padX, padY - cyOff, 1, mxDn / 1.1, 1); mxDoneText(i, padX + 24, row.y + 63, 4); }
@@ -5788,14 +5792,14 @@ function drawInner(c, o) {
   if (!SNAP) trackState(G, b, Lo);
   mxRead(G, S, b, now, clock); wxRead(G, S, b, now, dt, th); nightRead(G, S, b, now); lqN = 0;
   if (AIRM) { pads8(Lo0, W); if (PADS8.list.length) AIRG.g.pads = []; } else PADS8.list = []; // v8 : plots de l'aéroport
-  if (!SNAP) { mxs8Read(G, S, b); eng8Read(G, S, b); watch8(G, S, b, Lo, clock); }
+  if (!SNAP) { mxs8Read(G, S, b); fl81Read(G, S, b, Lo, clock); if (F81.on) ENG8 = null; else eng8Read(G, S, b); watch8(G, S, b, Lo, clock); if (F81.on) fl81Post(); } // v8.1 : flotte (avant watch8 : changement d'appareil sur une ligne)
 
   // \u00e9v\u00e9nements de la frame
   const ev = o.events;
   if (ev && ev.length) {
     for (let k = 0; k < ev.length; k++) {
       const e = ev[k];
-      if (e && (e.type === 'stage' || e.type === 'item' || e.type === 'ferry')) { fx8(e, clock); continue; }
+      if (e && (e.type === 'stage' || e.type === 'item' || e.type === 'ferry' || e.type === 'assign' || e.type === 'buy')) { if (!fx81(e, clock) && e.type !== 'assign' && e.type !== 'buy') fx8(e, clock); continue; }
       if (e.type === 'mx') { const k = +e.k; if (k >= 0 && k < MXN && since(MX.done[k]) > 2 && !MX.on[k]) { MX.done[k] = clock; MX.told[k] = 0; } }
       else if (e.type === 'trip') {
         const row = Lo.rows[e.i]; if (!row) continue;
@@ -5905,7 +5909,7 @@ function drawInner(c, o) {
     const row = rows[r]; if (row.y + row.h < y0 - 40 || row.y > y1 + 40) continue;
     if (!row.locked) { drawRow(c, o, row, G, S, b, P, now, clock, base); if (MX.on[row.i] && row.y + RH > y0 && row.y < y1) MX.vis = 1; }
   }
-  if (AIRM && PADS8.list.length) ferryDraw8(c, G, S, b, Lo, clock); // v8 : vols de transfert aéroport <-> ligne
+  if (AIRM && PADS8.list.length) { if (F81.on) ferryDraw81(c, G, S, b, Lo, clock); else ferryDraw8(c, G, S, b, Lo, clock); } // v8 : vols de transfert aéroport <-> ligne
   // navette (ou, sans minibus, flux de passagers vers l'accueil)
   if (NOTERM) { for (let k = 0; k < RIDE.length; k++) RIDE[k].on = 0; } else if (NOBUS) paxFlow(c, Lo, W, y0, y1, clock, dt); else drawShuttle(c, o, G, S, b, Lo, now, clock);
   if (!NOTERM && y0 < Lo.head + 20) presDecor(c, G, S, b, Lo, clock);
@@ -8965,7 +8969,7 @@ function airDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1) {
     for (let k = 1; k <= 4; k++) c.lineTo(mx + 0.4 + k * 2.4, top + 0.4 + Math.sin(wv - k) * 0.7 * k / 4);
     for (let k = 4; k >= 0; k--) c.lineTo(mx + 0.4 + k * 2.4, top + 5 + Math.sin(wv - k) * 0.7 * k / 4); c.closePath(); c.fill(); }
   // appareils garés (statiques, rotor arrêté, pales amarrées) sur l'aire de stationnement
-  if (PADS8.list.length) padsDraw8(c, G, S, b, Lo, W, th, clock); // v8 : 10 plots numérotés, l'appareil de la ligne s'y pose
+  if (PADS8.list.length) { if (F81.on) padsDraw81(c, G, S, b, Lo, W, th, clock); else padsDraw8(c, G, S, b, Lo, W, th, clock); } // v8 : 10 plots numérotés, l'appareil de la ligne s'y pose
   for (let q = 0; q < g.pads.length; q++) { const px = g.pads[q], gy = g.apY + 50 + 4, s = W < 360 ? 0.6 : 0.66, ty = ['l', 't', 'l'][(b.k + q) % 3];
     const sp = heliSprite(['#f3f4f1', '#1f3a5f', '#c8553d'][(b.k + q) % 3], 1, s, false, false, ty, q ? 'F-HAPT' : 'F-HAER', ROWLIV[(b.k * 2 + q) % ROWLIV.length]);
     const sh = heliShadow(ty, s, false); c.globalAlpha = 0.5; c.drawImage(sh.cv, px + 4 - sh.ox, gy + 1 - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
@@ -9012,7 +9016,7 @@ function airNight(c, W, y0, clock) {
   { const f = (clock * 0.5) % 1; glowAt(c, f < 0.5 ? '#ffffff' : '#3fd27a', g.tcx - 5, g.twTop + 2, 10, k * (f % 0.5 < 0.12 ? 0.9 : 0.15)); }
   for (let x = g.apX + 6; x < W - 2; x += 14) { glowAt(c, '#5dff9a', x, g.apY + 1.5, 4, 0.75 * k); glowAt(c, '#5dff9a', x, g.apB - 2, 4, 0.75 * k); }
   for (const px of g.pads) glowAt(c, '#ffe9c0', px, g.apY + 50, 26, 0.18 * k);
-  c.globalCompositeOperation = 'source-over'; padsNight8(c, clock); c.globalCompositeOperation = LIGHT_OP;
+  c.globalCompositeOperation = 'source-over'; if (F81.on) padsNight81(c, clock); else padsNight8(c, clock); c.globalCompositeOperation = LIGHT_OP;
   for (const lx of [g.rx1 + 4, Math.round(g.rx1 * 0.3)]) if (lx > g.tx0 + 6 && lx < g.bt.x - 4) { glowAt(c, '#ffd9a0', lx, g.gy - 20, 10, 0.6 * k); glowAt(c, '#ffd9a0', lx, g.gy + 6, 20, 0.22 * k); }
   if (AIRS.tx > -30) { glowAt(c, '#fff4d6', AIRS.tx + 11, AIRS.ty - 3, 6, 0.8 * k); glowAt(c, '#ff3b30', AIRS.tx - 11, AIRS.ty - 3, 3, 0.7 * k); }
   if (AIRS.tx2 > -30) { glowAt(c, '#fff4d6', AIRS.tx2 - 11, AIRS.ty2 - 3, 6, 0.8 * k); }
@@ -9041,6 +9045,7 @@ function st8Read(G, S, b, i) {
   if (S8.bk !== b.k) { S8.bk = b.k; S8.f.fill(-99); S8.seen.fill(-1); S8.seenIt.fill(-1); S8.rl.fill(-1); S8.mx.fill(-1); S8.mdl.length = 0; for (const t of TR8) t.on = 0; for (const f of FY8) f.on = 0; S8.t0 = nowClock; }
   if (FRN - S8.f[i] < 20 && FRN >= S8.f[i]) return;
   S8.f[i] = FRN;
+  if (F81.on) { const H = F81.line[i]; S8.st[i] = H ? H.st : 0; S8.it[i] = H ? H.it : 0; return; } // v8.1 : l'appareil affecté à la ligne
   let st = -1; const h = gcall(G, 'heliStage', S, b.k, i);
   if (h && typeof h === 'object' && isFinite(+h.st)) st = clamp(Math.floor(+h.st), 0, 7); else if (typeof h === 'number' && isFinite(h)) st = clamp(Math.floor(h), 0, 7);
   if (st < 0) st = st8Of(+b.rl[i] || 0);
@@ -9394,6 +9399,7 @@ function away8(i) { return PS8[i].at === 'apt' || PS8[i].at === 'ferry'; }
 // aperçu d'un état pour l'UI (feuille « Hangar de la ligne ») : HTR.stagePreview(canvas, {st, items:[ids]|masque, model, bk, i, t})
 function stagePreview(cv, o) {
   if (!cv || !cv.getContext) return false; o = o || {};
+  if (o.id != null && F81.byId.has(String(o.id))) { const H = F81.byId.get(String(o.id)); o = Object.assign({ st: H.st, items: H.it, model: H.model || H.ty, reg: H.reg.split('\n')[0], i: H.ci }, o); } // v8.1 : aperçu d'un hélico de la flotte
   const c = cv.getContext('2d'), W = cv.width, H = cv.height; if (!c || W < 4 || H < 4) return false;
   const d0 = DPR; depth = 0;
   try {
@@ -9415,13 +9421,219 @@ function stagePreview(cv, o) {
   return true;
 }
 
+/* ===================== v8.1 : la flotte — chaque hélico a son état, ses équipements, son plot d'attache ; on le met sur la ligne qu'on veut =====================
+   Lu dans le moteur (tous facultatifs) : G.fleetList(S, bk) -> [{id, model, lvl, items, reg, name, p?, line?}], G.heliOn(S, bk, i) -> hélico | null,
+   G.padState(S, bk) -> v8.1 : 10 entrées PAR PLOT {p, id|null, at:'apt'|'line', line, ferry:{from, to, f, ...}|null, mx}.
+   Sans fleetList : mode v8.0 inchangé (un hélico par ligne, plot i = ligne i).
+   Position d'un hélico : 'A' (son plot d'attache) ou 'L'+i (aire de départ de la ligne i). Un changement de position (affectation, échange,
+   retour au parking, visite) est animé (~5 s) : aéroport -> ligne, ligne -> aéroport, ligne -> ligne (deux appareils qui se croisent). */
+const F81 = { on: 0, bk: -1, t0: 0, list: [], byId: new Map(), line: new Array(10).fill(null), lid: new Array(10).fill(''), padE: new Array(10).fill(null), padH: new Array(10).fill(null),
+  loc: new Map(), seen: new Set(), anim: new Map(), buy: new Map(), fx: new Map(), lineEmpty: new Uint8Array(10), lineBusy: new Uint8Array(10), LP: [] };
+for (let k = 0; k < 10; k++) F81.LP.push({ on: 0, x: 0, y: 0, s: 1, air: 0 });
+const SEL81 = { id: null, t0: 0 };
+function fin81(v, d) { v = +v; return isFinite(v) ? v : d; }
+function stOfLvl81(G, L) { const T = G && G.CFG && Array.isArray(G.CFG.stages80) ? G.CFG.stages80 : null; let s = 0;
+  if (T && T.length) { for (const e of T) if (e && L >= +e.lvl && isFinite(+e.st)) s = Math.max(s, +e.st | 0); return clamp(s, 0, 7); } return st8Of(L); }
+function itemsMask81(L) { let it = 0; if (Array.isArray(L)) for (const e of L) { if (e && typeof e === 'object' && e.have === false) continue; it |= itBit(e); } else if (isFinite(+L)) it = +L | 0; return it; }
+// lecture de la flotte (chaque image ; calcul léger)
+function fl81Read(G, S, b, Lo, clock) {
+  const fl = AIRM && PADS8.list.length ? gcall(G, 'fleetList', S, b.k) : undefined;
+  if (!Array.isArray(fl)) { if (F81.on) { F81.on = 0; F81.bk = -1; } return; }
+  if (F81.bk !== b.k || !F81.on) { F81.bk = b.k; F81.t0 = clock; F81.loc.clear(); F81.anim.clear(); F81.seen.clear(); F81.buy.clear(); F81.fx.clear(); F81.lid.fill(''); }
+  F81.on = 1; const warm = clock - F81.t0 > 1.2;
+  // plots v8.1 (par plot) si le moteur les donne
+  const ps = gcall(G, 'padState', S, b.k); let v81 = Array.isArray(ps) && ps.length >= 10 && ps.some(e => e && typeof e === 'object' && ('id' in e || 'p' in e));
+  F81.padE.fill(null); F81.padH.fill(null);
+  const pOf = new Map();
+  if (v81) for (let q = 0; q < ps.length; q++) { const e = ps[q]; if (!e || typeof e !== 'object') continue; const p = clamp(fin81(e.p, q) | 0, 0, 9); F81.padE[p] = e; if (e.id != null && e.id !== '') pOf.set(String(e.id), p); }
+  // hélicos
+  F81.list.length = 0; F81.byId.clear(); const used = new Set();
+  for (let q = 0; q < fl.length; q++) { const h = fl[q]; if (!h || typeof h !== 'object' || h.id == null) continue;
+    const id = String(h.id); let p = pOf.has(id) ? pOf.get(id) : isFinite(+h.p) ? +h.p | 0 : isFinite(+h.pad) ? +h.pad | 0 : -1;
+    if (p < 0 || p > 9 || used.has(p)) { p = -1; for (let k = 0; k < 10; k++) if (!used.has(k) && !(F81.padE[k] && F81.padE[k].id != null && String(F81.padE[k].id) !== id)) { p = k; break; } }
+    if (p < 0) continue; used.add(p);
+    const lvl = Math.max(0, fin81(h.lvl != null ? h.lvl : h.L, 1)), st = h.st != null && isFinite(+h.st) ? clamp(+h.st | 0, 0, 7) : h.stage && typeof h.stage === 'object' && isFinite(+h.stage.st) ? clamp(+h.stage.st | 0, 0, 7) : stOfLvl81(G, lvl);
+    const md = String(h.model || h.shape || ''), ty = geoOf(md) || geoOf(h.shape) || heliType(curTh, p), k = MODEL[md] ? MODEL[md].k : RSCALE[md] || RSCALE[h.shape] || 1;
+    const rg0 = typeof h.reg === 'string' ? h.reg : '', nm = typeof h.nick === 'string' ? h.nick : typeof h.name === 'string' && h.name !== rg0 && !/^F-H/.test(h.name) ? h.name : '';
+    const H = { id, p, ci: p, lvl, st, it: itemsMask81(h.items), model: md, ty, k, reg: (typeof h.reg === 'string' && h.reg ? h.reg.slice(0, 8) : regOf(curTh, p)) + (nm ? '\n' + nm.slice(0, 18) : ''),
+      liv: livOf(h.livObj || h.liv) || ROWLIV[p % ROWLIV.length], line: -1, e: F81.padE[p] };
+    F81.list.push(H); F81.byId.set(id, H); F81.padH[p] = H;
+  }
+  // affectations : heliOn(i) > champ line de l'hélico > plot (at 'line')
+  const open = (i) => !!(b.rl && b.rl[i] > 0);
+  for (let i = 0; i < 10; i++) { F81.line[i] = null; if (!open(i)) continue;
+    const r = gcall(G, 'heliOn', S, b.k, i); let H = null;
+    if (r && typeof r === 'object' && r.id != null) H = F81.byId.get(String(r.id)) || null; else if (typeof r === 'string') H = F81.byId.get(r) || null;
+    if (r === undefined) for (const h of F81.list) { const L = h.e && h.e.line != null ? +h.e.line : NaN; const fl0 = fl.find(x => x && String(x.id) === h.id); const L2 = fl0 && typeof fl0.at === 'number' ? fl0.at : fl0 && typeof fl0.line === 'number' ? fl0.line : NaN; if (L2 === i || (isNaN(L2) && L === i && h.e && h.e.at === 'line')) { H = h; break; } }
+    if (H && H.line < 0) { H.line = i; F81.line[i] = H; } }
+  // position et transferts
+  for (const H of F81.list) {
+    const e = H.e; let loc = H.line >= 0 ? 'L' + H.line : 'A', f = -1, dur = 5;
+    if (e) { const fy = e.ferry && typeof e.ferry === 'object' ? e.ferry : null;
+      const eL = isFinite(+e.line) && +e.line >= 0 && +e.line < 10 ? +e.line | 0 : H.line;
+      if (fy) { const tl = isFinite(+fy.toLine) ? +fy.toLine | 0 : isFinite(+fy.toI) ? +fy.toI | 0 : eL; loc = fy.to === 'apt' ? 'A' : tl >= 0 ? 'L' + tl : loc; f = clamp(fin81(fy.f, -1), -1, 1); dur = clamp(fin81(fy.dur, 5), 1, 12);
+        if (fy.from === 'line' || fy.from === 'apt') { const fl0 = isFinite(+fy.fromLine) ? +fy.fromLine | 0 : isFinite(+fy.fromI) ? +fy.fromI | 0 : -1; H.from81 = fy.from === 'apt' ? 'A' : fl0 >= 0 ? 'L' + fl0 : null; } }
+      else if (e.at === 'apt' || e.mx) loc = 'A';
+      else if (e.at === 'line' && eL >= 0) loc = 'L' + eL; }
+    H.loc = loc; H.mx = !!(e && e.mx && loc === 'A');
+    const prev = F81.loc.get(H.id);
+    if (prev && prev !== loc && warm) { const a0 = F81.anim.get(H.id); const from = H.from81 && H.from81 !== loc ? H.from81 : prev;
+      F81.anim.set(H.id, { from: a0 && from === a0.to ? a0.from : from, to: loc, t0: clock, dur: dur, f: f }); }
+    const a = F81.anim.get(H.id); if (a) { if (a.to !== loc) F81.anim.delete(H.id); else { a.f = f; const u = f >= 0 ? f : (clock - a.t0) / a.dur; if (u >= 1 || (f < 0 && clock - a.t0 > a.dur)) F81.anim.delete(H.id); } }
+    else if (!prev && f >= 0 && f < 1 && H.from81 && H.from81 !== loc) F81.anim.set(H.id, { from: H.from81, to: loc, t0: clock - f * dur, dur, f });
+    F81.loc.set(H.id, loc);
+    if (!F81.seen.has(H.id)) { F81.seen.add(H.id); if (warm && loc === 'A') F81.buy.set(H.id, clock); }
+  }
+  // hélico changé sur une ligne : pas de « waouh » (ce n'est pas une montée d'état), suivi d'état repris à zéro
+  for (let i = 0; i < 10; i++) { const id = F81.line[i] ? F81.line[i].id : ''; if (id !== F81.lid[i]) { F81.lid[i] = id; S8.f[i] = -99; S8.seen[i] = -1; S8.seenIt[i] = -1; S8.mdl[i] = null; TR8[i].on = 0; RMC[i] = null; } }
+  if (SEL81.id && !F81.byId.has(SEL81.id)) SEL81.id = null;
+}
+// après watch8 : l'aire de chaque ligne (occupée / vide / transfert) pour drawRow
+function fl81Post() {
+  F81.lineEmpty.fill(0); F81.lineBusy.fill(0);
+  for (const a of F81.anim.values()) for (const L of [a.from, a.to]) if (L[0] === 'L') F81.lineBusy[+L.slice(1)] = 1;
+  for (let i = 0; i < 10; i++) { const H = F81.line[i], Q = PS8[i]; Q.eng = 1; Q.old = null; Q.kind = ''; Q.f = 0; Q.mx = 0;
+    const here = H && H.loc === 'L' + i && !F81.anim.has(H.id);
+    if (!(lastB8 && lastB8.rl[i] > 0)) Q.at = 'none'; else if (here) Q.at = 'line'; else { Q.at = F81.lineBusy[i] ? 'ferry' : 'apt'; F81.lineEmpty[i] = 1; }
+    if (!here) TR8[i].on = 0; }
+}
+function hc81(i) { const H = F81.on ? F81.line[i] : null; return HELI_COL[H ? H.ci % 10 : i]; }
+function rowModel81(i) { const H = F81.line[i]; let m = RMC[i]; if (!m) m = RMC[i] = {};
+  if (H) { m.bk = F81.bk; m.th = curTh; m.f = FRN; m.id = H.model || TY2MODEL[H.ty] || 'mono5'; m.ty = H.ty; m.k = H.k; m.liv = H.liv; m.rare = !!RSHAPE[H.model]; m.reg = H.reg; m.h81 = H.id; return m; }
+  return null; }
+function hm81(H) { return { ty: H.ty, k: H.k, reg: H.reg, liv: H.liv }; }
+// aire de départ sans appareil : balisage au sol (plots coniques, feux à éclats la nuit), sans texte
+function cone81(c, x, y, s) { c.fillStyle = 'rgba(20,16,12,.3)'; ell(c, x + 0.6, y + 0.4, 3.4 * s, 1.1 * s); c.fill(); c.fillStyle = '#2b2622'; rr(c, x - 3 * s, y - 0.8 * s, 6 * s, 1.4 * s, 0.4); c.fill();
+  c.fillStyle = '#ff6a1a'; poly(c, [x - 2.3 * s, y - 0.6 * s, x + 2.3 * s, y - 0.6 * s, x + 0.5 * s, y - 7.6 * s, x - 0.5 * s, y - 7.6 * s]); c.fill();
+  c.fillStyle = '#f6f2ea'; poly(c, [x - 1.6 * s, y - 3.2 * s, x + 1.6 * s, y - 3.2 * s, x + 1.1 * s, y - 4.8 * s, x - 1.1 * s, y - 4.8 * s]); c.fill(); }
+function emptyAire81(c, row, i, clock) {
+  const x = row.padX, y = row.padY, s = lastW < 360 ? 0.9 : 1;
+  const ui = [row.btn, row.info, row.mx, row.locked ? row.open : null, row.mgr && { x: row.mgr.cx - row.mgr.r, y: row.mgr.cy - row.mgr.r, w: row.mgr.r * 2, h: row.mgr.r * 2 }].filter(Boolean), lit = [];
+  for (const [ox, oy] of [[-27, 0], [-17, 7], [-4, 10], [10, 10]]) { const cx = x + ox * s, cy = y + oy; let hit = false; for (const r of ui) if (cx + 4 > r.x - 2 && cx - 4 < r.x + r.w + 2 && cy + 1 > r.y - 2 && cy - 9 < r.y + r.h + 2) { hit = true; break; }
+    if (!hit) { cone81(c, cx, cy, s); if (ox === -27 || ox === 10) lit.push(cx, cy); } }
+  if (NK > 0.15) { c.globalCompositeOperation = LIGHT_OP; const on = (clock * 1.1 + i * 0.13) % 1 < 0.18; for (let q = 0; q < lit.length; q += 2) glowAt(c, '#ffb347', lit[q], lit[q + 1] - 8, 5, (on ? 0.9 : 0.2) * NK); c.globalCompositeOperation = 'source-over'; }
+}
+// marqueur discret posé sur le plot d'attache : « L2 » (son hélico vole sur la ligne 2), « + » (plot libre)
+function padTag81(c, p, s, a) { c.font = '700 8px ' + FONT; const w = Math.ceil(c.measureText(s).width) + 7, h = 10, x = p.x - w / 2, y = p.y - 10.5;
+  c.globalAlpha = a; c.fillStyle = 'rgba(16,24,34,.62)'; rr(c, x, y, w, h, 6); c.fill(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.6; c.stroke();
+  c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, p.x, y + h / 2 + 0.5); c.globalAlpha = 1; }
+function padPlus81(c, p, a) { const k = clamp(p.r * 0.28, 4, 6); c.globalAlpha = a; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.3; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(p.x - k, p.y - 4); c.lineTo(p.x + k, p.y - 4); c.moveTo(p.x, p.y - 4 - k * 0.62); c.lineTo(p.x, p.y - 4 + k * 0.62); c.stroke(); c.lineCap = 'butt'; c.globalAlpha = 1; }
+function padName81(c, p, col, a) { c.globalAlpha = a; c.fillStyle = col; c.font = '800 ' + Math.round(clamp(p.r * 0.55, 8, 10)) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+  sv(c); c.translate(p.x, p.y + 5); c.scale(1, 0.62); c.fillText('P' + (p.i + 1), 0, 0); rs(c); c.globalAlpha = 1; }
+function selRing81(c, x, gy, s, clock) { const k = 0.6 + 0.4 * Math.sin(clock * 4); c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#ffe2a0', x, gy - 8 * s, 30 * s, 0.32 * k); c.globalCompositeOperation = 'source-over';
+  ell(c, x, gy, 24 * s + 2 * k, 6.5 * s + 0.8 * k); c.strokeStyle = 'rgba(255,214,120,' + (0.55 + 0.35 * k).toFixed(3) + ')'; c.lineWidth = 1.4; c.stroke(); }
+function padsDraw81(c, G, S, b, Lo, W, th, clock) {
+  const L = PADS8.list; if (!L.length) return;
+  const T = TH78[th] || TH78.sea, a = Lo.airport, bt = a && a.acc && a.acc.btn, strip = a && a.strip && okR(a.strip) ? a.strip : null;
+  if (strip) { const sl = stripLayer8(th, W, strip, T); c.drawImage(tintOf(sl).cv, 0, strip.y, sl.w, sl.h); }
+  const lay = padLayer8(th, W, L, T, !!strip); if (lay) c.drawImage(tintOf(lay).cv, lay.x0, lay.y0, lay.w, lay.h);
+  sv(c); c.beginPath(); c.rect(0, 0, W, 4000); if (bt && okR(bt)) c.rect(bt.x - 3, 0, bt.w + 6, bt.y + bt.h + 3); c.clip('evenodd');
+  for (const p of L) {
+    const k = p.i, H = F81.padH[k], an = H ? F81.anim.get(H.id) : null, home = H && H.loc === 'A' && !an;
+    padName81(c, p, '#ffffff', H ? 0.85 : 0.7);
+    if (!H) padPlus81(c, p, 0.8);
+    else if (!home) { const tgt = an ? an.to : H.loc; if (tgt[0] === 'L') padTag81(c, p, 'L' + (+tgt.slice(1) + 1), 0.92); }
+    if (home) {
+      const sp = spr8(HELI_COL[H.ci % 10], Math.round(pscale8(p) * H.k * 100) / 100, false, H.ty, H.reg, H.liv, H.st, H.it);
+      const gy = p.y + 2, sh = heliShadow(sp.ty || H.ty, sp.s, false);
+      if (SEL81.id === H.id) selRing81(c, p.x, gy, sp.s / 0.62, clock);
+      c.globalAlpha = 0.5; c.drawImage(sh.cv, p.x + 3 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
+      if (H.mx) mxScene(c, sp, p.x, gy, -1, MX.kind[H.line >= 0 ? H.line : 0] || '', clock, k * 7, 1);
+      else { drawHeli(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, false, clock, k); run8(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, 0, false, H.st, H.it, clock, k, k); }
+      const ub = since(F81.buy.get(H.id) != null ? F81.buy.get(H.id) : -99), uf = since(F81.fx.get(H.id) != null ? F81.fx.get(H.id) : -99), u = Math.min(ub, uf);
+      if (u < 1.4) { mxSweep(c, sp, p.x, gy - 12.5 * sp.s, -1, u / 1.4, 1); for (let q = 0; q < 6; q++) { const aa = q * 1.05 + u * 2.6; c.fillStyle = 'rgba(255,226,140,' + (1 - u / 1.4).toFixed(3) + ')'; star8(c, p.x + Math.cos(aa) * (10 + u * 12), gy - 8 + Math.sin(aa) * (5 + u * 6), 1.8); } }
+    }
+    const P0 = PPK8[k] || (PPK8[k] = { kind: 'pad', id: null, i: k, p: k, bk: 0 }); P0.bk = b.k; P0.i = k; P0.p = k; P0.id = H ? H.id : null;
+    pkAdd(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2, P0);
+  }
+  rs(c);
+}
+function padsNight81(c, clock) {
+  const L = PADS8.list, k = NK; if (!L.length || k <= 0.03) return;
+  c.globalCompositeOperation = LIGHT_OP;
+  for (const p of L) { const on = !!F81.padH[p.i]; for (let q = 0; q < 6; q++) { const a = q / 6 * TAU; glowAt(c, on ? '#5d9bff' : '#ffb347', p.x + Math.cos(a) * (p.r + 1.6), p.y + Math.sin(a) * (p.r * 0.5 + 1), 3.2, (on ? 0.8 : 0.45) * k); } glowAt(c, '#ffe9c0', p.x, p.y, p.r * 1.4, 0.12 * k); }
+  c.globalCompositeOperation = 'source-over';
+}
+// trajectoire ligne -> ligne : montée, transit en arc (côté différent selon le sens, pour que deux appareils qui s'échangent se croisent), finale
+const PT81 = { x: 0, gy: 0, alt: 0, vx: 0 };
+function path81(w, ax, ay, bx, by, W) {
+  const up = 0.14, dn = 0.84, cr = 46, side = by > ay ? 1 : -1;
+  if (w <= up) { const v = sstep(w / up); PT81.x = ax; PT81.gy = ay; PT81.alt = v * cr * 0.6; PT81.vx = side * 10; return PT81; }
+  if (w >= dn) { const v = sstep((w - dn) / (1 - dn)); PT81.x = bx; PT81.gy = by; PT81.alt = (1 - v) * cr * 0.6; PT81.vx = -side * 6; return PT81; }
+  const t = (w - up) / (dn - up), e = sstep(t), bulge = clamp(56 + Math.abs(by - ay) * 0.12, 56, 110);
+  const x0 = ax, x3 = bx, x1 = clamp(ax + side * bulge, 18, W - 18), x2 = clamp(bx + side * bulge, 18, W - 18), y0 = ay, y3 = by, y1 = lerp(ay, by, 0.3), y2 = lerp(ay, by, 0.7), m = 1 - e;
+  PT81.x = m * m * m * x0 + 3 * m * m * e * x1 + 3 * m * e * e * x2 + e * e * e * x3; PT81.gy = m * m * m * y0 + 3 * m * m * e * y1 + 3 * m * e * e * y2 + e * e * e * y3;
+  PT81.vx = 3 * m * m * (x1 - x0) + 6 * m * e * (x2 - x1) + 3 * e * e * (x3 - x2);
+  PT81.alt = t > 0.85 ? lerp(cr, cr * 0.6, (t - 0.85) / 0.15) : t < 0.15 ? lerp(cr * 0.6, cr, t / 0.15) : cr; return PT81;
+}
+function lineSc81(i) { return Math.round((0.86 + i * 0.035) * (lastW < 360 ? 0.86 : 1) * 100) / 100; }
+// transferts (au-dessus des lignes, sous l'interface) + surbrillance de la sélection et des lignes cibles
+function uiClip81(c, Lo, W) { // découpe : rien ne passe sur les commandes (cabine de l'aérogare, plaques, boutons, chefs, visites)
+  c.beginPath(); c.rect(0, lastSY - 50, W, lastH + 100); const m = 2, R = (r) => { if (r && isFinite(r.x) && isFinite(r.y)) c.rect(r.x - m, r.y - m, r.w + m * 2, r.h + m * 2); };
+  const a = Lo.airport; if (a && a.acc && a.acc.btn) R(a.acc.btn);
+  for (const row of Lo.rows) { if (row.y + RH < lastSY - 20 || row.y > lastSY + lastH + 20) continue; R(row.btn); R(row.info); R(row.mx); if (row.locked) R(row.open);
+    if (row.mgr) c.rect(row.mgr.cx - row.mgr.r - m, row.mgr.cy - row.mgr.r - m, (row.mgr.r + m) * 2, (row.mgr.r + m) * 2); }
+  c.clip('evenodd');
+}
+function ferryDraw81(c, G, S, b, Lo, clock) {
+  const W = lastW; sv(c); uiClip81(c, Lo, W);
+  // lignes ouvertes surlignées pendant une sélection (discret : voile chaud + liseré pointillé autour de l'aire de départ)
+  if (SEL81.id && F81.byId.has(SEL81.id)) { const H = F81.byId.get(SEL81.id), k = 0.55 + 0.45 * Math.sin((clock - SEL81.t0) * 3.2), fa = clamp((clock - SEL81.t0) / 0.25, 0, 1);
+    for (const row of Lo.rows) { if (row.locked || !(b.rl[row.i] > 0) || row.y + RH < lastSY || row.y > lastSY + lastH) continue; const cur = H.line === row.i;
+      c.globalAlpha = fa * (cur ? 0.35 : 1); const g = c.createLinearGradient(0, row.y, 0, row.y + RH); g.addColorStop(0, 'rgba(255,214,130,0)'); g.addColorStop(0.5, 'rgba(255,214,130,' + (0.13 + 0.05 * k).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,214,130,0)');
+      c.fillStyle = g; c.fillRect(0, row.y + 4, W, RH - 8);
+      c.fillStyle = 'rgba(255,200,90,' + (0.5 + 0.3 * k).toFixed(3) + ')'; c.fillRect(0, row.y + 6, 2.5, RH - 12); // liseré à gauche de la ligne
+      c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#ffd27a', row.padX, row.padY - 2, 44, 0.28 + 0.12 * k); c.globalCompositeOperation = 'source-over';
+      ell(c, row.padX, row.padY, 40, 12.5); c.strokeStyle = 'rgba(255,196,84,' + (0.6 + 0.3 * k).toFixed(3) + ')'; c.lineWidth = 2; c.stroke();
+      sv(c); c.setLineDash([5, 4]); c.lineDashOffset = -clock * 10; ell(c, row.padX, row.padY, 44, 14.5); c.strokeStyle = 'rgba(255,250,235,' + (0.55 + 0.3 * k).toFixed(3) + ')'; c.lineWidth = 1.2; c.stroke(); rs(c);
+      c.globalAlpha = 1; }
+    const LP = H.loc[0] === 'L' && !F81.anim.has(H.id) ? F81.LP[+H.loc.slice(1)] : null;
+    if (LP && LP.on) selRing81(c, LP.x, LP.air ? LP.y + 13 * LP.s : LP.y + 12.5 * LP.s, LP.s, clock);
+  }
+  for (const H of F81.list) {
+    const an = F81.anim.get(H.id); if (!an) continue;
+    const u = an.f >= 0 ? an.f : clamp((clock - an.t0) / an.dur, 0, 1);
+    const A = an.from, B = an.to, pad = padOf8(H.p); if (!pad) continue;
+    let P, sNow, dir, legOut = 1;
+    if (A[0] === 'L' && B[0] === 'L') { const ra = Lo.rows[+A.slice(1)], rb = Lo.rows[+B.slice(1)]; if (!ra || !rb) continue;
+      P = path81(u, ra.padX, ra.padY, rb.padX, rb.padY, W); sNow = lerp(lineSc81(ra.i), lineSc81(rb.i), sstep(u)) * H.k; }
+    else { const L = A[0] === 'L' ? A : B, row = Lo.rows[+L.slice(1)]; if (!row) continue; legOut = B[0] === 'L' ? 1 : -1;
+      const w = legOut > 0 ? u : 1 - u; P = path8(w, pad.x, pad.y + 2, row.padX, row.padY, W); const sA = pscale8(pad) * H.k, sL = lineSc81(row.i) * H.k; sNow = lerp(sA, sL, sstep(w)); }
+    const sQ = Math.round(sNow * 20) / 20, sp = spr8(HELI_COL[H.ci % 10], sQ, true, H.ty, H.reg, H.liv, H.st, H.it); H.fpos = [Math.round(P.x), Math.round(P.gy - P.alt), +u.toFixed(2)];
+    dir = P.vx >= 0 ? 1 : -1; if (legOut < 0) dir = -dir;
+    const air = P.alt > 1 ? 1 : 0, tilt = air ? clamp(Math.abs(P.vx) * 0.0006, 0, 0.16) : 0, gy = P.gy, hy = gy - 12.5 * sQ - P.alt;
+    const sh = heliShadow(H.ty, sQ, true); c.globalAlpha = 0.35 * clamp(1 - P.alt / 120, 0.2, 1); c.drawImage(sh.cv, P.x + 4 + P.alt * 0.4 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
+    if (SEL81.id === H.id) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#ffe2a0', P.x, hy, 30 * sQ, 0.3); c.globalCompositeOperation = 'source-over'; }
+    ROTOV = null; RPMV = 1; drawHeli(c, sp, P.x, hy, dir, tilt + 0.0001, true, clock, H.p * 3 + 1);
+    run8(c, sp, P.x, hy, dir, tilt, air, true, H.st, H.it, clock, H.p * 3, H.p);
+    if (P.alt < 8) downwash(c, P.x, gy + 2, 0.7 * (1 - P.alt / 8), 1, 18 * sQ + 6, clock * 30, clock, H.p, mbMode(curTh), shade('#b0a080', 0.2), 3);
+  }
+  rs(c);
+}
+// HTR.pick : cible « ligne » pendant une sélection (tout l'espace de la ligne ouverte, hors commandes de l'interface)
+function inR81(x, y, r, m) { return r && x >= r.x - m && x <= r.x + r.w + m && y >= r.y - m && y <= r.y + r.h + m; }
+function lineTarget81(x, wy) {
+  const Lo = lastLo, b = lastB8; if (!SEL81.id || !Lo || !Lo.rows || !b) return null;
+  for (const row of Lo.rows) { if (row.locked || !(b.rl[row.i] > 0)) continue; if (wy < row.y + 2 || wy > row.y + RH - 2) continue;
+    if (inR81(x, wy, row.btn, 4) || inR81(x, wy, row.info, 4) || inR81(x, wy, row.mx, 4)) return null;
+    if (row.mgr && Math.hypot(x - row.mgr.cx, wy - row.mgr.cy) <= row.mgr.r + 4) return null;
+    return { kind: 'lineTarget', i: row.i, bk: b.k }; }
+  return null;
+}
+function setSel81(o) { const id = o && o.id != null ? String(o.id) : null; if (id !== SEL81.id) SEL81.t0 = nowClock; SEL81.id = id; return true; }
+function fx81(e, clock) { if (!F81.on || !e) return false; const id = e.hid != null ? String(e.hid) : e.heli != null ? String(e.heli) : e.type !== 'ferry' && e.id != null ? String(e.id) : '';
+  if ((e.type === 'stage' || e.type === 'item' || e.type === 'buy') && id && F81.byId.has(id)) { const H = F81.byId.get(id); if (H.line >= 0 && H.loc === 'L' + H.line && e.type !== 'buy') { e.i = H.line; return false; } F81.fx.set(id, clock); return true; }
+  if (e.type === 'ferry' || e.type === 'assign' || e.type === 'buy') return true; // transferts : suivis par la position des appareils
+  return false; }
+
 let lastG = null;
 const TCC = new Map(); let TCCk = -1;
 function tintCol(col) { if (GQ <= 0 || !TINT) return col; const ek = GQ * 2 + LT.eve; if (ek !== TCCk) { TCC.clear(); TCCk = ek; } let v = TCC.get(col); if (!v) { const a = rgbOf(col), m = rgbOf(mix(gradeAt(GQ, LT.eve).mid, '#ffffff', 0.12)); v = 'rgb(' + Math.round(a[0] * m[0] / 255) + ',' + Math.round(a[1] * m[1] / 255) + ',' + Math.round(a[2] * m[2] / 255) + ')'; TCC.set(col, v); } return v; }
 const ACCPK = { kind: 'acc', id: '', i: -1, bk: 0, allow: 'kioskAccueil' };
 
 window.HTR = { mxVisible: () => !!MX.vis, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
-  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v8.0-legende', stagePreview, stageNames: ST8N.slice(), pads: () => PADS8.list.map(p => ({ i: p.i, x: p.x, y: p.y, r: p.r })), stageOf: (i) => S8.st[i] | 0, miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
+  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v8.1-flotte', setSel: setSel81, sel: () => SEL81.id, fleetView: () => F81.on ? F81.list.map(H => ({ id: H.id, p: H.p, st: H.st, loc: H.loc, line: H.line, ferry: F81.anim.has(H.id), pos: F81.anim.has(H.id) ? H.fpos || null : null })) : null, stagePreview, stageNames: ST8N.slice(), pads: () => PADS8.list.map(p => ({ i: p.i, x: p.x, y: p.y, r: p.r })), stageOf: (i) => S8.st[i] | 0, miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
   // bandes d'écran (px CSS) où le décor reste calme : aucun texte canvas (gains, bulles, pastilles de mission) ; l'UI y écrit l'argent (haut) et y pose ses objets (bas)
   safeTop: SAFE.top, safeBottom: SAFE.bottom }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
 })();

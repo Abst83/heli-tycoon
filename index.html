@@ -1789,6 +1789,19 @@ body.u72tuto.u76acc #tutoSkip{top:var(--u76sy,140px)!important}
 @media(max-width:359px){.bn.u76side>.si{display:none}.bn.u76side{padding:2px 4px 3px 10px;row-gap:2px}.bn.u76side>.tx{flex-basis:100%}.bn.u76side{right:4px}.bn.u76side .tx b{font-size:12px!important;line-height:14px}.bn.u76side .tx small{font-size:10px!important;line-height:12px}.bn.u76side button{font-size:13px;padding:0 10px;min-height:36px}}
 .u80-pips{display:flex;gap:3px;flex:none}.u80-pips i{width:7px;height:7px;border-radius:50%;background:rgba(246,239,227,.22)}.u80-pips i.on{background:#e9b949}
 .u7-c.u80-it{padding:8px 10px;margin:6px 0}.u7-c.u80-it.on{background:rgba(47,122,85,.07)}.u80-why{color:#9c3f22!important}.u80-bt{margin-top:8px}
+/* v8.1 : rangée « Affecter à la ligne » (feuille Hangar d'un hélico) ; bandeau sobre du geste rapide */
+.u81-as{margin:10px 0 4px;padding:10px;border-radius:12px;background:rgba(29,36,51,.05);box-shadow:inset 0 0 0 1px rgba(29,36,51,.12)}
+.u81-al{display:block;font:600 12px/16px var(--pf);color:var(--mu);margin:0 0 8px}
+.u81-bs{display:flex;flex-wrap:wrap;gap:8px}
+.u81-b{min-width:44px;min-height:44px;padding:0 10px;border:0;border-radius:11px;font:700 15px/1 var(--pf);color:#fff;background:linear-gradient(180deg,#f39274,#e46a49);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 0 #b54c30;flex:none}
+.u81-lv{display:block;margin:8px 0 0;font:500 12px/16px var(--pf);color:var(--mu)}
+.u81-b.g{font-weight:600;font-size:13px;background:rgba(29,36,51,.08);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(29,36,51,.22)}
+.u81-b.on,.u81-b:disabled{background:#fbf6ec;color:var(--ink);box-shadow:inset 0 0 0 2px #2f7a55;cursor:default}
+#u81sel{position:fixed;left:50%;bottom:calc(var(--sb) + 84px);transform:translate(-50%,6px);z-index:5;display:none;width:max-content;max-width:calc(100vw - 32px);min-height:30px;padding:6px 14px;border-radius:10px;
+ background:linear-gradient(180deg,rgba(35,43,61,.92),rgba(22,28,43,.94));border:1px solid rgba(233,185,73,.25);color:#f3ead9;font:500 12.5px/18px var(--pf);text-align:center;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s}
+#u81sel.on{display:block;opacity:1;transform:translate(-50%,0)}
+#u81sel b{font-weight:700;color:#f3c463;white-space:nowrap}
+body.u81s #hint{display:none!important}
 </style>
 <!-- PWA (heli-tycoon-pwa/build.py) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -1801,7 +1814,7 @@ body.u72tuto.u76acc #tutoSkip{top:var(--u76sy,140px)!important}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="69f609b5263a">
+<meta name="ht-build" content="6314805b1e01">
 <script id="ht-pwa">
 /* PWA (ajouté par heli-tycoon-pwa/build.py) : service worker, stockage persistant, bandeau de mise à jour. */
 (function(){
@@ -1923,6 +1936,7 @@ body.u72tuto.u76acc #tutoSkip{top:var(--u76sy,140px)!important}
   <button id="ctBar" aria-label="Contrats"><svg class="lic" aria-hidden="true"><use href="#l-clip"/></svg><span id="ctPc">Contrat 0 %</span><span class="sr" id="ctL">Contrats</span><span class="sr" id="ctV"></span><span id="ctStrip" aria-hidden="true"><i id="ctP" style="width:0"></i></span></button>
 </div>
 <div id="hint" role="status"></div>
+<div id="u81sel" role="status" aria-live="polite"></div>
 <div id="sar" class="glass bn" role="status" aria-live="polite"></div>
 <div id="ev" class="glass bn" role="status" aria-live="polite"></div>
 <div id="wx" class="glass bn" role="status" aria-live="polite"></div>
@@ -2059,13 +2073,13 @@ const inC=(x,y,c)=>Math.hypot(x-c.cx,y-c.cy)<=c.r+3;
 const inBtn=(x,y,r,c)=>inR(x,y,r,8)&&!(c&&Math.hypot(x-c.cx,y-c.cy)<=c.r+3)&&!(c&&x<r.x&&c.cx<r.x);
 let gold=null,nextG=40;
 function lvOf(kind,b,i){return kind==='acc'?(+b.acc||0):kind==='r'?b.rl[i]:kind==='s'?b.sl:b.tl}
-function doBuy(kind,i,quiet){lastAct=performance.now();if(kind==='acc')return u76AccBuy(quiet);const b=B(),lv0=lvOf(kind,b,i);const n=G.levelUp(S,kind,i,mode==='max'?'max':Math.min(mode,C.maxLevel-lv0));
+function doBuy(kind,i,quiet){lastAct=performance.now();if(kind==='acc')return u76AccBuy(quiet);if(kind==='r'&&u81NoHeli(i))return 0;const b=B(),lv0=lvOf(kind,b,i);const n=G.levelUp(S,kind,i,mode==='max'?'max':Math.min(mode,C.maxLevel-lv0));
  if(!n){if(!quiet)snd('error');return 0}
  // son d'achat v6 (arpège borné, timbre par étape) ; le palier (×2, ×5) arrive par les FX « mile » / « bigMile » du moteur
  if(A&&typeof A.buy==='function')au('buy',n,{kind:kind==='r'?'rotor':kind==='s'?'bus':'term'});else snd(quiet?'buy':'levelup');
  if(hold)hold.tot=(hold.tot||0)+n;
  return n}
-function btnAt(x,y){const b=B(),L=G.layout(W,b);if(u76AccHit(x,y,L))return{kind:'acc',i:0};for(const r of L.rows){if(!r.locked&&inBtn(x,y,r.btn,r.mgr))return{kind:'r',i:r.i}}
+function btnAt(x,y){const b=B(),L=G.layout(W,b);if(u76AccHit(x,y,L))return{kind:'acc',i:0};if(typeof u81S!=='undefined'&&u81S)return null;for(const r of L.rows){if(!r.locked&&inBtn(x,y,r.btn,r.mgr))return u81NoHeli(r.i)?null:{kind:'r',i:r.i}}
  if(!(G.CFG&&G.CFG.noBus)&&inBtn(x,y,L.shuttle.btn,L.shuttle.mgr))return{kind:'s',i:0};if(!u74NT()&&inBtn(x,y,L.term.btn,L.term.mgr))return{kind:'t',i:0};return null}
 let hold=null,holdUsed=0,tapCb=0,tapCt=0; // tapCb : touchers « rush » enchaînés (son de collecte en chaîne)
 // achat maintenu : première répétition à 550 ms, annulé si le doigt bouge de plus de 8 px
@@ -2083,6 +2097,7 @@ function pickTap(x,y,sy){if(!R||typeof R.pick!=='function')return false;let p=nu
  if(r&&r.ok!==false){try{R.burst&&R.burst(x,y,'sparkle')}catch(e){}fxUI();bnUpd();save()}
  return true}
 world.addEventListener('click',e=>{const x=e.clientX,sy=e.clientY-WT,y=sy+world.scrollTop,b=B(),L=G.layout(W,b);lastAct=performance.now();
+ if(u81S&&u81SelTap(x,y,sy)){holdUsed=0;return}
  if(u76AccHit(x,y,L)){if(!holdUsed)doBuy('acc',0);holdUsed=0;return}
  if(pickTap(x,y,sy))return;
  if(gold&&Math.hypot(gold.x-x,gold.y-sy)<50){catchGold();return}
@@ -2090,7 +2105,7 @@ world.addEventListener('click',e=>{const x=e.clientX,sy=e.clientY-WT,y=sy+world.
   if(r.locked){if(inR(x,y,r.open))openRouteUI(r.i);return}
   if(r.mx&&inR(x,y,r.mx,6)&&mxTapOk(r.i)){mxTap(r.i,r.mx);return}
   if(inC(x,y,r.mgr)){mgrTap('r',r.i);return}
-  if(inBtn(x,y,r.btn,r.mgr)){if(!holdUsed)doBuy('r',r.i);holdUsed=0;return}
+  if(inBtn(x,y,r.btn,r.mgr)){if(!holdUsed&&!u81NoHeli(r.i))doBuy('r',r.i);holdUsed=0;return}
   // nom peint de la ligne : sa fiche (production, goulot, chef) dès que la ligne n'attend plus un tap pour décoller
   if(r.info&&inR(x,y,r.info,4)&&(b.mr[r.i]||S.pt>60)){openSheet('r',r.i);return}
   const tr=G.tapStage(S,'r',r.i);if(tr){if(tr==='rush'){const nw=performance.now();tapCb=nw-tapCt<1500?tapCb+1:1;tapCt=nw;if(tapCb>1&&A&&typeof A.combo==='function')au('combo',tapCb);else snd('tap')}else snd('takeoff');S.taps++}return}
@@ -2114,7 +2129,7 @@ let sel=null,mode=1,lastSheet='',flashSel='';
 const MODES=[1,10,50,'max'];function syncChip(){const t=mode==='max'?'Max':'×'+mode;$('modeV').textContent=t;$('modeChip').setAttribute('aria-label',"Quantité d'achat : "+t)}
 $('modeChip').onclick=()=>{mode=MODES[(MODES.indexOf(mode)+1)%4];syncChip();snd('tap')};
 function openSheet(kind,i){if(kind==='t'&&u74NT())return;sel={kind,i};lastSheet='';$('sheet').scrollTop=0;renderSheet();$('sheet').classList.add('open');$('sheetBg').style.display='block';snd('tap')}
-function closeSheet(){livMarkSeen();carMarkSeen();sel=null;$('sheet').classList.remove('open');$('sheetBg').style.display='none'}
+function closeSheet(){livMarkSeen();carMarkSeen();const q81=sel&&sel.kind==='hangar'&&typeof u81H!=='undefined'&&u81H&&u81H.quick&&u81H.id?u81H.id:'';sel=null;if(typeof u81H!=='undefined')u81H=null;if(q81&&u81On())u81SelOn(q81);$('sheet').classList.remove('open');$('sheetBg').style.display='none'}
 $('sheetBg').onclick=closeSheet;
 function stat(kind,b,i,dl){const now=Date.now();let o;if(kind==='r'){b.rl[i]+=dl;o=G.route(S,b,i,now);b.rl[i]-=dl}else if(kind==='s'){b.sl+=dl;o=G.shuttle(S,b,now);b.sl-=dl}else{b.tl+=dl;o=G.terminal(S,b,now);b.tl-=dl}return o}
 function stageSheet(){const b=B(),{kind,i}=sel,lv=kind==='r'?b.rl[i]:kind==='s'?b.sl:b.tl;
@@ -2361,6 +2376,7 @@ function holdDone(k){const b=B();
  if(k.indexOf('liv:')===0){livBuyUI(k.slice(4));lastSheet='';renderSheet();return}
  if(k==='mech'){mechUI();lastSheet='';renderSheet();return}
  if(k.indexOf('itm:')===0){u80Buy(k.slice(4));lastSheet='';renderSheet();return}
+ if(k.indexOf('hbuy:')===0){u81BuyHeli(+k.slice(5)||0);lastSheet='';renderSheet();return}
  if(k.indexOf('mkt:')===0){u75MktBuy(k.slice(4));lastSheet='';renderSheet();return}
  if(k.indexOf('ext:')===0){extChooseUI(k.slice(4));lastSheet='';renderSheet();return}
  if(k.indexOf('lic:')===0){licBuyUI(k.slice(4));lastSheet='';renderSheet();return}
@@ -3655,7 +3671,7 @@ function u7StageExtra(kind,i){const b=B();let h='';const a=mxArr(b),k=kind==='r'
   else{const nk=nkOf(S.cur);if(nk!=null){const bon=Math.round((C.nightBonus||.3)*100),cost=nvgCost(b);
    h+=`<div class="card"><b>${LI('moon')} Vol de nuit</b><div class="sub">${b.nvg?'Équipage qualifié : prime de nuit +'+bon+' %'+(nk>.5?' · active maintenant':''):'Qualifie l\'équipage au vol de nuit : +'+bon+' % sur chaque vol de nuit.'} Heure locale : ${LV(locT(S.cur))}.</div></div>`;
    if(!b.nvg&&fn('buyNight'))h+=S.ing>=cost?HOLD('nvg','Qualifier · '+cost+' lingots','Maintenir pour confirmer','sm'):`<button class="cta sm" disabled>Qualification vol de nuit<small>${cost} lingots · il en manque ${cost-S.ing}</small></button>`}}
-  if(u7f('heliItems'))h+=`<div class="btns"><button class="b" data-u80open="${i}">${I('heli')} Hangar : appareil et équipements</button></div>`;else if(u7f('fleetModels')||u7f('rareFor')||u7f('nameSet'))h+=`<div class="btns"><button class="b" data-u7fleet-open="${i}">${I('heli')} Appareil, immatriculation, surnom</button></div>`}
+  if(u7f('heliItems')){if(!u81On()||u81On_(i))h+=`<div class="btns"><button class="b" data-u80open="${i}">${I('heli')} Hangar : appareil et équipements</button></div>`;else h+=`<p class="d-nt">Aucun appareil sur cette ligne : touche un plot de l'aéroport pour en affecter un.</p>`}else if(u7f('fleetModels')||u7f('rareFor')||u7f('nameSet'))h+=`<div class="btns"><button class="b" data-u7fleet-open="${i}">${I('heli')} Appareil, immatriculation, surnom</button></div>`}
  if(kind==='s'&&!(G.CFG&&G.CFG.noBus)&&u7f('busModels'))h+=`<div class="btns"><button class="b" data-u7bus-open="1">${I('bus')} Changer de véhicule</button></div>`;
  return h}
 
@@ -3679,7 +3695,7 @@ function u7Pick(p,x,sy){const k=u7txt(p.kind),b=B(),i=+p.i,wy=sy+world.scrollTop
  case'pres':presTab='ext';openSheet('pres');return true;
  case'crew':case'boss':{if(k==='boss'||p.id==='boss'){openSheet('boss');return true}if(!p.id)return false;openSheet('crewc',String(p.id));return true}
  case'load':{if(!u7f('perfectLoad'))return false;let r=null;try{r=G.perfectLoad(S,S.cur,isFinite(i)?i:0,Date.now())}catch(e){r=null}if(r&&r.ok){u7au('load',r.perfect?'perfect':'porte');try{R.text&&R.text(x,wy-20,r.perfect?'Chargement parfait !':'Bien chargé','#fff3c4',false)}catch(_){}}return true}
- case'pad':{if(!isFinite(i)||i<0||i>=10)return false;return u80Open(i)}
+ case'pad':{if(u81On())return u81Pad(p);if(!isFinite(i)||i<0||i>=10)return false;return u80Open(i)}
  case'flying':{if(!isFinite(i)||i<0)return false;return u75FolStart(i)}
  case'acc':{if(!u76AccBtn())return false;if(!holdUsed)doBuy('acc',0);holdUsed=0;return true}
  case'cat':u7Cat();return true;
@@ -4136,7 +4152,7 @@ function u75SkyTick(){const e=$('u75sky');if(!e)return;const L=G.layout(W,B()),h
  let off=u75Tuto()||world.scrollTop>4||ovOn||!!fol||!!bl0||mOn||!u75Free(e);
  e.classList.toggle('off',off);const nk=u75NextK(),nd=nk>0&&!!(u75Nbi()||{}).ok;e.classList.toggle('nd',nd)}
 // un élément posé sur la scène ne doit toucher aucun panneau fixe (haut, bas, bandeaux, conseil, toast) ni sortir de l'écran
-const U75PAN=['top','nav','sar','ev','wx','ret','goal','tutoSkip','toast','hint','ht-upd'];
+const U75PAN=['top','nav','sar','ev','wx','ret','goal','tutoSkip','toast','hint','ht-upd','u81sel'];
 function u75Free(e){const r=e.getBoundingClientRect();if(r.top<WT+2||r.bottom>innerHeight-2||r.left<0||r.right>innerWidth)return false;
  for(const id of U75PAN){const p=$(id);if(!p)continue;const cs=getComputedStyle(p);if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<.05)continue;const q=p.getBoundingClientRect();
   if(q.width>1&&q.height>1&&q.bottom+4>r.top&&q.top-4<r.bottom&&q.right+4>r.left&&q.left-4<r.right)return false}return true}
@@ -4338,8 +4354,8 @@ function u80Lv(i){const b=B();return b&&b.rl?+b.rl[i]||0:0}
 function u80Stage(i){const s=u7g('heliStage',S.cur,i);return s&&typeof s==='object'&&isFinite(+s.st)?s:null}
 function u80Mx(i){const a=mxArr(B());return a&&a[i]?a[i]:null}
 function u80Away(i){const st=u80Mx(i);return!!(st&&st.away)}
-function u80Open(i){i=Math.floor(+i);if(!(i>=0&&i<10))return false;u7FleetI=i;openSheet('hangar',i);return true}
-function u80Sheet(){const i=sel.i,b=B(),lv=u80Lv(i),nm=routeN(S.cur,i);let h=DH('Hangar de la ligne '+(i+1),esc(nm));
+function u80Open(i){i=Math.floor(+i);if(!(i>=0&&i<10))return false;if(u81On()){const h=u81On_(i);return h?u81Open(h.id,-1,false):false}u81H=null;u7FleetI=i;openSheet('hangar',i);return true}
+function u80Sheet(){if(u81On()&&u81H)return u81Sheet();const i=sel.i,b=B(),lv=u80Lv(i),nm=routeN(S.cur,i);let h=DH('Hangar de la ligne '+(i+1),esc(nm));
  if(!lv){return h+`<p class="d-nt">Ligne fermée · plot ${i+1} balisé, encore libre.</p>`}
  const ps=u7arr(u7g('padState',S.cur))[i],fy=ps&&ps.ferry;
  // état (de l'épave à la légende)
@@ -4368,14 +4384,14 @@ function u80Sheet(){const i=sel.i,b=B(),lv=u80Lv(i),nm=routeN(S.cur,i);let h=DH(
    (act==='start'?`<div class="u7-row u80-bt"><button class="u7-b h" data-u7mx="${i}">Lancer la visite</button></div>`:act==='speed'?`<div class="u7-row u80-bt"><button class="u7-b g" data-u7mx="${i}">Donner un coup de main</button></div>`:act==='wait'?'<small>Hangar occupé : une visite à la fois.</small>':'')+`</div>`}
  if(u7f('nameSet'))h+=`<div class="u7-row u80-bt"><button class="u7-b g" data-u7fleet-open="${i}">Immatriculation et surnom</button></div>`;
  return h}
-function u80Click(t,d){if(d.u80open!==undefined){u80Open(+d.u80open);return'open'}if(d.u80occ){let r=false;try{r=G.occAssign(S,d.u80occ,S.cur,sel.i)}catch(e){}if(r){snd('upgrade');toast('Occasion en service sur '+routeN(S.cur,sel.i),{ic:'heli'});save()}else snd('error');return true}return false}
-function u80Buy(id){if(!sel||sel.kind!=='hangar'||!u7f('buyItem'))return;let r=false;try{r=G.buyItem(S,S.cur,sel.i,id)}catch(e){r=false}
+function u80Click(t,d){if(d.u81up!==undefined){if(u81H&&u81H.id&&u7f('heliUp')){let n=0;try{n=G.heliUp(S,S.cur,u81H.id,mode==='max'?'max':mode)}catch(e){n=0}if(n>0){if(A&&typeof A.buy==='function')au('buy',n,{kind:'rotor'});else snd('levelup');save()}else snd('error')}return true}if(d.u81as!==undefined){if(u81H&&u81H.id)u81Assign(u81H.id,+d.u81as);return true}if(d.u80open!==undefined){u80Open(+d.u80open);return'open'}if(d.u80occ){let r=false;try{r=G.occAssign(S,d.u80occ,S.cur,sel.i)}catch(e){}if(r){snd('upgrade');toast('Occasion en service sur '+routeN(S.cur,sel.i),{ic:'heli'});save()}else snd('error');return true}return false}
+function u80Buy(id){if(!sel||sel.kind!=='hangar'||!u7f('buyItem'))return;let r=false;try{r=G.buyItem(S,S.cur,u81On()&&u81H&&u81H.id?u81H.id:sel.i,id)}catch(e){r=false}
  if(r&&r.ok!==false){snd('upgrade');save()}else snd('error')}
 // FX moteur : une ligne discrète, jamais de fenêtre
-function u80Fx(e){const t=e&&e.type;if(t!=='stage'&&t!=='item')return false;if(e.bk!=null&&+e.bk!==S.cur){lastSheet='';return true}
+function u80Fx(e){if(u81Fx(e))return true;const t=e&&e.type;if(t!=='stage'&&t!=='item')return false;if(e.bk!=null&&+e.bk!==S.cur){lastSheet='';return true}
  const i=+e.i||0;lastSheet='';
- if(t==='stage'){const s=u80Stage(i),n=u7txt(e.name)||(s&&s.name)||U80ST[Math.max(0,Math.min(7,+e.st||0))];toast('Ligne '+(i+1)+' : '+n+' !',{ic:'star',lv:2,pri:2});return true}
- const x=u7arr(u7g('heliItems',S.cur,i)).find(q=>q&&q.id===e.id),n=u7txt(e.name||(x&&x.name)||'');toast('Ligne '+(i+1)+' · '+(n||'équipement')+' · recettes +4'+NB+'%',{ic:'star',pri:1});return true}
+ if(t==='stage'){const s=u80Stage(i),n=u7txt(e.name)||(s&&s.name)||U80ST[Math.max(0,Math.min(7,+e.st||0))];toast((u81FxReg(e)||'Ligne '+(i+1))+' : '+n+' !',{ic:'star',lv:2,pri:2});return true}
+ const x=u81On()?null:u7arr(u7g('heliItems',S.cur,i)).find(q=>q&&q.id===e.id),n=u7txt(e.name||(x&&x.name)||'');toast((u81FxReg(e)||'Ligne '+(i+1))+' · '+(n||'équipement')+' · recettes +4'+NB+'%',{ic:'star',pri:1});return true}
 // v8.0 : bas des plots de l'aéroport à l'écran (la pile du haut qui glisse sous la cabine passe aussi sous les plots) ; 0 sans plots
 function u80PadB(L,st){const ps=L&&L.airport&&Array.isArray(L.airport.pads)?L.airport.pads:null;if(!ps||!ps.length)return 0;let m=0;for(const q of ps)m=Math.max(m,(+q.y||0)+(+q.r||0)+4);return WT+m-st}
 // ligne arrêtée pendant une visite : « En visite · 0:42 » à la place de l'appareil, texte sobre
@@ -4383,6 +4399,139 @@ function u80AwayDraw(L){const a=mxArr(B());if(!a||!L||!L.rows)return;const sy=wo
  for(const r of L.rows){const m=a[r.i];if(!m||!(m.away||m.stop)||r.locked)continue;const s=u7txt(m.awayTxt)||(m.away?'En visite · '+mmss(+m.left||0):'');if(!s)continue;const y=+r.padY-6-sy;if(y<-20||y>H+20)continue;
   if(!on){on=1;ctx.save();ctx.font='600 12px system-ui,-apple-system,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle'}
   const x=+r.padX||126;ctx.lineWidth=3;ctx.strokeStyle='rgba(18,26,43,.55)';ctx.strokeText(s,x,y);ctx.fillStyle='#f6efe3';ctx.fillText(s,x,y)}
+ if(on)ctx.restore()}
+// =====================================================================================================
+// v8.1 · ta flotte, tu la mets où tu veux : feuille « Hangar » d'UN hélico (plot de l'aéroport), rangée « Affecter à la ligne »,
+// achat d'un appareil sur un plot libre (appui long), geste rapide (hélico puis ligne), cabine « Aucun appareil ».
+// Tout appel nouveau est testé (typeof … === 'function') ; sans moteur v8.1 : comportement v8.0 inchangé.
+// =====================================================================================================
+var u81H=null,u81S=null,u81Pend=null;
+function u81On(){return u7f('fleetList')&&u7f('heliAssign')}
+function u81Id(x){return x==null||x===''?'':String(x)}
+function u81Fleet(){return u7arr(u7g('fleetList',S.cur)).filter(h=>h&&typeof h==='object'&&u81Id(h.id))}
+function u81Get(id){id=u81Id(id);return id?u81Fleet().find(h=>u81Id(h.id)===id)||null:null}
+function u81On_(i){const h=u7g('heliOn',S.cur,i);return h&&typeof h==='object'&&u81Id(h.id)?h:null}
+// ligne de l'hélico (0–9) ou -1 s'il est garé
+function u81Line(h){if(!h)return-1;if(typeof h.at==='number'&&isFinite(h.at))return h.at>=0&&h.at<10?Math.floor(h.at):-1;for(const k of['line','i','on']){const v=h[k];if(v!=null&&v!==''&&typeof v!=='boolean'&&isFinite(+v)&&+v>=0&&+v<10)return Math.floor(+v)}
+ if(h.at==='apt'||h.line===null)return-1;const id=u81Id(h.id);for(let i=0;i<10;i++){const o=u81On_(i);if(o&&u81Id(o.id)===id)return i}return-1}
+function u81Reg(h){return u7txt(h&&(h.reg||h.name))||'l\'appareil'}
+function u81Nick(h){const n=u7txt(h&&(h.nick||(h.name&&h.reg&&h.name!==h.reg?h.name:'')));return n}
+function u81RegOf(id){return u81Reg(u81Get(id))}
+function u81Lv(h){return Math.max(0,Math.floor(+(h&&(h.lvl!=null?h.lvl:h.L))||0))}
+// lignes ouvertes de la base affichée (d'après le layout : rangées non verrouillées)
+function u81Lines(){let L=null;try{L=G.layout(W,B())}catch(e){}return L&&Array.isArray(L.rows)?L.rows.filter(r=>r&&!r.locked).map(r=>r.i):[]}
+// ligne ouverte sans appareil affecté : la cabine « Niv. » affiche « Aucun appareil » et ne fait rien
+function u81NoHeli(i){if(!u81On())return false;if(u7f('lineState')){const l=u7arr(u7g('lineState',S.cur))[i];if(l&&typeof l==='object')return!!(l.open&&l.noHeli)}if(!u7f('heliOn')||!u81Lines().includes(i))return false;return!u81On_(i)}
+function u81PadOf(id){const ps=u7arr(u7g('padState',S.cur));id=u81Id(id);for(let k=0;k<ps.length;k++){const q=ps[k];if(q&&u81Id(q.id)===id)return isFinite(+q.p)?+q.p:k}return-1}
+function u81Open(id,p,quick){const h=u81Get(id);if(!h)return false;const i=u81Line(h);u81H={id:u81Id(h.id),p:isFinite(+p)&&+p>=0?+p:h.p!=null&&isFinite(+h.p)?+h.p:u81PadOf(h.id),quick:!!quick};u7FleetI=i>=0?i:0;u81SelOff();openSheet('hangar',i);return true}
+function u81OpenFree(p){u81H={id:'',p:+p,quick:false};u81SelOff();openSheet('hangar',-1);return true}
+// toucher un plot de l'aéroport : {kind:'pad', p, id} (v8.1) ou {kind:'pad', i} (v8.0)
+function u81Pad(pk){const p=Math.floor(isFinite(+pk.p)?+pk.p:+pk.i);if(!(p>=0&&p<10))return false;
+ let id=u81Id(pk.id);if(!id){const q=u7arr(u7g('padState',S.cur))[p];if(q&&q.id!=null)id=u81Id(q.id)}
+ if(id&&u81Get(id))return u81Open(id,p,true);
+ return u81OpenFree(p)}
+function u81Sheet(){const hc0=u81H||{};if(!hc0.id)return u81FreeSheet(hc0.p);const h=u81Get(hc0.id);
+ if(!h){return DH('Hangar','')+`<p class="d-nt">Cet appareil n'est plus dans la flotte de la base.</p>`}
+ const id=u81Id(h.id),i=u81Line(h),lv=u81Lv(h),reg=u81Reg(h),b=B(),pn=hc0.p>=0?'P'+(hc0.p+1):'';
+ if(sel)sel.i=i;
+ let h1=DH('Hangar · '+u7q(reg),i>=0?'Ligne '+(i+1)+' · '+esc(routeN(S.cur,i)):'Garé'+(pn?' au plot '+pn:' à l\'aéroport'));
+ if(u81Nick(h))h1+=`<p class="d-nt">« ${u7q(u81Nick(h))} »</p>`;
+ // affectation : lignes ouvertes, la ligne actuelle marquée ; « Garer » pour le ramener
+ const ai=u7g('heliAssignInfo',S.cur,id),ar=ai&&Array.isArray(ai.rows)?ai.rows:null,ls=ar?ar.filter(r=>r&&r.open).map(r=>+r.i):u81Lines(),ps=u7arr(u7g('padState',S.cur)),q=ps.find(x=>x&&u81Id(x.id)===id),fy=q&&q.ferry;
+ const rI=k=>ar?ar.find(r=>r&&+r.i===k)||null:null,pk=!(ai&&ai.park&&ai.park.ok===false);
+ h1+=`<div class="u81-as" role="group" aria-label="Affecter à la ligne"><span class="u81-al">Affecter à la ligne</span><div class="u81-bs">`+
+  ls.map(k=>{const on=k===i,ri=rI(k),no=!on&&ri&&ri.ok===false,on2=on?'':ri?u7txt(ri.otherName):(()=>{const o=u81On_(k);return o?u81Reg(o):''})();return`<button class="u81-b${on?' on':''}" data-u81as="${k}" ${on?'disabled aria-pressed="true"':no?'disabled':''} aria-label="Ligne ${k+1} : ${esc(routeN(S.cur,k))}${on?' (ligne actuelle)':on2?' (échange avec '+u7q(on2)+')':''}">${k+1}</button>`}).join('')+
+  `<button class="u81-b g${i<0?' on':''}" data-u81as="-1" ${i<0?'disabled aria-pressed="true"':!pk?'disabled':''}>Garer</button></div>`+
+  (()=>{const dn=ar?ar.filter(r=>r&&r.open&&+r.i!==i&&isFinite(+r.lvlAfter)&&+r.lvlAfter>0&&+r.lvlAfter!==lv):[];return dn.length?`<small class="u81-lv">Niveau après affectation : ${dn.map(r=>'L'+(+r.i+1)+NB+'→'+NB+fmt(+r.lvlAfter)).join(' · ')}</small>`:''})()+`</div>`;
+ if(fy&&typeof fy==='object'&&+fy.left>0)h1+=`<p class="d-nt">${fy.to==='apt'?'Retour vers l\'aéroport':'En vol vers la ligne'} · ${LV(mmss(+fy.left))}</p>`;
+ // état (de l'épave à la légende), d'après le niveau de CET appareil
+ let s=u7g('heliStage',S.cur,id);if(!(s&&typeof s==='object'&&isFinite(+s.st))&&u7f('stageOf80')){try{s=G.stageOf80(lv)}catch(e){s=null}}
+ if(s&&typeof s==='object'&&isFinite(+s.st)){const st=Math.max(0,Math.min(7,Math.floor(+s.st))),n=u7txt(s.name)||U80ST[st],nx=s.next&&typeof s.next==='object'?s.next:null;
+  h1+=`<div class="u7-c ink u80-st"><div class="u7-row"><div class="f"><small>État de l'appareil · niveau ${LV(fmt(lv))}</small><h4>${u7q(n)}</h4>${s.desc?`<small>${u7q(s.desc)}</small>`:''}</div><span class="u80-pips" aria-label="État ${st+1} sur 8">${[...Array(8).keys()].map(k=>`<i class="${k<=st?'on':''}"></i>`).join('')}</span></div>`+
+  (nx?`${u7Bar('u80st',+s.prog||0)}<small>Prochain état : <b>${u7q(nx.name||U80ST[st+1]||'')}</b> au niveau ${fmt(+nx.lvl||0)}${+nx.lvl>lv?' · encore '+LV(fmt(+nx.lvl-lv))+' niveaux':''}</small>`:`<small>État ultime atteint : appareil légendaire.</small>`)+u81UpRow(h,i)+`</div>`}
+ else h1+=`<div class="u7-c ink"><small>Niveau de l'appareil</small><h4>${LV(fmt(lv))}</h4></div>`;
+ // modèle : choix du modèle quand l'appareil est sur une ligne (flotte + occasions) ; garé : son modèle
+ if(i>=0&&u7f('fleetModels')){const cur=u7g('fleetFor',S.cur,i)||{},cid=u7txt(cur.id),ms=u7arr(u7g('fleetModels',S.cur,i)),ok=ms.filter(m=>m.ok!==false);
+  h1+=DSEC('01','Modèle',cur.n?u7q(cur.n):'')+u7ModList(ok.filter(m=>!(m.unl===false||m.locked===true)),cid,'u7fleet')+(()=>{const lk=ok.filter(m=>m.unl===false||m.locked===true);return lk.length?`<p class="d-nt">Plus tard : ${lk.map(m=>u7q(m.n||m.id)+(m.lockTxt||m.why?' ('+u7q(u7txt(m.lockTxt||m.why).replace(/^Débloqué : /,''))+')':'')).join(' · ')}</p>`:''})();
+  const okId=new Set(ok.map(m=>u7txt(m.id))),oc=u7arr(u7g('occList',S.cur)).filter(c=>c&&c.i!==i&&okId.has(u7txt(c.model)));
+  if(oc.length&&u7f('occAssign'))h1+=`<p class="d-nt">Occasions au hangar de la base :</p>`+oc.map(c=>`<button class="u7-mod" data-u80occ="${u7q(c.uid)}">${u7Thumb(false)}<span class="f"><b>${u7q(c.n)} · ${u7q(c.reg)}</b><small>État ${u7q(c.stateN||c.state||'')} · recettes ${u7q(c.mulTxt||'')}${c.line?' · sur '+u7q(c.line):' · au hangar'}</small></span></button>`).join('')}
+ else{const mn=u7txt(h.modelN||h.n||'')||(()=>{const m=u7arr(G.CFG&&G.CFG.fleet||[]).find(x=>x&&x.id===h.model);return m?u7txt(m.n):''})();
+  if(mn)h1+=DSEC('01','Modèle',u7q(mn))}
+ // équipements de CET appareil
+ const it=u7arr(u7g('heliItems',S.cur,id));
+ if(it.length){const nh=it.filter(x=>x&&x.have).length;
+  h1+=DSEC('02','Équipements',nh+' / '+it.length)+it.map(x=>{const xid=u7q(x.id),c=+x.cost||0,gold=x.cur==='gold';
+   const pr=u7txt(x.costTxt)||(gold?fmt(c)+NB+(c>1?'lingots':'lingot'):eur(c));
+   const act=x.have?'<span class="u7-tag s">Posé</span>':x.ok?`<button class="l-hb" data-hold="itm:${xid}" aria-label="Maintenir : ${u7q(x.name)}, ${esc(pr)}">${HRS}${gold?ingH(c):esc(pr)}</button>`:'';
+   return`<div class="u7-c u80-it${x.have?' on':''}"><div class="u7-row"><div class="f"><b>${u7q(x.name)}</b><small>${u7q(x.desc||'')}${x.have?'':' · recettes '+u7q(u7txt(x.mulTxt||'+4 %').replace(/ /g,NB))}</small>${!x.have&&!x.ok?`<small class="u80-why">${esc(pr)}${x.why?' · '+u7q(x.why):''}</small>`:''}</div>${act}</div></div>`}).join('')}
+ // entretien : visite de la ligne où il vole (ou du plot où il est en visite)
+ const m=i>=0?u80Mx(i):null,pm=q&&q.mx&&typeof q.mx==='object'?q.mx:h.mx&&typeof h.mx==='object'&&h.mx.busy?{name:h.mx.kindN,left:h.mx.left,f:0}:null;
+ if(m){const act=u7txt(m.act),away=!!m.away||!!m.inProgress,left=+m.left||0;
+  h1+=DSEC('03','Entretien',u7q(mxKn(m.kind)));
+  h1+=`<div class="u7-c">`+(away?`<b>En visite à l'aéroport · ${LV(mmss(left))}</b><small>La ligne reprend dès le retour de l'appareil.</small>`:`<b>${u7q(m.txt||'')}</b>${u7Bar('u80mx',+m.pct||0)}`)+
+   `${m.bonusTxt?`<small>${u7q(m.bonusTxt)}</small>`:''}${!away&&m.benefit?`<small>${u7q(m.benefit)}</small>`:''}`+
+   (act==='start'?`<div class="u7-row u80-bt"><button class="u7-b h" data-u7mx="${i}">Lancer la visite</button></div>`:act==='speed'?`<div class="u7-row u80-bt"><button class="u7-b g" data-u7mx="${i}">Donner un coup de main</button></div>`:act==='wait'?'<small>Hangar occupé : une visite à la fois.</small>':'')+`</div>`}
+ else if(pm){h1+=DSEC('03','Entretien',u7q(pm.name||''))+`<div class="u7-c"><b>En visite au plot · ${LV(mmss(+pm.left||0))}</b>${u7Bar('u80mx',+pm.f||0)}</div>`}
+ if(i>=0&&u7f('nameSet'))h1+=`<div class="u7-row u80-bt"><button class="u7-b g" data-u7fleet-open="${i}">Immatriculation et surnom</button></div>`;
+ return h1}
+// hélico garé : « Niv. » dans la feuille (sur une ligne, c'est la cabine de la ligne)
+function u81UpRow(h,i){if(i>=0||!u7f('heliUp')||!u7f('heliUpInfo'))return'';const q=mode==='max'?'max':mode;let f=null;try{f=G.heliUpInfo(S,S.cur,u81Id(h.id),q)}catch(e){f=null}if(!f||typeof f!=='object')return'';
+ const n=Math.max(0,Math.floor(+f.n||0)),c=+f.cost||0,ok=!!f.ok&&n>0;
+ return`<div class="u7-row u80-bt"><button class="u7-b ${ok?'h':'g'}" data-u81up="1" ${ok?'':'disabled'}>Niveau +${LV(fmt(Math.max(1,n)))} · ${LV(esc(eur(c)))}</button></div>`}
+// plot libre : achat d'un appareil Épave niv. 1 par appui long, prix et raison si impossible
+function u81FreeSheet(p){p=isFinite(+p)?+p:0;let h=DH('Plot P'+(p+1),esc(bName(S.cur)));
+ const inf=u7g('heliBuyInfo',S.cur);
+ if(!inf||typeof inf!=='object')return h+`<p class="d-nt">Plot libre, balisé.</p>`;
+ const c=+(inf.price!=null?inf.price:inf.cost)||0,pr=u7txt(inf.priceTxt||inf.costTxt)||eur(c),ok=inf.ok!==false&&inf.can!==false,n=+inf.n,mx=+inf.max||10,tp=inf.p!=null&&isFinite(+inf.p)?+inf.p:p;
+ h+=`<p class="d-nt">Plot libre${isFinite(n)?' · flotte de la base : '+fmt(n)+' / '+fmt(mx)+' appareils':''}.</p>`;
+ h+=`<div class="u7-c"><div class="u7-row"><div class="f"><b>Acheter un appareil</b><small>${u7q(inf.desc||'Épave niveau 1, garée '+(tp>=0&&tp!==p?'sur le plot P'+(tp+1):'sur ce plot'))}</small>${ok?'':`<small class="u80-why">${esc(pr)}${inf.why?' · '+u7q(inf.why):''}</small>`}</div>${ok?`<button class="l-hb" data-hold="hbuy:${p}" aria-label="Maintenir pour acheter un appareil, ${esc(pr)}">${HRS}${esc(pr)}</button>`:''}</div></div>`;
+ return h}
+function u81BuyHeli(p){if(!u7f('heliBuy'))return;const before=new Set(u81Fleet().map(h=>u81Id(h.id)));let r=null;try{r=G.heliBuy(S,S.cur,p)}catch(e){r=null}
+ if(!r||r.ok===false){snd('error');return}
+ snd('upgrade');save();const nid=u81Id(typeof r==='object'?(r.id!=null?r.id:r.heli&&r.heli.id):typeof r==='string'||typeof r==='number'?r:'')||u81Id((u81Fleet().find(h=>!before.has(u81Id(h.id)))||{}).id);
+ const h=u81Get(nid),hp=h&&h.p!=null&&isFinite(+h.p)?+h.p:p;u81Pend={t:performance.now(),k:'buy',m:'Nouvel appareil'+(h?' '+u81Reg(h):'')+' · plot P'+(hp+1)};
+ if(h){u81H={id:u81Id(h.id),p:hp,quick:true};if(sel)sel.i=-1}}
+// affecter (feuille ou geste rapide) : la feuille se ferme, on voit le vol
+function u81Assign(id,i){if(!u81On())return false;const h=u81Get(id);if(!h)return false;const to=i>=0&&i<10?i:null;let r=false;try{r=G.heliAssign(S,S.cur,u81Id(h.id),to)}catch(e){r=false}
+ if(!r||r.ok===false){snd('error');return false}
+ snd('takeoff');save();u81Pend={t:performance.now(),k:'assign',m:to==null?u81Reg(h)+' rentre au parking':u81Reg(h)+' → ligne '+(to+1)+' · '+routeN(S.cur,to)};
+ u81SelOff();if(sel&&sel.kind==='hangar'){u81H=null;closeSheet()}
+ let L=null;try{L=G.layout(W,B())}catch(e){}
+ if(L){const r0=to!=null&&L.rows&&L.rows.find(r=>r.i===to),y=r0?Math.max(0,r0.y-Math.round(H*.32)):0;world.scrollTo({top:y,behavior:'smooth'})}
+ return true}
+// geste rapide : après la feuille d'un hélico touché sur son plot, bandeau « Touche une ligne pour y envoyer F-HXXX »
+function u81SelOn(id){const h=u81Get(id);if(!h)return;u81S={id:u81Id(h.id),t:performance.now()};u81SelSync()}
+function u81SelOff(){if(!u81S)return;u81S=null;u81SelSync()}
+function u81SelSync(){const e=$('u81sel');const on=!!u81S;if(e){if(on){const r=u81RegOf(u81S.id);e.innerHTML=`Touche une ligne pour y envoyer <b>${esc(r)}</b>`}e.classList.toggle('on',on)}document.body.classList.toggle('u81s',on);
+ try{if(R&&typeof R.setSel==='function')R.setSel(on?{bk:S.cur,id:u81S.id}:null)}catch(e){}}
+// toucher pendant la sélection : une ligne = affecter ; ailleurs = annuler (le toucher est consommé)
+function u81SelTap(x,y,sy){if(!u81S)return false;const id=u81S.id;let p=null;try{p=R&&typeof R.pick==='function'?R.pick(x,y):null}catch(e){p=null}
+ let i=p&&p.kind==='lineTarget'&&isFinite(+p.i)?+p.i:-1;
+ if(i<0&&!(R&&typeof R.setSel==='function')){let L=null;try{L=G.layout(W,B())}catch(e){}if(L&&L.rows){const r=L.rows.find(r=>!r.locked&&y>=r.y&&y<=r.y+r.h);if(r)i=r.i}}
+ if(i>=0&&u81Lines().includes(i)){const h=u81Get(id);if(h&&u81Line(h)===i){u81SelOff();snd('tap');return true}u81Assign(id,i);return true}
+ u81SelOff();snd('tap');return true}
+function u81Tick(){if(u81S&&(performance.now()-u81S.t>12000||!u81Get(u81S.id)||sel||mOn))u81SelOff();
+ if(u81Pend&&performance.now()-u81Pend.t>900){toast(u81Pend.m,{ic:'heli',pri:1});u81Pend=null}}
+// toucher hors de la scène (barre du haut, navigation…) pendant la sélection : annule aussi
+document.addEventListener('pointerdown',e=>{if(u81S&&!world.contains(e.target))u81SelOff()},true);
+// FX moteur v8.1 : assign / buy (toasts discrets) ; renvoie true si traité
+function u81Fx(e){const t=e&&e.type;if(t!=='assign'&&t!=='buy')return false;lastSheet='';if(e.bk!=null&&+e.bk!==S.cur)return true;
+ const hid=u81Id(e.hid!=null?e.hid:e.heli!=null?e.heli:e.id),h=u81Get(hid),reg=u7txt(e.reg)||(h?u81Reg(h):'');
+ if(u81Pend&&u81Pend.k===t){u81Pend=null}
+ if(t==='buy'){const p=isFinite(+e.p)?+e.p:u81PadOf(hid);toast('Nouvel appareil'+(reg?' '+reg:'')+(p>=0?' · plot P'+(p+1):''),{ic:'heli',pri:1});return true}
+ const to=e.to!=null&&e.to!==''&&isFinite(+e.to)?+e.to:e.i!=null&&e.i!==''&&isFinite(+e.i)?+e.i:e.line!=null&&isFinite(+e.line)?+e.line:-1;
+ if(e.swap||e.other){/* l'autre appareil change aussi de place : un seul toast */}
+ toast(to>=0?(reg||'Appareil')+' → ligne '+(to+1)+' · '+routeN(S.cur,to):(reg||'Appareil')+' rentre au parking',{ic:'heli',pri:1});return true}
+// nom de l'hélico pour les toasts d'état et d'équipement (FX v8.0 par ligne ou v8.1 par hélico)
+function u81FxReg(e){if(!u81On())return'';const hid=e.hid!=null?e.hid:e.heli!=null?e.heli:e.type==='stage'?e.id:null;let h=hid!=null?u81Get(hid):null;
+ if(!h&&isFinite(+e.i))h=u81On_(+e.i);return u7txt(e.reg)||(h?u81Reg(h):'')}
+// cabine « Niv. » d'une ligne sans appareil : « Aucun appareil », sobre, sans action
+function u81NoHeliDraw(L){if(!u81On()||!L||!L.rows||(R&&R.caps&&R.caps.noHeli))return;const sy=world.scrollTop;let on=0;
+ const ls=u7f('lineState')?u7arr(u7g('lineState',S.cur)):null;if(!ls&&!u7f('heliOn'))return;for(const r of L.rows){if(r.locked||!r.btn)continue;const y0=+r.btn.y-sy;if(y0<-60||y0>H+20)continue;const l=ls&&ls[r.i];if(l&&typeof l==='object'?!(l.open&&l.noHeli):!!u81On_(r.i))continue;
+  if(!on){on=1;ctx.save();ctx.textAlign='center';ctx.textBaseline='middle'}
+  const b=r.btn,x=+b.x,w=+b.w,hh=+b.h,yy=+b.y-sy;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x+1,yy+1,w-2,hh-2,6);else ctx.rect(x+1,yy+1,w-2,hh-2);ctx.fillStyle='#1c2434';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='rgba(246,239,227,.22)';ctx.stroke();
+  ctx.fillStyle='#d9dde4';ctx.font='600 11px system-ui,-apple-system,sans-serif';const t=u7txt(l&&l.txt)||'Aucun appareil';
+  if(ctx.measureText(t).width<=w-8)ctx.fillText(t,x+w/2,yy+hh/2);else{ctx.fillText('Aucun',x+w/2,yy+hh/2-7);ctx.fillText('appareil',x+w/2,yy+hh/2+7)}}
  if(on)ctx.restore()}
 // ---------- boucle ----------
 const events=[];let eCur=-1,eLast=0,ema=0,clock=0,lt=performance.now()/1000,acc=0,pAcc=0,shown=0,lastCur=-1;
@@ -4393,7 +4542,7 @@ function loop(){const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=
  if($('spacer').offsetHeight!==Math.round(L.height))$('spacer').style.height=Math.round(L.height)+'px';
  if(gold){gold.x+=gold.vx*dt;gold.t+=dt;if(gold.t>gold.ttl)gold=null}else{nextG-=dt;if(nextG<=0){const dir=Math.random()<.5?1:-1;gold={x:dir>0?-40:W+40,y:150+Math.random()*80,vx:dir*W/8,t:0,ttl:9,dir};nextG=fn('vipDelay')?+G.vipDelay(S)||90:(60+Math.random()*70)/G.vipRate(S)}}
  ctx.setTransform(DPR,0,0,DPR,0,0);
- if(!u75Frame(t)){if(R)R.draw(ctx,{buyMode:mode,W,H,scrollY:world.scrollTop,S,b,G,L,clock,events,gold:gold?{x:gold.x,y:gold.y,dir:gold.dir}:null});u76AccDraw(L);u80AwayDraw(L);u75HaloDraw(L,t)}
+ if(!u75Frame(t)){if(R)R.draw(ctx,{buyMode:mode,W,H,scrollY:world.scrollTop,S,b,G,L,clock,events,gold:gold?{x:gold.x,y:gold.y,dir:gold.dir}:null});u76AccDraw(L);u80AwayDraw(L);u81NoHeliDraw(L);u75HaloDraw(L,t)}
  u76Stack();
  events.length=0;
  if(lastCur!==S.cur){shown=b.cash;lastCur=S.cur}
@@ -4402,7 +4551,7 @@ function loop(){const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=
  try{if(A&&A.setScene){act*=Math.exp(-.25/6);const prog=G.openRoutes(b)/Math.max(1,G.maxRoutes(b));const boost=(S.turboUntil||0)>now||S.adUntil>now||S.rushUntil>now||(S.cbUntil||0)>now||Object.values(b.bo).some(t=>t>now)||sarMission();
   const wxs=wxCur(),nkv=nkOf(S.cur);
   A.setScene({theme:G.BASES[b.k].theme,intensity:Math.min(1,.15+.55*act+.3*prog),boost,urgent:sarMission(),menu:mOn?'map':$('sheet').classList.contains('open')?'sheet':'none',weather:wxs&&wxs.phase==='front'?String(wxs.kind||'front'):'',night:nkv==null?0:nkv})}}catch(e){}
-  rateUpd(b,r,now);bnUpd();u76Stack();dnUpd();progSync();cashTierChk(b);alertSync();mxAmb(b);ferTick();mxLive();
+  rateUpd(b,r,now);bnUpd();u76Stack();dnUpd();progSync();cashTierChk(b);alertSync();mxAmb(b);ferTick();mxLive();u81Tick();
   navSet('navMap',G.BASES[b.k].n,NAVSHORT[b.k]);{const pc=Math.min(100,Math.floor(b.cash/G.presCost(b)*100));navSet('navPres',pc>=1?pc+NB+'%':presMulT(b.pres))}{const t=navAchTxt();navSet('navAch',t[0],t[1])}
   const nk=S.bases.findIndex(x=>!x.open),rich=Math.max(...S.bases.filter(x=>x.open).map(x=>x.cash));
   const nd=metaHud();
