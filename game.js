@@ -155,7 +155,7 @@ CFG.dailySec = 600;       // bonus du jour : 10 min de revenu de référence × 
 // fhTrip : heures de vol par vol d'une ligne ; fhShuttle : « heures moteur » par tournée du minibus ; intv : une visite toutes les 100 h
 // every : la n-ième visite est de ce type si n est multiple de every (le plus gros type l'emporte) ; dur (s) ; mul : bonus jusqu'à la visite suivante
 CFG.mx = { fhTrip: 0.04, fhShuttle: 0.06, intv: 100,
-  kinds: [{ id: 'v100', n: 'Visite 100 h', every: 1, dur: 45, mul: 1.25, xp: 20, ing: 0 }, { id: 'v500', n: 'Visite 500 h', every: 5, dur: 120, mul: 1.5, xp: 60, ing: 1 }, { id: 'gv', n: 'Grande visite 3 000 h', every: 30, dur: 300, mul: 2, xp: 250, ing: 5, liv: true }],
+  kinds: [{ id: 'v100', n: 'Visite 100 h', every: 1, dur: 20, mul: 1.25, xp: 20, ing: 0 }, { id: 'v500', n: 'Visite 500 h', every: 5, dur: 60, mul: 1.5, xp: 60, ing: 1 }, { id: 'gv', n: 'Grande visite 3 000 h', every: 30, dur: 180, mul: 2, xp: 250, ing: 5, liv: true }],
   autoSlow: 2, mechK: 3, bays: 1, pauseMax: 20,
   check: { v100: ['Tour avion', 'Graissage plateau cyclique', 'Contrôle jeu des commandes', 'Bouchons magnétiques BTP'], v500: ['Endoscopie turbine', 'Vidange BTP', 'Équilibrage des pales', 'Contrôle courroies et accouplements'], gv: ['Dépose rotor principal', 'Contrôle structure et corrosion', 'Révision du train', 'Pesée et centrage', 'Essais moteur'] },
   checkBus: ['Vidange moteur', 'Freins', 'Pneus', 'Contrôle portes'] };
@@ -437,7 +437,7 @@ function migrate(S) {
     S.v7 = 1;
   }
   v7CatchUp(S);
-  v72Fix(S, tuOld); v74Fix(S, tu72); v75Fix(S); v76Fix(S); v80Fix(S);
+  v72Fix(S, tuOld); v74Fix(S, tu72); v75Fix(S); v76Fix(S);
   fillContracts(S);
   return S;
 }
@@ -471,12 +471,12 @@ function tripCount(S, b, i) {
 function route(S, b, i, now) {
   const L = b.rl[i]; if (!L) return null;
   now = now || Date.now();
-  const uM = tiers(L, CFG.heliAt), mx = mxNow(b, i, now), X = bx(S, b, now);
-  // v8.0 (E1) : un seul appareil par ligne ; les anciennes unités deviennent un multiplicateur uM (revenu identique) ; + équipements E4 ; visite = ligne arrêtée (mxNow.pause)
-  const lper = LG(CFG.rv[i]) + LG(L) + tiers(L, CFG.mile) * L2 + bigTiers(L) * L5 + bMulL(S, b, 'r' + i, now) + LG(mx.mul) + LG(X.r[i] || 1e-300) + LG(X.t > 0 ? X.t : 1) + accL(b) + itemL80(S, b, i); // v7.4 : X.t = recettes de la base (ex-accueil) ; v7.6 : accueil améliorable
-  const VS = visK(), ltrip = softL(lper + LG(uM)), trip = fin(pw(ltrip) * VS), per = trip;
-  const Te = CFG.rTime / (spdMul(S) * X.spd), T = Te * VS, fy = fyPause80(S, b, i, now), paused = mx.pause || X.pause[i] || fy;
-  return { L, helis: 1, helisEff: 1, uMul: uM, ferry: fy, mx: mx.on, mxPause: mx.pause, mxMul: mx.mul, per, trip, T, Te, vis: VS, rate: paused ? 0 : fin(trip / T), next: nextTier(L, CFG.mile), nextHeli: nextTier(L, CFG.heliAt), ev: X.r[i], pause: !!X.pause[i], big: bigTiers(L), nextBig: (bigTiers(L) + 1) * CFG.bigEvery };
+  const helis = tiers(L, CFG.heliAt), mx = mxNow(b, i, now), X = bx(S, b, now);
+  const he = mx.on ? Math.max(1, helis - 1) : helis; // visite en cours : un hélico à l'atelier (ou la ligne en pause ≤ 20 s s'il est seul)
+  const lper = LG(CFG.rv[i]) + LG(L) + tiers(L, CFG.mile) * L2 + bigTiers(L) * L5 + bMulL(S, b, 'r' + i, now) + LG(mx.mul) + LG(X.r[i] || 1e-300) + LG(X.t > 0 ? X.t : 1) + accL(b); // v7.4 : X.t = recettes de la base (ex-accueil) ; v7.6 : accueil améliorable
+  const VS = visK(), per = fin(pw(softL(lper)) * VS), ltrip = softL(lper + LG(he)), trip = fin(pw(ltrip) * VS);
+  const Te = CFG.rTime / (spdMul(S) * X.spd), T = Te * VS, paused = mx.pause || X.pause[i];
+  return { L, helis, helisEff: he, mx: mx.on, mxPause: mx.pause, mxMul: mx.mul, per, trip, T, Te, vis: VS, rate: paused ? 0 : fin(trip / T), next: nextTier(L, CFG.mile), nextHeli: nextTier(L, CFG.heliAt), ev: X.r[i], pause: !!X.pause[i], big: bigTiers(L), nextBig: (bigTiers(L) + 1) * CFG.bigEvery };
 }
 function shuttle(S, b, now) { // v7.2 : minibus supprimé — stub sûr (jamais NaN), ne plus appeler
   return { off: true, L: 1, cap: 0, speed: 0, speedE: 0, round: 0, roundE: 0, vis: visK(), rate: 0, next: 0, mx: false, mxPause: false, mxMul: 1 };
@@ -696,7 +696,6 @@ function tickBase(S, b, dt, now, events) {
     if (wl && wph === 'front') continue;
     if (X.pause[i]) continue; // événement : ligne suspendue (drone, débris, grève…)
     if (b.mxT && b.mxT[i] > now && mxNow(b, i, now).pause) continue;
-    if (fyPause80(S, b, i, now)) continue; // v8.0 : vol de transfert aéroport ↔ ligne
     b.rt[i] += dt * spdMul(S) * X.spd / (CFG.rTime * visK());
     while (b.rt[i] >= 1) {
       const r = route(S, b, i, now); let trip = r.trip; { const lb = S.v71o && S.v71o.lb, lk = b.k * 10 + i; if (lb && lb[lk]) { trip = fin(trip * lb[lk]); delete lb[lk]; } }
@@ -1170,7 +1169,7 @@ const MX0 = { on: false, pause: false, mul: 1 };
 function mxKind(n) { n = Math.max(1, Math.floor(n) || 1); let r = CFG.mx.kinds[0]; for (const x of CFG.mx.kinds) if (n % x.every === 0 && x.every >= r.every) r = x; return r; }
 const mxKindById = id => CFG.mx.kinds.find(x => x.id === id) || null;
 const mxOpen = (b, k) => k === 10 ? false : !!(b.rl && b.rl[k]); // v7.2 : l'appareil 10 (ancien minibus) n'existe plus
-const mxNextAt = (b, k) => (((b.mxN && b.mxN[k]) || 0) + 1) * CFG.mx.intv + ((b.mxR && +b.mxR[k]) || 0); // v8.2 : + allongement (fiabilité)
+const mxNextAt = (b, k) => (((b.mxN && b.mxN[k]) || 0) + 1) * CFG.mx.intv;
 const mxLate = (b, k) => !!(b.fh && b.fh[k] >= mxNextAt(b, k)); // seuil d'heures dépassé (visite due ou en cours)
 // visite due : étape ouverte, heures atteintes, pas déjà à l'atelier
 function mxDue(b, k) { return !!(b && b.fh && mxOpen(b, k) && !(b.mxT[k] > 0) && mxLate(b, k)); }
@@ -1181,8 +1180,8 @@ function mxNow(b, k, now) {
   if (!b.mxT) return MX0;
   const t = b.mxT[k];
   if (!(t > 0)) { const m = mxBonus(b, k); return m > 1 ? { on: false, pause: false, mul: m } : MX0; }
-  const on = t > now; // v8.0 (E5) : l'appareil (seul sur sa ligne) part à l'aéroport : la ligne est arrêtée pendant toute la visite
-  return { on, pause: on, mul: 1 };
+  const on = t > now, solo = k === 10 || tiers(b.rl[k] || 0, CFG.heliAt) <= 1;
+  return { on, pause: on && solo && now - (b.mxS[k] || 0) < CFG.mx.pauseMax * 1000, mul: 1 };
 }
 const mxBays = b => { let n = 0; if (b.mxT) for (let k = 0; k < MXK; k++) if (b.mxT[k] > 0) n++; return n; };
 // étape à l'atelier (-1 : aucune)
@@ -1192,7 +1191,6 @@ function mxStartIn(S, b, k, now, auto) {
   const kind = mxKind(b.mxN[k] + 1), fast = (b.mxFast || 0) > now ? 0.25 : 1, dur = kind.dur * (auto ? CFG.mx.autoSlow : 1) * crewMxK(S, b) * fast * Math.max(0.4, 1 - 0.08 * extLv(b, 'atl')) * (1 - 0.1 * licL(S, 'p145')) * (S.v71 && crewQAt(S, b.k, 'b1') ? 0.85 : 1);
   if (fast < 1) { b.mxFast = 0; b.mxP = 1; } // arrivage de pièces : visite express et bonus +0,25
   b.mxS[k] = now; b.mxT[k] = now + dur * 1000; b.mxK[k] = kind.id; b.mxA[k] = auto ? 1 : 0;
-  if (k < 10) fyStart80(S, b.k, k, 'line', 'apt', 'mx', now, Math.min(CFG.ferry80.dur, dur));
   fx({ type: 'mxStart', bk: b.k, k, kind: kind.id, name: kind.n, dur, auto: !!auto });
   return { bk: b.k, k, kind: kind.id, name: kind.n, dur, end: b.mxT[k], auto: !!auto };
 }
@@ -1204,7 +1202,6 @@ function mxStart(S, k, now) {
 }
 function mxDone(S, b, k, off) {
   const kind = mxKindById(b.mxK[k]) || mxKind(b.mxN[k] + 1), man = !b.mxA[k];
-  if (!off && k < 10 && b.mxT[k] > 0) fyStart80(S, b.k, k, 'apt', 'line', 'back', Date.now()); // v8.0 : retour sur la ligne
   b.mxN[k]++; b.mxB[k] = Math.max(1, kind.mul) + (b.mxP ? 0.25 : 0) + (S.v71 && crewQAt(S, b.k, 'b2') ? 0.1 : 0); if (b.mxTap) b.mxTap[k] = 0; b.mxP = 0; b.mxT[k] = 0;
   if (S.crew) for (const id in S.crew) { const d = CREW_BY[id]; if (d && d.job === 'meca' && S.crew[id].bk === b.k) crewGainXp(S, id, 10); } b.mxS[k] = 0; b.mxK[k] = ''; b.mxA[k] = 0;
   addXp(S, kind.xp); const ing = man && !off ? award(S, kind.ing, 'mx') : 0;
@@ -1229,7 +1226,7 @@ function mxAccrue(S, b, sec) {
 }
 // absence : le chef mécanicien fait les visites dues, l'une après l'autre (durée ×autoSlow), XP seulement
 function mxOffline(S, b, sec) {
-  const out = []; if (!b.mxT) return out; let budget = sec; // v8.0 (E5) : hors ligne, les visites dues se font seules (même sans chef mécanicien), sans arrêt
+  const out = []; if (!b.mech || !b.mxT) return out; let budget = sec;
   for (let g = 0; g < 40; g++) {
     if (mxBays(b) >= CFG.mx.bays) break; const k = mxPick(b); if (k < 0) break;
     const kind = mxKind(b.mxN[k] + 1), cost = kind.dur * CFG.mx.autoSlow; if (cost > budget) break;
@@ -2192,9 +2189,9 @@ function nextGoals(S, n) {
   const add = (kind, label, cost, i, lvl, f) => { cost = fin(cost); const eta = cost <= cash ? 0 : (cost - cash) / inc; out.push({ kind, label, bk: b.k, i: i === undefined ? -1 : i, cost, f: f !== undefined ? f : Math.min(1, cash / Math.max(1e-300, cost)), eta: eta < 1e12 ? eta : -1, lvl: lvl || 1 }); };
   const R = BASES[b.k].routes;
   for (let i = 0; i < 10; i++) { const L = b.rl[i]; if (!L) continue;
-    const nt = nextTier(L, CFG.mile), nb = (bigTiers(L) + 1) * CFG.bigEvery, nst = stageOf80(L).next, nh = nst ? nst.lvl : 0;
+    const nt = nextTier(L, CFG.mile), nb = (bigTiers(L) + 1) * CFG.bigEvery, nh = nextTier(L, CFG.heliAt);
     if (nb === nt) add('big', 'Grand palier ×5 · ' + R[i], lvlCost('r', b, i, nt - L), i, 3); else if (nt) add('mile', 'Palier ×2 · ' + R[i], lvlCost('r', b, i, nt - L), i, 1);
-    if (nh) add('heli', 'Appareil « ' + nst.name + ' » · ' + R[i], lvlCost('r', b, i, nh - L), i, nst.st >= 7 ? 3 : 2); // v8.0 (E2) : prochain état de l'appareil
+    if (nh && nh !== nt) add('heli', '+1 hélico · ' + R[i], lvlCost('r', b, i, nh - L), i, 1);
     if (!b.mr[i]) add('chef', 'Chef de ligne · ' + R[i], mgrCost('r', b, i, S), i, 1);
     const a = albumNextL(S.album && S.album[b.k * 10 + i] || L); if (a > L) add('star', 'Étoile d\'album · ' + R[i], lvlCost('r', b, i, a - L), i, 1);
     if (b.k === 4 && i >= CFG.dep.from && !(b.dep && b.dep[i])) add('depot', 'Dépôt de carburant · ' + R[i], depotCost(b, i), i, 2);
@@ -2225,9 +2222,7 @@ function layout(W, b) {
   // v7.4 : plus d'accueil ni d'allée. En haut, une bande de CIEL (sky) où l'interface écrit l'argent et le revenu ; dessous, les lignes en pleine
   // largeur (band). Chaque ligne, de gauche à droite : aire de l'hélisurface (nom peint au sol, étiquette de visite sur son potelet) | chef debout |
   // cabine d'exploitation (= bouton d'amélioration). Mêmes x qu'en v7.2/v7.3 ; y décalés de −160 px. Rectangles = zones de toucher, ≥ 6 px entre eux.
-  // v7.8 : head 132 → 260 ; un vrai aéroport (zone airport, y 84–260) sous une bande de ciel fine (y 0–84, argent) ; rangées décalées de +128 px
-  // v8.0 (E3) : head 260 → 340 ; aire de 10 plots (2 rangées de 5 en quinconce) sous l'aérogare, rangées décalées de +80 px, x inchangés
-  const head = 340, row = 128, KW = 56, KH = 42;
+  const head = 132, row = 128, KW = 56, KH = 42;
   W = +W > 0 ? +W : 390;
   const n = b ? openRoutes(b) : 1, showLocked = b && n < maxRoutes(b) ? 1 : 0;
   const rows = [];
@@ -2246,15 +2241,11 @@ function layout(W, b) {
   }
   // v7.6 : parcours passager — accueil en bas du ciel à gauche (cabine « Niv. » = seule nouvelle zone de toucher), navette sur le bord gauche
   let lastOpen = 0; for (const r of rows) if (!r.locked) lastOpen = r.i;
-  // v7.8 : l'accueil devient l'aérogare de l'aéroport (bâtiment à gauche, cabine « Niv. » sur le parvis, à droite de l'entrée) ; plus de navette ni de rail
-  const ax = Math.round(W * 0.6), acc = { x: 6, y: 112, w: ax - 6, h: 138, btn: { x: ax - KW - 6, y: 208, w: KW, h: KH } };
-  const pads = []; for (let k = 0; k < 10; k++) pads.push({ i: k, n: k + 1, x: Math.round((22 + (W - 44) * k / 9) * 10) / 10, y: k % 2 ? 318 : 276, r: 17 });
-  const airport = { x: 0, y: 84, w: W, h: head - 84, acc, apron: { x: ax + 4, y: 150, w: W - ax - 4, h: 100 }, tower: { x: ax - 2, y: 90, w: 30, h: 120 },
-    strip: { x: 0, y: 254, w: W, h: head - 254 }, pads };
-  const rail = null; void lastOpen;
+  const acc = { x: 4, y: 76, w: 120, h: 56, btn: { x: 66, y: 86, w: KW, h: KH } };
+  const rail = { x: 10, y0: 128, y1: rows.length ? rows[lastOpen].y + 52 : head };
   const OFF = -1000; // leurres hors écran (dépréciés) : du code non migré ne plante pas, rien n'apparaît ni ne se touche
   return { W, head, row, rows, height: head + rows.length * row + 220, noBus: true, noTerm: true,
-    sky: { x: 0, y: 0, w: W, h: 84, horizon: 150, money: { x: 12, y: 8, w: W - 24, h: 64 }, acc }, airport, rail,
+    sky: { x: 0, y: 0, w: W, h: head, horizon: head - 28, money: { x: 12, y: 8, w: W - 24, h: 64 }, acc }, rail,
     terminal: { x: OFF, y: OFF, w: 1, h: 1, gone: true },
     term: { btn: { x: OFF, y: OFF, w: KW, h: KH }, mgr: { cx: OFF - 32, cy: OFF + 21, r: 15 }, gone: true },
     walk: { x: OFF, y0: OFF, y1: OFF, door: { x: OFF, y: OFF }, gone: true },
@@ -2803,7 +2794,7 @@ CFG.tuto = [ // v7.4 : tutoriel guidé sans minibus ni accueil (8 étapes, Camil
   { id: 'ligne2', who: 'camille', tgt: 'open:1', txt: 'Les Îles de Lérins nous font de l\'œil. Touche la barrière « Ouvrir » pour lancer une deuxième ligne.', c: (S, b) => b.rl[1] >= 1, rw: { xp: 30, x2: 30 }, skip: 240 },
   { id: 'visite', who: 'lea', tgt: 'mx:0', txt: 'Mon hélico a ses heures : visite 100 h ! Touche-le pour l\'envoyer au hangar. La mécanicienne fait le reste, et la ligne rapportera ×1,25 ensuite.', c: (S, b) => (b.mxT && b.mxT[0] > 0) || (S.cnt.mx || 0) >= 1 || mxBays(b) > 0, mx: 1, rw: { ing: 1 }, skip: 240 },
   { id: 'agrandir', who: 'camille', tgt: 'pres', ack: 1, auto: 25, dyn: 'pres', txt: 'Le hangar, c\'est « Agrandir » : quand la caisse de la base atteint le prix des travaux, tout ce que la base produit rapporte bien plus et la base grandit à l\'écran. Niveaux et argent repartent de zéro ; tu gardes les cheffes, l\'équipage, les lingots et le décor.', rw: { xp: 30 } },
-  { id: 'acc', who: 'camille', tgt: 'acc', txt: 'Une dernière chose : l\'aérogare, là-haut dans l\'aéroport. Touche sa cabine « Niv. » sur le parvis pour l\'améliorer : +3 % sur toutes nos lignes à chaque niveau, et un nouvel équipement tous les 10 niveaux.', c: (S, b) => (+b.acc || 0) >= 1, rw: { xp: 20 }, skip: 60 }, // v7.6
+  { id: 'acc', who: 'camille', tgt: 'acc', txt: 'Une dernière chose : l\'accueil passagers, là-haut à gauche. Touche sa cabine pour l\'améliorer : +3 % sur toutes nos lignes à chaque niveau, et un nouvel équipement tous les 10 niveaux.', c: (S, b) => (+b.acc || 0) >= 1, rw: { xp: 20 }, skip: 60 }, // v7.6
   { id: 'fin', who: 'camille', kind: 'end', tgt: 'crew:camille', ack: 1, auto: 12, txt: 'Je te laisse les commandes. Désormais, c\'est toi qui décides : je suis au bureau si tu veux bavarder. Bienvenue dans la famille.', rw: { ing: 2 } }
 ];
 
@@ -4071,7 +4062,7 @@ const fleetMul = (id, t) => { const m = FLEET_BY[id]; return m && m.good.indexOf
 function missionFor(S, bk, i) { S = S || curS; bk = bkOf(S, bk); i = clamp(Math.floor(+i || 0), 0, 9); const m = (CFG.missions[bk] || [])[i] || ['tour', 20], L = CFG.missionLoad[m[0]] || CFG.missionLoad.tour;
   const sling = m[0] === 'cargo' ? (bk === 0 || bk === 4 ? 'seau' : 'fret') : L.sling; return { bk, i, type: m[0], typeN: CFG.missionN[m[0]], dist: m[1], name: lineN(bk, i), load: Object.assign({}, L, { n: L.n.slice(), sling }) }; }
 // appareil de la ligne : {id, n, short, rare (bool), model, count (appareils de la ligne, un seul sur le pad), seats, eng, mission, mul, mulTxt, good}
-function fleetFor(S, bk, i) { S = S || curS; bk = bkOf(S, bk); i = clamp(Math.floor(+i || 0), 0, 9); const b = S.bases[bk], M = missionFor(S, bk, i), L = b ? b.rl[i] || 0 : 0, count = L ? 1 : 0; // v8.0 (E1) : un seul appareil par ligne
+function fleetFor(S, bk, i) { S = S || curS; bk = bkOf(S, bk); i = clamp(Math.floor(+i || 0), 0, 9); const b = S.bases[bk], M = missionFor(S, bk, i), L = b ? b.rl[i] || 0 : 0, count = L ? tiers(L, CFG.heliAt) : 0;
   const r = rareFor(S, bk, i); if (r) return { id: r.id, n: r.n, short: r.n, rare: true, model: r.shape || r.id, count, seats: 0, eng: 2, mission: M, mul: 1, mulTxt: '', good: false };
   const id = fleetGet(S, bk, i), F = FLEET_BY[id], mul = fleetMul(id, M.type); return { id, n: F.n, short: F.short, rare: false, model: id, count, seats: F.seats, eng: F.eng, kt: F.kt, mission: M, mul, mulTxt: mul > 1 ? 'Recettes ' + fmtX(mul) : '', good: mul > 1 }; }
 // modèles proposés pour la ligne (sélecteur léger) : [{id, n, short, ok (compatible), unl, lockTxt, cur, mul, eff, good, def, rare}]
@@ -4313,7 +4304,7 @@ function v76Fix(S) {
   if (!isObj(S) || !Array.isArray(S.bases)) return;
   const first = !S.v76;
   for (const b of S.bases) if (isObj(b)) { const v = Math.floor(+b.acc); b.acc = first || !(v > 0) ? 0 : Math.min(v, CFG.maxLevel); }
-  S.v76 = 1; S.v78 = 1; bxV++; // v7.8 : aéroport en haut (mise en page seulement, aucune donnée de partie ne change)
+  S.v76 = 1; bxV++;
 }
 function v75Fix(S) {
   if (!isObj(S) || !Array.isArray(S.bases)) return;
@@ -4565,744 +4556,6 @@ function bladeDone(S, quality, now) {
 }
 function v75Force(S, what) { S = S || curS; const o = v75o(S); if (what === 'blade') { o.bj.day[S.cur] = ''; delete o.bj.pend[S.cur]; if (S.tuto) S.tuto.done = 1; return bladeJob(S); } if (what === 'market') { o.mk.week = ''; if (S.tuto) S.tuto.done = 1; return market(S); } if (what === 'follow') { o.fs = {}; return true; } return null; }
 
-// =====================================================================================================
-// ===================== v8.0 : un hélico par ligne, de l'épave à la légende, plots, équipements =====
-// =====================================================================================================
-CFG.stages80 = [
-  { st: 0, lvl: 1, name: 'Épave', desc: 'Rouille, tôles dépareillées, porte tenue au fil de fer' },
-  { st: 1, lvl: 10, name: 'Rafistolé', desc: 'Rustines rivetées, moteur qui tousse encore' },
-  { st: 2, lvl: 25, name: 'Révisé', desc: 'Apprêt gris, rustines propres' },
-  { st: 3, lvl: 50, name: 'Repeint', desc: 'Livrée simple, peinture neuve' },
-  { st: 4, lvl: 100, name: 'Confort', desc: 'Vitres teintées, marchepied chromé' },
-  { st: 5, lvl: 200, name: 'Prestige', desc: 'Livrée deux tons, feux LED, carénages' },
-  { st: 6, lvl: 400, name: 'Élite', desc: 'Bimoteur moderne, peinture nacrée' },
-  { st: 7, lvl: 800, name: 'Légendaire', desc: 'Livrée or et ivoire unique, halo doré' }];
-CFG.items80 = [
-  { id: 'paint', name: 'Peinture neuve', desc: 'Carrosserie repeinte, brillante', cur: 'cash' },
-  { id: 'leather', name: 'Sièges cuir', desc: 'Sièges en cuir, visibles par les vitres', cur: 'cash' },
-  { id: 'tint', name: 'Vitres teintées', desc: 'Verrière fumée', cur: 'cash' },
-  { id: 'led', name: 'Feux LED', desc: 'Feux de position et anticollision à LED', cur: 'cash' },
-  { id: 'search', name: 'Projecteur de recherche', desc: 'Projecteur orientable sous le nez', cur: 'cash' },
-  { id: 'floats', name: 'Flotteurs de secours', desc: 'Flotteurs gonflables repliés sur les patins', cur: 'cash' },
-  { id: 'hook', name: 'Crochet de charge', desc: 'Crochet sous le ventre pour l\'élingue', cur: 'cash' },
-  { id: 'winch', name: 'Treuil', desc: 'Treuil de sauvetage au-dessus de la porte', cur: 'cash' },
-  { id: 'glass', name: 'Glass cockpit', desc: 'Écrans numériques au tableau de bord', cur: 'gold', gold: 3 },
-  { id: 'fair', name: 'Carénages de patins', desc: 'Patins carénés, plus fins', cur: 'cash' },
-  { id: 'cam', name: 'Caméra gyrostabilisée', desc: 'Boule caméra sous le nez', cur: 'cash' },
-  { id: 'sign', name: 'Livrée signature', desc: 'Livrée signature de la compagnie', cur: 'gold', gold: 5 }];
-CFG.item80 = { mul: 1.04, secs: [60, 90, 130, 180, 250, 340, 450, 580, 740, 900], floor: 50 };
-CFG.ferry80 = { dur: 5 };
-const ITEM80_BY = {}; for (const x of CFG.items80) ITEM80_BY[x.id] = x;
-const k80 = (bk, i) => bk * 10 + i;
-function v80o(S) {
-  if (!isObj(S.v80o)) S.v80o = {}; const o = S.v80o;
-  if (!isObj(o.it)) o.it = {}; if (!isObj(o.fy)) o.fy = {}; if (!isObj(o.sg)) o.sg = {}; return o;
-}
-function v80Fix(S) {
-  if (!isObj(S) || !Array.isArray(S.bases)) return;
-  const o = v80o(S);
-  for (const key in o.it) { const v = o.it[key]; if (!(+key >= 0 && +key < 60) || !Array.isArray(v)) { delete o.it[key]; continue; }
-    const seen = {}; o.it[key] = v.filter(id => typeof id === 'string' && ITEM80_BY[id] && !seen[id] && (seen[id] = 1)); if (!o.it[key].length) delete o.it[key]; }
-  for (const key in o.fy) { const f = o.fy[key]; if (!(+key >= 0 && +key < 60) || !isObj(f) || !(+f.s > 0) || !(+f.e > +f.s) || +f.e - +f.s > 6e4) delete o.fy[key]; }
-  o.sg = {}; // états E2 repris en silence au premier tick (pas de FX au chargement)
-  S.v80 = 1; bxV++;
-}
-// E2 : état de l'appareil d'après le niveau
-function stageOf80(L) {
-  const A = CFG.stages80; L = +L || 0; let c = A[0]; for (const x of A) if (L >= x.lvl) c = x;
-  const nx = A[c.st + 1] || null, prog = nx ? clamp((L - c.lvl) / (nx.lvl - c.lvl), 0, 1) : 1;
-  return { st: c.st, name: c.name, desc: c.desc, lvl: c.lvl, next: nx ? { lvl: nx.lvl, name: nx.name, st: nx.st } : null, prog: L >= 1 ? prog : 0 };
-}
-function heliStage(S, bk, i) {
-  S = S || curS; const ok = !!(S && Array.isArray(S.bases)); bk = ok ? bkOf(S, bk) : 0; i = clamp(Math.floor(+i || 0), 0, 9);
-  const b = ok ? S.bases[bk] : null, L = b && b.open ? Math.max(0, num(b.rl && b.rl[i], 0)) : 0, x = stageOf80(L);
-  return { bk, i, L, st: x.st, name: x.name, desc: x.desc, next: x.next, prog: x.prog, open: L > 0 };
-}
-// E4 : équipements
-function items80(S, bk, i) { const o = S && isObj(S.v80o) && S.v80o.it; const v = o && o[k80(bk, i)]; return Array.isArray(v) ? v : []; }
-function itemL80(S, b, i) { if (!S || !b) return 0; const n = items80(S, b.k, i).length; return n ? n * LG(CFG.item80.mul) : 0; }
-function itemMul(S, bk, i) { S = S || curS; if (!S || !Array.isArray(S.bases)) return 1; bk = bkOf(S, bk); i = clamp(Math.floor(+i || 0), 0, 9); return fin(CFG.item80.mul ** items80(S, bk, i).length); }
-function itemCost80(S, b, i, x) {
-  if (x.cur === 'gold') return x.gold;
-  const have = items80(S, b.k, i), nc = have.filter(id => ITEM80_BY[id] && ITEM80_BY[id].cur === 'cash').length, sec = CFG.item80.secs[Math.min(nc, CFG.item80.secs.length - 1)];
-  const r = b.rl[i] ? (route(S, b, i, Date.now() + 1e12) || { rate: 0 }).rate : 0;
-  return fin(Math.max(CFG.item80.floor * (CFG.baseF[b.k] || 1), r * sec));
-}
-function heliItems(S, bk, i) {
-  S = S || curS; const ok = !!(S && Array.isArray(S.bases)); bk = ok ? bkOf(S, bk) : 0; i = clamp(Math.floor(+i || 0), 0, 9);
-  const b = ok ? S.bases[bk] : null, open = !!(b && b.open && b.rl[i]), have = ok ? items80(S, bk, i) : [], ing = (S && +S.ing) || 0;
-  return CFG.items80.map(x => {
-    const h = have.indexOf(x.id) >= 0, gold = x.cur === 'gold', cost = b ? itemCost80(S, b, i, x) : (x.gold || 0);
-    const can = gold ? ing >= cost : !!(b && b.cash >= cost && cost < MAXN), miss = gold ? Math.ceil(cost - ing) : 0;
-    const why = h ? 'Installé' : !open ? 'Ligne fermée' : can ? '' : gold ? 'Il manque ' + fmt(miss) + ' lingot' + (miss > 1 ? 's' : '') : 'Il manque ' + eur(cost - b.cash);
-    return { id: x.id, name: x.name, desc: x.desc, have: h, cost, costTxt: gold ? fmt(cost) + ' lingot' + (cost > 1 ? 's' : '') : eur(cost), cur: x.cur, ok: !h && open && can, why, mulTxt: '+4 %' };
-  });
-}
-function buyItem(S, bk, i, id) {
-  S = S || curS; if (!S || !Array.isArray(S.bases) || typeof id !== 'string' || !ITEM80_BY[id]) return false; bk = bkOf(S, bk); i = Math.floor(+i);
-  const b = S.bases[bk]; if (!b || !b.open || !(i >= 0 && i < 10) || !b.rl[i]) return false;
-  const o = v80o(S), key = k80(bk, i), have = items80(S, bk, i), x = ITEM80_BY[id]; if (have.indexOf(id) >= 0) return false;
-  const cost = itemCost80(S, b, i, x);
-  if (x.cur === 'gold') { if (!((S.ing || 0) >= cost)) return false; S.ing = Math.max(0, S.ing - cost); }
-  else { if (!(b.cash >= cost) || !(cost < MAXN)) return false; b.cash = fin(b.cash - cost); }
-  o.it[key] = have.concat([id]); bxV++; cnt(S, 'item80', 1); addXp(S, 10);
-  const n = o.it[key].length, mul = fin(CFG.item80.mul ** n);
-  fx({ type: 'item', bk, i, id, name: x.name, n, mul, lvl: 1 });
-  logAdd(S, 'fleet', x.name + ' : installé sur l\'appareil de ' + lineN(bk, i), bk);
-  return true;
-}
-// E3 : vols de transfert aéroport ↔ ligne (la ligne est en pause, aucun coût)
-function fyGet80(S, bk, i) { const o = S && isObj(S.v80o) && S.v80o.fy; return o ? o[k80(bk, i)] || null : null; }
-function fyPause80(S, b, i, now) { now = now || Date.now(); const f = fyGet80(S, b.k, i); return !!(f && f.e > now && f.s <= now + 1); }
-function fyStart80(S, bk, i, from, to, why, now, dur, id, old) {
-  if (!S || !Array.isArray(S.bases)) return; now = now || Date.now(); dur = dur > 0 ? dur : CFG.ferry80.dur; const o = v80o(S), key = k80(bk, i), p = o.fy[key];
-  if (p && p.s === now && p.why === why) return; // même transfert déjà lancé (enveloppes imbriquées)
-  if (!id) { try { id = fleetFor(S, bk, i).model; } catch (e) { id = ''; } }
-  o.fy[key] = { s: now, e: now + dur * 1000, from, to, why, id: id || '', old: old || '' };
-  fx({ type: 'ferry', bk, i, from, to, dur, why, id: id || '', old: old || '', lvl: 0 });
-}
-const mmss80 = s => { s = Math.max(0, Math.ceil(+s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-function padState(S, bk, now) {
-  S = S || curS; now = now || Date.now(); const out = [];
-  if (!S || !Array.isArray(S.bases)) { for (let i = 0; i < 10; i++) out.push({ i, n: i + 1, open: false, name: '', at: 'none', why: 'closed', ferry: null, mx: null, stage: 0, model: '', items: [], paused: false }); return out; }
-  bk = bkOf(S, bk); const b = S.bases[bk];
-  for (let i = 0; i < 10; i++) {
-    const open = !!(b && b.open && b.rl[i]), f = open ? fyGet80(S, bk, i) : null, fOn = !!(f && f.e > now), t = open && b.mxT ? b.mxT[i] : 0, inMx = t > 0;
-    let model = ''; if (open) { try { model = fleetFor(S, bk, i).model; } catch (e) { model = ''; } }
-    const kind = inMx ? (mxKindById(b.mxK[i]) || mxKind(b.mxN[i] + 1)) : null, dur = inMx ? Math.max(1, (t - (b.mxS[i] || t)) / 1000) : 0, left = inMx ? Math.max(0, (t - now) / 1000) : 0;
-    const ferry = fOn ? { from: f.from, to: f.to, f: clamp((now - f.s) / Math.max(1, f.e - f.s), 0, 1), left: Math.max(0, (f.e - now) / 1000), dur: (f.e - f.s) / 1000, why: f.why } : null;
-    const at = !open ? 'none' : ferry ? 'ferry' : inMx ? 'apt' : 'line';
-    const why = !open ? 'closed' : ferry ? (ferry.why === 'open' ? 'new' : ferry.why) : inMx ? 'mx' : '';
-    out.push({ i, n: i + 1, open, name: open ? lineN(bk, i) : '', at, why, ferry, mx: inMx ? { kind: kind.id, name: kind.n, left, f: clamp(1 - left / dur, 0, 1) } : null,
-      stage: stageOf80(open ? b.rl[i] : 0).st, model, items: items80(S, bk, i).slice(), paused: open && (inMx || fOn) });
-  }
-  return out;
-}
-// mxState enrichi : away, stop, leftTxt, awayTxt
-const mxState79 = mxState;
-mxState = function (S, b, now) {
-  const out = mxState79(S, b, now); S = S || curS; now = now || Date.now(); const B = typeof b === 'number' ? S.bases[b] : b || S.bases[S.cur];
-  for (const e of out) {
-    if (e.k >= 10 || !B) { e.away = false; e.stop = false; e.leftTxt = ''; e.awayTxt = ''; continue; }
-    const f = fyGet80(S, B.k, e.k), back = !!(f && f.why === 'back' && f.e > now && !e.inProgress);
-    e.away = !!e.inProgress; e.stop = e.away || back; e.leftTxt = e.stop ? mmss80(back ? (f.e - now) / 1000 : e.left) : '';
-    e.awayTxt = e.away ? 'En visite · ' + e.leftTxt : back ? 'Retour · ' + e.leftTxt : '';
-  }
-  return out;
-};
-// transferts déclenchés par les changements de modèle et l'ouverture d'une ligne
-function models80(S, bk) { const out = []; const b = S && S.bases && S.bases[bk]; for (let i = 0; i < 10; i++) { let m = ''; if (b && b.open && b.rl[i]) { try { m = fleetFor(S, bk, i).id; } catch (e) { m = ''; } } out.push(m); } return out; }
-function ferryWrap80(fn, bkOfArgs) {
-  return function () {
-    const S = arguments[0] || curS; if (!S || !Array.isArray(S.bases)) return fn.apply(null, arguments);
-    let bk; try { bk = bkOfArgs(S, arguments); } catch (e) { bk = S.cur; } if (!(bk >= 0 && bk < 6)) return fn.apply(null, arguments);
-    const before = models80(S, bk), r = fn.apply(null, arguments); if (!r) return r;
-    const after = models80(S, bk), now = Date.now();
-    for (let i = 0; i < 10; i++) if (before[i] && after[i] && before[i] !== after[i]) { let id = ''; try { id = fleetFor(S, bk, i).model; } catch (e) { id = after[i]; } fyStart80(S, bk, i, 'apt', 'line', 'model', now, 0, id, before[i]); }
-    return r;
-  };
-}
-fleetSet = ferryWrap80(fleetSet, (S, a) => bkOf(S, a[1]));
-occAssign = ferryWrap80(occAssign, (S, a) => Math.floor(+a[2]));
-buyMarket = ferryWrap80(buyMarket, S => S.cur);
-const openRoute79 = openRoute;
-openRoute = function (S, i) { const ok = openRoute79(S, i); if (ok && S && S.bases) { const b = S.bases[S.cur]; if (b && b.open) fyStart80(S, b.k, Math.floor(+i), 'apt', 'line', 'open', Date.now()); } return ok; };
-// E2 : FX « stage » au franchissement d'un seuil (base affichée), quel que soit le chemin d'achat
-function v80Tick(S, now) {
-  if (!S || !Array.isArray(S.bases)) return; const o = v80o(S);
-  for (const b of S.bases) { if (!b || !b.open || !Array.isArray(b.rl)) continue;
-    for (let i = 0; i < 10; i++) { const key = k80(b.k, i), L = b.rl[i] || 0, st = L ? stageOf80(L).st : -1, prev = o.sg[key];
-      if (prev === undefined || st <= prev || b.k !== S.cur || st < 1) { o.sg[key] = st; continue; }
-      o.sg[key] = st; const x = CFG.stages80[st]; fx({ type: 'stage', bk: b.k, i, st, prev: Math.max(0, prev), name: x.name, lvl: st >= 7 ? 3 : 2 });
-      logAdd(S, 'fleet', 'L\'appareil de ' + lineN(b.k, i) + ' passe à l\'état « ' + x.name + ' »', b.k); } }
-  for (const key in o.fy) if (!(o.fy[key] && o.fy[key].e > now - 2000)) delete o.fy[key];
-}
-const tick79 = tick;
-tick = function (S, dt, events) { tick79(S, dt, events); try { v80Tick(S, Date.now()); } catch (e) { /* jamais bloquant */ } };
-
-// =====================================================================================================
-// ===================== v8.1 : hélicos possédés, affectation libre aux lignes ========================
-// =====================================================================================================
-// Principe : le niveau (et le modèle, l'occasion, l'appareil d'exception, les équipements, le carnet, le nom) de
-// l'hélico AFFECTÉ à la ligne i reste rangé dans les emplacements de la ligne (b.rl[i], S.fleet71, v80o.it, b.fh…) :
-// tout l'ancien code lit donc le niveau de l'hélico affecté sans changement. Un hélico garé porte ses données (h.d).
-// Une affectation déplace ces données d'un emplacement à l'autre (ou vers l'hélico garé). Ligne ouverte sans hélico :
-// drapeau v81o.emp[k80] (b.rl[i] = 1 reste le marqueur « ouverte »), revenu 0, « Niv. » refusé.
-CFG.v81 = { max: 10, ferry: 5, conv: true, buyDiv: 4, buyGrow: 1.6, buyFloor: 50 };
-const MXF81 = ['fh', 'mxN', 'mxT', 'mxB', 'mxS', 'mxK', 'mxA'], MXD81 = { fh: 0, mxN: 0, mxT: 0, mxB: 1, mxS: 0, mxK: '', mxA: 0 };
-function v81o(S) {
-  if (!isObj(S.v81o)) S.v81o = {}; const o = S.v81o;
-  if (!Array.isArray(o.f)) o.f = []; for (let k = 0; k < 6; k++) if (!Array.isArray(o.f[k])) o.f[k] = [];
-  if (!isObj(o.emp)) o.emp = {}; if (!isObj(o.hf)) o.hf = {}; o.nid = Math.max(1, Math.floor(num(o.nid, 1))); return o;
-}
-const fl81 = (S, bk) => (S && isObj(S.v81o) && Array.isArray(S.v81o.f) && Array.isArray(S.v81o.f[bk])) ? S.v81o.f[bk] : [];
-const emp81 = (S, bk, i) => !!(S && isObj(S.v81o) && isObj(S.v81o.emp) && S.v81o.emp[k80(bk, i)]);
-const hAt81 = (S, bk, i) => { const F = fl81(S, bk); for (const h of F) if (h.at === i) return h; return null; };
-const hGet81 = (S, bk, id) => { const F = fl81(S, bk); for (const h of F) if (h.id === id) return h; return null; };
-function nd81() { return { model: '', rare: '', occ: '', items: [], mx: {}, name: {} }; }
-// emplacement d'une ligne → données (et remise à neuf de l'emplacement)
-function slotTake81(S, b, i) {
-  const key = k80(b.k, i), d = nd81(); d.lvl = Math.max(1, Math.floor(num(b.rl[i], 1)));
-  if (isObj(S.fleet71) && typeof S.fleet71[key] === 'string') { d.model = S.fleet71[key]; delete S.fleet71[key]; }
-  if (isObj(S.rare)) for (const id in S.rare) { const r = S.rare[id]; if (r && r.bk === b.k && r.i === i) { if (!d.rare) d.rare = id; r.bk = -1; r.i = -1; } }
-  if (isObj(S.v75o) && Array.isArray(S.v75o.occ)) for (const c of S.v75o.occ) if (c && c.bk === b.k && c.i === i) { if (!d.occ) d.occ = c.uid; c.i = -1; }
-  if (isObj(S.v80o) && isObj(S.v80o.it) && Array.isArray(S.v80o.it[key])) { d.items = S.v80o.it[key].slice(); delete S.v80o.it[key]; }
-  const mx = {}; let any = false; for (const f of MXF81) if (Array.isArray(b[f])) { mx[f] = b[f][i]; b[f][i] = MXD81[f]; any = true; } d.mx = any ? mx : {};
-  const nk = 'b' + b.k + 'r' + i; if (isObj(S.names) && S.names[nk]) { d.name = Object.assign({}, S.names[nk]); delete S.names[nk]; }
-  if (isObj(S.v80o) && isObj(S.v80o.fy) && S.v80o.fy[key]) { if (isObj(S.v80o.fy[key]) && S.v80o.fy[key].e > Date.now() - 2000) d.fy = Object.assign({}, S.v80o.fy[key]); delete S.v80o.fy[key]; }
-  bxV++; return d;
-}
-function slotPut81(S, b, i, d) {
-  const key = k80(b.k, i); d = d || nd81();
-  b.rl[i] = Math.max(1, Math.floor(num(d.lvl, 1)));
-  if (!isObj(S.fleet71)) S.fleet71 = {}; if (d.model && FLEET_BY[d.model]) S.fleet71[key] = d.model; else delete S.fleet71[key];
-  if (isObj(S.rare)) for (const id in S.rare) { const r = S.rare[id]; if (r && r.bk === b.k && r.i === i && id !== d.rare) { r.bk = -1; r.i = -1; } }
-  if (d.rare && isObj(S.rare) && S.rare[d.rare]) { S.rare[d.rare].bk = b.k; S.rare[d.rare].i = i; }
-  if (isObj(S.v75o) && Array.isArray(S.v75o.occ)) for (const c of S.v75o.occ) { if (!c) continue; if (c.bk === b.k && c.i === i && c.uid !== d.occ) c.i = -1; if (d.occ && c.uid === d.occ && c.bk === b.k) c.i = i; }
-  const o = v80o(S); if (Array.isArray(d.items) && d.items.length) o.it[key] = d.items.filter(id => ITEM80_BY[id]); else delete o.it[key];
-  for (const f of MXF81) if (Array.isArray(b[f])) b[f][i] = d.mx && d.mx[f] !== undefined ? d.mx[f] : MXD81[f];
-  if (!isObj(S.names)) S.names = {}; const nk = 'b' + b.k + 'r' + i; if (d.name && (d.name.reg || d.name.nick)) S.names[nk] = { reg: d.name.reg || '', nick: d.name.nick || '' }; else delete S.names[nk];
-  if (isObj(d.fy) && d.fy.e > Date.now() - 2000) o.fy[key] = Object.assign({}, d.fy); else delete o.fy[key]; delete d.fy;
-  o.sg[key] = stageOf80(b.rl[i]).st; // nouvel état pris en silence (pas de FX « stage » à l'affectation)
-  bxV++;
-}
-// niveau : LA fonction unique de lecture
-function heliLvl(S, bk, id) { S = S || curS; if (!S || !Array.isArray(S.bases)) return 0; bk = bkOf(S, bk); const h = typeof id === 'object' && id ? id : hGet81(S, bk, id); if (!h) return 0; const b = S.bases[bk]; return h.at >= 0 && b ? Math.max(1, Math.floor(num(b.rl[h.at], 1))) : Math.max(1, Math.floor(num(h.lvl, 1))); }
-function lineLvl(S, bk, i) { S = S || curS; if (!S || !Array.isArray(S.bases)) return 0; bk = bkOf(S, bk); i = Math.floor(+i); const b = S.bases[bk]; if (!b || !b.open || !(i >= 0 && i < 10) || !b.rl[i] || emp81(S, bk, i)) return 0; return b.rl[i]; }
-// conversion à investissement égal quand un hélico monte au-dessus de sa classe de prix
-function conv81(L, c, i) {
-  L = Math.max(1, Math.floor(num(L, 1))); if (!CFG.v81.conv || !(i > c) || !(c >= 0)) return L;
-  const lg = LG(CFG.rg), d = LG(CFG.rc[c]) - LG(CFG.rc[i]), x = (L - 1) * lg; let l;
-  if (x > 15) l = (x + d) / lg; else l = LG(1 + 10 ** d * Math.expm1((L - 1) * Math.log(CFG.rg))) / lg;
-  return Math.max(1, Math.min(L, Math.floor(l + 1 + 1e-9)));
-}
-const clsAt81 = (S, bk, i) => { const h = hAt81(S, bk, i); return h ? Math.max(i, h.cls | 0) : i; };
-// prix de niveau : ligne max(classe, ligne) ; ligne sans hélico : refus
-const costParams80 = costParams;
-costParams = function (kind, b, i) { if (kind !== 'r') return costParams80(kind, b, i); const c = b && b._c !== undefined ? b._c : (curS && b ? clsAt81(curS, b.k, i) : i); return [CFG.rc[clamp(c, 0, 9)], CFG.rg, b.rl[i]]; };
-const lvlCost80 = lvlCost;
-lvlCost = function (kind, b, i, n) { if (kind === 'r' && b && b._c === undefined && curS && emp81(curS, b.k, i)) return MAXN; return lvlCost80(kind, b, i, n); };
-const maxAfford80 = maxAfford;
-maxAfford = function (kind, b, i) { if (kind === 'r' && b && b._c === undefined && curS && emp81(curS, b.k, i)) return 0; return maxAfford80(kind, b, i); };
-// revenu : ligne sans hélico = 0 (pause comme un transfert : aucune rotation)
-const fyPause80b = fyPause80;
-fyPause80 = function (S, b, i, now) { return fyPause80b(S, b, i, now) || emp81(S, b.k, i); };
-const route80 = route;
-route = function (S, b, i, now) {
-  const r = route80(S, b, i, now); if (!r) return r; const e = emp81(S, b.k, i);
-  r.noHeli = e; if (e) { r.rate = 0; r.ferry = fyPause80b(S, b, i, now); } const h = e ? null : hAt81(S, b.k, i); r.heli = h ? h.id : null; return r;
-};
-const mxAccrue80 = mxAccrue;
-mxAccrue = function (S, b, sec) { if (!b || !b.fh || !(sec > 0)) return; for (let i = 0; i < 10; i++) if (b.rl[i] && b.mr[i] && !emp81(S, b.k, i)) mxAdd(S, b, i, sec * spdMul(S) / CFG.rTime * CFG.mx.fhTrip); };
-// création
-function heliNew81(S, bk, p, at, cls, lvl, d) {
-  const o = v81o(S), id = 'h' + (o.nid++);
-  const h = { id, p, at, last: at, cls: clamp(Math.floor(num(cls, 0)), 0, 9), lvl: Math.max(1, Math.floor(num(lvl, 1))), t: Date.now(), reg0: '' }; if (at < 0) h.d = d || nd81();
-  try { h.reg0 = regSuggest(S, id + ':' + bk); } catch (e) { h.reg0 = 'F-HAAA'; }
-  o.f[bk].push(h); return h;
-}
-const freePad81 = (S, bk) => { const used = {}; for (const h of fl81(S, bk)) used[h.p] = 1; for (let p = 0; p < 10; p++) if (!used[p]) return p; return -1; };
-const hasData81 = (S, b, i) => { const key = k80(b.k, i); return !!((isObj(S.fleet71) && S.fleet71[key]) || (isObj(S.v80o) && isObj(S.v80o.it) && Array.isArray(S.v80o.it[key]) && S.v80o.it[key].length) || (b.fh && b.fh[i] > 0) || (b.mxN && b.mxN[i] > 0)
-  || (isObj(S.names) && S.names['b' + b.k + 'r' + i]) || (isObj(S.rare) && Object.keys(S.rare).some(id => S.rare[id] && S.rare[id].bk === b.k && S.rare[id].i === i)) || (isObj(S.v75o) && Array.isArray(S.v75o.occ) && S.v75o.occ.some(c => c && c.bk === b.k && c.i === i))); };
-// cohérence d'une base : ids/plots uniques, ≤ 10, une ligne = un hélico au plus, lignes fermées → hélicos garés, ligne ouverte sans hélico (non vidée volontairement) → hélico
-function sync81(S, b) {
-  if (!b || !Array.isArray(b.rl)) return; const o = v81o(S), bk = b.k; let F = o.f[bk]; const seen = {}, pads = {};
-  F = o.f[bk] = F.filter(h => isObj(h) && typeof h.id === 'string' && !seen[h.id] && (seen[h.id] = 1)).slice(0, CFG.v81.max);
-  for (const h of F) { h.p = Math.floor(num(h.p, -1)); h.at = Math.floor(num(h.at, -1)); h.last = Math.floor(num(h.last, -1)); h.cls = clamp(Math.floor(num(h.cls, 0)), 0, 9); h.lvl = Math.max(1, Math.floor(num(h.lvl, 1)));
-    if (!(h.at >= -1 && h.at < 10)) h.at = -1; if (!(h.p >= 0 && h.p < 10) || pads[h.p]) h.p = -1; else pads[h.p] = 1; if (typeof h.reg0 !== 'string') h.reg0 = ''; }
-  for (const h of F) if (h.p < 0) { for (let p = 0; p < 10; p++) if (!pads[p]) { h.p = p; pads[p] = 1; break; } }
-  const by = Array(10).fill(null);
-  for (const h of F) {
-    if (h.at < 0) { if (!isObj(h.d)) h.d = nd81(); if (!Array.isArray(h.d.items)) h.d.items = []; continue; }
-    if (!(b.open && b.rl[h.at] > 0) || by[h.at]) { // ligne fermée (agrandissement, Concession…) ou doublon : l'hélico se gare
-      if (!by[h.at] && b.rl[h.at] > 0) { h.d = slotTake81(S, b, h.at); h.lvl = h.d.lvl; } else { h.d = isObj(h.d) ? h.d : nd81(); h.lvl = Math.max(1, Math.floor(num(b.rl[h.at], h.lvl))) || 1; }
-      if (!(b.rl[h.at] > 0)) h.lvl = 1; h.last = h.at; h.at = -1; continue; }
-    by[h.at] = h; delete h.d;
-  }
-  for (let i = 0; i < 10; i++) {
-    const key = k80(bk, i), open = !!(b.open && b.rl[i] > 0);
-    if (!open || by[i]) { delete o.emp[key]; continue; }
-    if (o.emp[key]) continue;
-    let c = F.find(h => h.at < 0 && h.last === i) || null;
-    if (!c && F.length < CFG.v81.max) { const p = pads[i] ? freePad81(S, bk) : i; if (p >= 0) { const h = heliNew81(S, bk, p, i, i, b.rl[i]); pads[p] = 1; by[i] = h; F = o.f[bk]; continue; } }
-    if (!c) c = F.filter(h => h.at < 0).sort((x, y) => x.p - y.p)[0] || null;
-    if (!c) { o.emp[key] = 1; continue; }
-    const d = c.d || nd81(); d.lvl = conv81(c.lvl, c.cls, i); c.cls = Math.max(c.cls, i); slotPut81(S, b, i, d); c.at = i; c.last = i; delete c.d; by[i] = c;
-  }
-}
-function syncAll81(S) { if (!S || !Array.isArray(S.bases)) return; v81o(S); for (const b of S.bases) sync81(S, b); }
-function v81Fix(S) {
-  if (!isObj(S) || !Array.isArray(S.bases)) return; const o = v81o(S);
-  if (S.v81 !== 1) { // première fois : chaque ligne ouverte → un hélico qui adopte la ligne (revenu identique) ; lignes fermées avec données → hélico garé
-    for (let k = 0; k < 6; k++) o.f[k] = []; o.emp = {}; o.hf = {};
-    for (const b of S.bases) { if (!b || !Array.isArray(b.rl)) continue;
-      for (let i = 0; i < 10; i++) {
-        if (b.open && b.rl[i] > 0) heliNew81(S, b.k, i, i, i, b.rl[i]);
-        else if (hasData81(S, b, i)) { const d = slotTake81(S, b, i); const h = heliNew81(S, b.k, i, -1, i, 1, d); h.last = i; if (b.rl[i] > 0) b.rl[i] = 0; } } }
-  }
-  for (const key in o.emp) if (!(+key >= 0 && +key < 60)) delete o.emp[key];
-  for (const id in o.hf) { const f = o.hf[id]; if (!isObj(f) || !(+f.e > 0)) delete o.hf[id]; }
-  syncAll81(S); S.v81 = 1; bxV++;
-}
-const migrate80 = migrate;
-migrate = function (S) { S = migrate80(S); try { v81Fix(S); } catch (e) { /* jamais bloquant */ } return S; };
-// transferts (par hélico, pour l'art) + pause de la ligne (v80o.fy)
-function hfStart81(S, b, h, from, to, why, now, dur) {
-  const o = v81o(S); now = now || Date.now(); dur = dur > 0 ? dur : CFG.v81.ferry;
-  let model = ''; try { model = h.at >= 0 ? fleetFor(S, b.k, h.at).model : view81(S, b, h).model; } catch (e) { model = ''; }
-  o.hf[h.id] = { s: now, e: now + dur * 1000, from: from.at, to: to.at, fromLine: from.i, toLine: to.i, fromPad: h.p, toPad: h.p, why };
-  if (to.at === 'line' && to.i >= 0) v80o(S).fy[k80(b.k, to.i)] = { s: now, e: now + dur * 1000, from: from.at, to: 'line', why, id: model, old: '' };
-  fx({ type: 'ferry', bk: b.k, hid: h.id, i: to.at === 'line' ? to.i : -1, from: from.at, to: to.at, fromLine: from.i, toLine: to.i, fromPad: h.p, toPad: h.p, dur, why, id: model, old: '', lvl: 0 });
-}
-// vue d'un hélico (forme publique)
-function view81(S, b, h, now) {
-  now = now || Date.now(); const bk = b.k, at = h.at, lvl = heliLvl(S, bk, h), st = stageOf80(lvl), d = h.d || nd81();
-  let model = '', modelN = '', rare = false, occ = '', items = [], name = null, mx = { fh: 0, due: false, busy: false, left: 0, leftTxt: '', kind: '', kindN: '' };
-  if (at >= 0) {
-    try { const F = fleetFor(S, bk, at); model = F.model; modelN = F.n; rare = !!F.rare; } catch (e) { /* */ }
-    if (isObj(S.v75o) && Array.isArray(S.v75o.occ)) { const c = S.v75o.occ.find(c => c && c.bk === bk && c.i === at); if (c) occ = c.uid; }
-    items = items80(S, bk, at).slice(); name = (S.names && S.names['b' + bk + 'r' + at]) || null;
-    const t = b.mxT ? b.mxT[at] : 0, busy = t > now, kd = busy ? (mxKindById(b.mxK[at]) || mxKind(b.mxN[at] + 1)) : null;
-    mx = { fh: num(b.fh && b.fh[at], 0), due: !!mxDue(b, at), busy, left: busy ? (t - now) / 1000 : 0, leftTxt: busy ? mmss80((t - now) / 1000) : '', kind: kd ? kd.id : '', kindN: kd ? kd.n : '' };
-  } else {
-    const ln = h.last >= 0 ? h.last : 0;
-    if (d.rare && RARE_BY[d.rare]) { const R = RARE_BY[d.rare]; model = R.shape || R.id; modelN = R.n; rare = true; }
-    else { const m = d.model && FLEET_BY[d.model] ? d.model : fleetDef(missionType(bk, ln)); model = m; modelN = FLEET_BY[m] ? FLEET_BY[m].n : ''; }
-    occ = d.occ || ''; items = (d.items || []).slice(); name = d.name || null;
-    const m = d.mx || {}, t = num(m.mxT, 0), busy = t > now, kd = busy ? (mxKindById(m.mxK) || mxKind(num(m.mxN, 0) + 1)) : null;
-    let due = false; try { const fb = { k: bk, rl: [lvl], fh: [num(m.fh, 0)], mxN: [num(m.mxN, 0)], mxT: [t], mxB: [num(m.mxB, 1)], mxS: [num(m.mxS, 0)], mxK: [m.mxK || ''], mxA: [num(m.mxA, 0)], mxR: [num(m.mxR, 0)], open: true, pres: b.pres }; due = !!mxDue(fb, 0); } catch (e) { due = false; }
-    mx = { fh: num(m.fh, 0), due, busy, left: busy ? (t - now) / 1000 : 0, leftTxt: busy ? mmss80((t - now) / 1000) : '', kind: kd ? kd.id : '', kindN: kd ? kd.n : '' };
-  }
-  const reg = (name && name.reg) || h.reg0 || '', nick = (name && name.nick) || '';
-  const f = S.v81o && S.v81o.hf && S.v81o.hf[h.id], ferry = !!(f && f.e > now) || (at >= 0 && fyPause80b(S, b, at, now));
-  let rate = 0; if (at >= 0) { try { rate = (route(S, b, at, now) || { rate: 0 }).rate; } catch (e) { rate = 0; } }
-  return { id: h.id, bk, p: h.p, n: h.p + 1, padTxt: 'P' + (h.p + 1), at, line: at >= 0 ? lineN(bk, at) : '', lineN: at >= 0 ? at + 1 : 0, mark: at >= 0 ? '→ L' + (at + 1) : '', last: h.last,
-    lvl, stage: { st: st.st, name: st.name, desc: st.desc, next: st.next, prog: st.prog }, model, modelN, rare, occ, items, nItems: items.length, itemMul: fin(CFG.item80.mul ** items.length),
-    reg, nick, name: nick || reg, mx, ferry, rate: fin(rate), cls: h.cls };
-}
-function fleetList(S, bk) { S = S || curS; if (!S || !Array.isArray(S.bases)) return []; bk = bkOf(S, bk); const b = S.bases[bk]; if (!b) return []; const now = Date.now(); return fl81(S, bk).slice().sort((x, y) => x.p - y.p).map(h => view81(S, b, h, now)); }
-function heliOn(S, bk, i) { S = S || curS; if (!S || !Array.isArray(S.bases)) return null; bk = bkOf(S, bk); i = Math.floor(+i); const b = S.bases[bk]; if (!b || !(i >= 0 && i < 10) || !b.open || !b.rl[i]) return null; const h = hAt81(S, bk, i); return h ? view81(S, b, h) : null; }
-function heliGet(S, bk, id) { S = S || curS; if (!S || !Array.isArray(S.bases)) return null; bk = bkOf(S, bk); const h = hGet81(S, bk, id); return h ? view81(S, S.bases[bk], h) : null; }
-function lineState(S, bk) {
-  S = S || curS; const out = []; const ok = !!(S && Array.isArray(S.bases)); if (ok) bk = bkOf(S, bk); const b = ok ? S.bases[bk] : null;
-  for (let i = 0; i < 10; i++) { const open = !!(b && b.open && b.rl[i] > 0), h = open ? hAt81(S, bk, i) : null, no = open && !h;
-    out.push({ i, open, id: h ? h.id : null, p: h ? h.p : -1, name: open ? lineN(bk, i) : '', noHeli: no, txt: no ? 'Aucun appareil' : '' }); }
-  return out;
-}
-// achat d'un hélico
-function heliBuyInfo(S, bk) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return { ok: false, price: 0, priceTxt: '', why: 'Base fermée', n: 0, max: CFG.v81.max, p: -1 }; bk = bkOf(S, bk); const b = S.bases[bk];
-  if (!b || !b.open) return { ok: false, price: 0, priceTxt: '', why: 'Base fermée', n: 0, max: CFG.v81.max, p: -1 };
-  const n = fl81(S, bk).length, nl = openRoutes(b), nx = Math.min(nl, 9), extra = Math.max(0, n + 1 - Math.max(nl, 1));
-  const price = fin(Math.max(CFG.v81.buyFloor * (CFG.baseF[b.k] || 1), routeOpenCost(b, Math.max(1, nx)) * (nl >= 10 ? 4 : 1) / CFG.v81.buyDiv * CFG.v81.buyGrow ** extra));
-  const p = n < CFG.v81.max ? freePad81(S, bk) : -1, ok = p >= 0 && b.cash >= price;
-  return { ok, price, priceTxt: eur(price), why: p < 0 ? 'Flotte complète (' + CFG.v81.max + ')' : ok ? '' : 'Il manque ' + eur(price - b.cash), n, max: CFG.v81.max, p };
-}
-function heliBuy(S, bk) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return ''; bk = bkOf(S, bk); const b = S.bases[bk]; v81o(S); const I = heliBuyInfo(S, bk); if (!I.ok) return '';
-  b.cash = fin(b.cash - I.price); const d = nd81(); const h = heliNew81(S, bk, I.p, -1, 0, 1, d); h.last = -1; d.name = { reg: h.reg0, nick: '' };
-  cnt(S, 'heli81', 1); addXp(S, 20); bxV++;
-  fx({ type: 'buy', bk, hid: h.id, p: h.p, model: view81(S, b, h).model, price: I.price, lvl: 2 });
-  logAdd(S, 'fleet', 'Nouvel appareil ' + h.reg0 + ' (Épave) garé en P' + (h.p + 1), bk);
-  return h.id;
-}
-// affectation / échange / garer
-function heliAssign(S, bk, id, i) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return false; bk = bkOf(S, bk); const b = S.bases[bk]; if (!b || !b.open) return false; const o = v81o(S); sync81(S, b);
-  const h = hGet81(S, bk, id); if (!h) return false; const now = Date.now();
-  const tgt = i === null || i === undefined || +i === -1 ? -1 : Math.floor(+i); if (tgt !== -1 && !(tgt >= 0 && tgt < 10 && b.rl[tgt] > 0)) return false;
-  const j = h.at; if (tgt === j) return true;
-  const L0 = heliLvl(S, bk, h);
-  if (tgt === -1) { // garer
-    h.d = slotTake81(S, b, j); h.lvl = h.d.lvl; h.at = -1; h.last = j; b.rl[j] = Math.max(1, b.rl[j] || 1); o.emp[k80(bk, j)] = 1;
-    hfStart81(S, b, h, { at: 'line', i: j }, { at: 'apt', i: -1 }, 'park', now);
-    fx({ type: 'assign', bk, hid: h.id, i: -1, from: j, swap: '', swapTo: -1, lvl0: L0, lvl1: h.lvl, lvl: 1 });
-    logAdd(S, 'fleet', 'L\'appareil ' + (view81(S, b, h).name) + ' quitte ' + lineN(bk, j) + ' et se gare en P' + (h.p + 1), bk); bxV++; return true;
-  }
-  const other = hAt81(S, bk, tgt);
-  const dH = j >= 0 ? slotTake81(S, b, j) : Object.assign(nd81(), h.d || {}, { lvl: h.lvl });
-  const dO = other ? slotTake81(S, b, tgt) : null;
-  dH.lvl = conv81(dH.lvl, h.cls, tgt); h.cls = Math.max(h.cls, tgt);
-  slotPut81(S, b, tgt, dH); h.at = tgt; h.last = tgt; delete h.d; delete o.emp[k80(bk, tgt)]; delete o.hf[h.id];
-  let swapTo = -1;
-  if (other) {
-    if (j >= 0) { dO.lvl = conv81(dO.lvl, other.cls, j); other.cls = Math.max(other.cls, j); slotPut81(S, b, j, dO); other.at = j; other.last = j; delete other.d; swapTo = j;
-      hfStart81(S, b, other, { at: 'line', i: tgt }, { at: 'line', i: j }, 'swap', now); }
-    else { other.d = dO; other.lvl = dO.lvl; other.at = -1; other.last = tgt; hfStart81(S, b, other, { at: 'line', i: tgt }, { at: 'apt', i: -1 }, 'park', now); }
-  } else if (j >= 0) { b.rl[j] = Math.max(1, b.rl[j] || 1); o.emp[k80(bk, j)] = 1; }
-  hfStart81(S, b, h, j >= 0 ? { at: 'line', i: j } : { at: 'apt', i: -1 }, { at: 'line', i: tgt }, other && j >= 0 ? 'swap' : 'assign', now);
-  fx({ type: 'assign', bk, hid: h.id, i: tgt, from: j, swap: other ? other.id : '', swapTo, lvl0: L0, lvl1: heliLvl(S, bk, h), lvl: 1 });
-  logAdd(S, 'fleet', 'L\'appareil ' + view81(S, b, h).name + ' est affecté à ' + lineN(bk, tgt) + (other ? (j >= 0 ? ' (échange avec ' + lineN(bk, j) + ')' : ' ; l\'appareil en place se gare') : ''), bk);
-  bxV++; return true;
-}
-function heliAssignInfo(S, bk, id) {
-  S = S || curS; const rows = []; if (!S || !Array.isArray(S.bases)) return { rows, park: { ok: false } }; bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, id);
-  const L = h ? heliLvl(S, bk, h) : 0;
-  for (let i = 0; i < 10; i++) { const open = !!(b && b.open && b.rl[i] > 0), o = open ? hAt81(S, bk, i) : null;
-    rows.push({ i, n: i + 1, name: lineN(bk, i), open, cur: !!(h && h.at === i), other: o && o !== h ? o.id : '', otherName: o && o !== h ? view81(S, b, o).name : '', lvlAfter: h ? (h.at === i ? L : conv81(L, h.cls, i)) : 0, ok: !!(h && open) }); }
-  return { rows, park: { ok: !!(h && h.at >= 0) } };
-}
-// niveaux d'un hélico
-function heliUpInfo(S, bk, id, n) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return { n: 0, cost: MAXN, ok: false }; bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, id); if (!b || !h) return { n: 0, cost: MAXN, ok: false };
-  const prev = curS; curS = S; try {
-    let fb = b, i = h.at; if (h.at < 0) { fb = Object.create(b); fb.rl = b.rl.slice(); i = h.cls; fb.rl[i] = h.lvl; fb._c = h.cls; }
-    let m = n === 'max' ? Math.max(1, maxAfford('r', fb, i)) : Math.floor(+n); if (!(m > 0)) return { n: 0, cost: MAXN, ok: false };
-    const cost = lvlCost('r', fb, i, m); return { n: m, cost, ok: cost <= b.cash && cost < MAXN };
-  } finally { curS = prev || S; }
-}
-function heliUp(S, bk, id, n) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return 0; bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, id); if (!b || !b.open || !h) return 0;
-  if (h.at >= 0) { const c0 = S.cur; S.cur = bk; try { return levelUp(S, 'r', h.at, n); } finally { S.cur = c0; } }
-  const I = heliUpInfo(S, bk, id, n); if (!I.ok) return 0;
-  const L0 = h.lvl; b.cash = fin(b.cash - I.cost); h.lvl = L0 + I.n; cnt(S, 'lvl', I.n); addXp(S, CFG.xpLvl + Math.floor(Math.min(I.n, CFG.xpLvlCap) / 10));
-  const dT = tiers(h.lvl, CFG.mile) - tiers(L0, CFG.mile); if (dT > 0) fx({ type: 'mile', bk, kind: 'r', i: -1, hid: h.id, L: h.lvl, n: dT, mul: 2 ** Math.min(dT, 60), lvl: 1 });
-  const s0 = stageOf80(L0).st, s1 = stageOf80(h.lvl).st; if (s1 > s0) { const x = CFG.stages80[s1]; fx({ type: 'stage', bk, i: -1, hid: h.id, st: s1, prev: s0, name: x.name, lvl: s1 >= 7 ? 3 : 2 }); }
-  bxV++; return I.n;
-}
-// anciennes signatures : x = ligne (nombre) → hélico affecté ; x = id (chaîne) → cet hélico
-const heliStage80 = heliStage, heliItems80 = heliItems, buyItem80 = buyItem, itemMul80 = itemMul;
-heliStage = function (S, bk, x) {
-  S = S || curS; if (S && Array.isArray(S.bases) && typeof x === 'string') { bk = bkOf(S, bk); const h = hGet81(S, bk, x); const L = h ? heliLvl(S, bk, h) : 0, s = stageOf80(L); return { bk, i: h ? h.at : -1, hid: h ? h.id : '', L, st: s.st, name: s.name, desc: s.desc, next: s.next, prog: s.prog, open: L > 0 }; }
-  const r = heliStage80(S, bk, x); if (S && Array.isArray(S.bases) && emp81(S, r.bk, r.i)) { const s = stageOf80(0); return Object.assign(r, { L: 0, st: 0, name: s.name, desc: s.desc, next: s.next, prog: 0, open: false, noHeli: true, hid: '' }); }
-  const h = S && Array.isArray(S.bases) ? hAt81(S, r.bk, r.i) : null; r.hid = h ? h.id : ''; return r;
-};
-function maxRate81(S, b) { let m = 0; for (let i = 0; i < 10; i++) if (b.rl[i] && !emp81(S, b.k, i)) { const r = route(S, b, i, Date.now() + 1e12); if (r && r.rate > m) m = r.rate; } return m; }
-heliItems = function (S, bk, x) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return heliItems80(S, bk, 0);
-  if (typeof x !== 'string') { bk = bkOf(S, bk); const i = clamp(Math.floor(+x || 0), 0, 9); const r = heliItems80(S, bk, i); if (emp81(S, bk, i)) for (const e of r) { e.ok = false; if (!e.have) e.why = 'Aucun appareil'; } return r; }
-  bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, x);
-  if (!h) return heliItems80(null, bk, 0); if (h.at >= 0) return heliItems80(S, bk, h.at);
-  const have = (h.d && h.d.items) || [], ing = +S.ing || 0, nc = have.filter(id => ITEM80_BY[id] && ITEM80_BY[id].cur === 'cash').length, rr = maxRate81(S, b);
-  return CFG.items80.map(it => { const hv = have.indexOf(it.id) >= 0, gold = it.cur === 'gold', cost = gold ? it.gold : fin(Math.max(CFG.item80.floor * (CFG.baseF[b.k] || 1), rr * CFG.item80.secs[Math.min(nc, CFG.item80.secs.length - 1)]));
-    const can = gold ? ing >= cost : b.cash >= cost && cost < MAXN, miss = gold ? Math.ceil(cost - ing) : 0;
-    return { id: it.id, name: it.name, desc: it.desc, have: hv, cost, costTxt: gold ? fmt(cost) + ' lingot' + (cost > 1 ? 's' : '') : eur(cost), cur: it.cur, ok: !hv && can && b.open, why: hv ? 'Installé' : can ? '' : gold ? 'Il manque ' + fmt(miss) + ' lingot' + (miss > 1 ? 's' : '') : 'Il manque ' + eur(cost - b.cash), mulTxt: '+4 %' }; });
-};
-buyItem = function (S, bk, x, id) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return false;
-  if (typeof x !== 'string') { const k = bkOf(S, bk), i = Math.floor(+x); if (emp81(S, k, i)) return false; const ok = buyItem80(S, bk, x, id); return ok; }
-  bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, x); if (!b || !b.open || !h) return false; if (h.at >= 0) return buyItem80(S, bk, h.at, id);
-  const e = heliItems(S, bk, x).find(y => y.id === id); if (!e || !e.ok) return false;
-  if (e.cur === 'gold') S.ing = Math.max(0, (S.ing || 0) - e.cost); else b.cash = fin(b.cash - e.cost);
-  if (!h.d) h.d = nd81(); h.d.items = (h.d.items || []).concat([id]); bxV++; cnt(S, 'item80', 1); addXp(S, 10);
-  const n = h.d.items.length; fx({ type: 'item', bk, i: -1, hid: h.id, id, name: e.name, n, mul: fin(CFG.item80.mul ** n), lvl: 1 });
-  logAdd(S, 'fleet', e.name + ' : installé sur ' + view81(S, b, h).name, bk); return true;
-};
-itemMul = function (S, bk, x) { S = S || curS; if (!S || !Array.isArray(S.bases)) return 1; if (typeof x !== 'string') return itemMul80(S, bk, x); bk = bkOf(S, bk); const h = hGet81(S, bk, x); if (!h) return 1; if (h.at >= 0) return itemMul80(S, bk, h.at); return fin(CFG.item80.mul ** ((h.d && h.d.items || []).length)); };
-// actions par ligne sur une ligne sans hélico : refus
-const fleetSet80b = fleetSet; fleetSet = function (S, bk, i, id) { const s = S || curS; if (s && Array.isArray(s.bases) && emp81(s, bkOf(s, bk), Math.floor(+i))) return false; return fleetSet80b(S, bk, i, id); };
-const occAssign80b = occAssign; occAssign = function (S, uid, bk, i) { const s = S || curS; if (s && Array.isArray(s.bases) && +i >= 0 && emp81(s, Math.floor(+bk), Math.floor(+i))) return false; return occAssign80b(S, uid, bk, i); };
-const rareAssign80b = rareAssign; rareAssign = function (S, id, bk, i) { const s = S || curS; if (s && Array.isArray(s.bases) && +bk >= 0 && emp81(s, Math.floor(+bk), Math.floor(+i))) return false; return rareAssign80b(S, id, bk, i); };
-const nameSet80b = nameSet; nameSet = function (S, key, reg, nick) { const s = S || curS; const m = /^b([0-5])r([0-9])$/.exec(String(key || '')); if (m && s && emp81(s, +m[1], +m[2])) return { ok: false, err: 'cle' }; return nameSet80b(S, key, reg, nick); };
-function fleetSetHeli(S, bk, id, model) { S = S || curS; if (!S || !Array.isArray(S.bases)) return false; bk = bkOf(S, bk); const h = hGet81(S, bk, id); if (!h || h.at < 0) return false; return fleetSet(S, bk, h.at, model); }
-function nameSetHeli(S, bk, id, reg, nick) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return { ok: false, err: 'cle' }; bk = bkOf(S, bk); const h = hGet81(S, bk, id); if (!h) return { ok: false, err: 'cle' };
-  if (h.at >= 0) return nameSet(S, 'b' + bk + 'r' + h.at, reg, nick);
-  const r = reg ? regCheck(reg) : { ok: true, reg: '' }; if (!r.ok) return { ok: false, err: 'format' };
-  if (r.reg) { for (const k in (S.names || {})) if (S.names[k].reg === r.reg) return { ok: false, err: 'prise' }; for (const F of v81o(S).f) for (const x of F) if (x !== h && x.d && x.d.name && x.d.name.reg === r.reg) return { ok: false, err: 'prise' }; }
-  const n = String(nick || '').replace(/[\u0000-\u001f<>{}\[\]\\`"]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18); if (!h.d) h.d = nd81(); h.d.name = r.reg || n ? { reg: r.reg, nick: n } : {};
-  fx({ type: 'name', key: 'h:' + h.id, reg: r.reg, nick: n, lvl: 0 }); return { ok: true, reg: r.reg, nick: n };
-}
-// ouverture d'une ligne : un hélico « Épave » niv. 1 y est livré (ou l'hélico garé dont c'était la ligne revient)
-openRoute = function (S, i) {
-  const ok = openRoute79(S, i); if (!ok || !S || !Array.isArray(S.bases)) return ok; const b = S.bases[S.cur]; i = Math.floor(+i);
-  try { v81o(S); delete S.v81o.emp[k80(b.k, i)]; sync81(S, b); const h = hAt81(S, b.k, i); if (h) hfStart81(S, b, h, { at: 'apt', i: -1 }, { at: 'line', i }, 'open', Date.now()); } catch (e) { /* jamais bloquant */ }
-  return ok;
-};
-// agrandissement : les hélicos des lignes qui ferment se garent, TOUS les hélicos de la base repassent niv. 1
-const prestige80 = prestige;
-prestige = function (S) {
-  const b = S && S.bases && S.bases[S.cur]; if (!b || !(b.cash >= presCost(b))) return prestige80(S); v81o(S); sync81(S, b);
-  for (let i = 0; i < 10; i++) delete S.v81o.emp[k80(b.k, i)];
-  const r = prestige80(S); if (!r) return r; const nb = S.bases[S.cur];
-  for (const h of fl81(S, nb.k)) { if (h.at >= 1) { h.d = slotTake81(S, nb, h.at); h.last = h.at; h.at = -1; } if (h.at < 0) h.lvl = 1; } sync81(S, nb); return r;
-};
-// Concession : tout le monde se gare, niv. 1, carnet remis à neuf (comme la v8.0), modèles et équipements gardés
-const concede80 = concede;
-concede = function (S) {
-  if (!S || !canConcede(S)) return concede80(S); v81o(S);
-  for (const b of S.bases) sync81(S, b);
-  S.v81o.emp = {}; const g = concede80(S); if (!g && g !== 0) return g;
-  for (const b of S.bases) for (const h of fl81(S, b.k)) if (h.at >= 0) { h.d = slotTake81(S, b, h.at); h.last = h.at; h.at = -1; }
-  for (const F of S.v81o.f) for (const h of F) { h.lvl = 1; if (h.d) h.d.mx = {}; h.cls = h.last >= 0 ? h.last : 0; }
-  syncAll81(S); return g;
-};
-const openBase80 = openBase;
-openBase = function (S, k) { const r = openBase80(S, k); if (r) { try { sync81(S, S.bases[k]); } catch (e) { /* */ } } return r; };
-// plots : état PAR PLOT
-padState = function (S, bk, now) {
-  S = S || curS; now = now || Date.now(); const out = [];
-  const empty = p => ({ p, i: p, n: p + 1, padTxt: 'P' + (p + 1), id: null, at: 'none', line: -1, lineN: 0, mark: '', name: '', open: false, why: '', ferry: null, mx: null, stage: 0, model: '', items: [], lvl: 0, reg: '', paused: false });
-  if (!S || !Array.isArray(S.bases)) { for (let p = 0; p < 10; p++) out.push(empty(p)); return out; }
-  bk = bkOf(S, bk); const b = S.bases[bk], F = fl81(S, bk), o = S.v81o || {};
-  for (let p = 0; p < 10; p++) {
-    const h = F.find(x => x.p === p); if (!h || !b) { out.push(empty(p)); continue; }
-    const v = view81(S, b, h, now), at = h.at; let ferry = null, why = '';
-    const hf = o.hf && o.hf[h.id];
-    if (hf && hf.e > now) { ferry = { from: hf.from, to: hf.to, fromLine: hf.fromLine, toLine: hf.toLine, fromPad: hf.fromPad, toPad: hf.toPad, f: clamp((now - hf.s) / Math.max(1, hf.e - hf.s), 0, 1), left: Math.max(0, (hf.e - now) / 1000), dur: (hf.e - hf.s) / 1000, why: hf.why }; why = hf.why === 'open' ? 'new' : hf.why; }
-    else if (at >= 0) { const f = fyGet80(S, bk, at); if (f && f.e > now && f.s <= now + 1) { ferry = { from: f.from, to: f.to, fromLine: f.from === 'line' ? at : -1, toLine: f.to === 'line' ? at : -1, fromPad: p, toPad: p, f: clamp((now - f.s) / Math.max(1, f.e - f.s), 0, 1), left: Math.max(0, (f.e - now) / 1000), dur: (f.e - f.s) / 1000, why: f.why }; why = f.why === 'open' ? 'new' : f.why; } }
-    let mx = null; if (v.mx.busy) { let dur = 1; if (at >= 0 && b.mxS) dur = Math.max(1, (b.mxT[at] - (b.mxS[at] || b.mxT[at])) / 1000); else if (h.d && h.d.mx) dur = Math.max(1, (num(h.d.mx.mxT, 0) - num(h.d.mx.mxS, 0)) / 1000); mx = { kind: v.mx.kind, name: v.mx.kindN, left: v.mx.left, f: clamp(1 - v.mx.left / dur, 0, 1) }; if (!why) why = 'mx'; }
-    const atS = ferry ? 'ferry' : at < 0 || mx ? 'apt' : 'line'; if (!why && at < 0) why = 'park';
-    out.push({ p, i: p, n: p + 1, padTxt: 'P' + (p + 1), id: h.id, at: atS, line: at, lineN: at >= 0 ? at + 1 : 0, mark: at >= 0 && atS === 'line' ? v.mark : '', name: v.line, open: true, why, ferry, mx,
-      stage: v.stage.st, model: v.model, items: v.items, lvl: v.lvl, reg: v.reg, paused: at >= 0 ? !!(ferry || mx || (b.mxT && b.mxT[at] > now)) : false });
-  }
-  return out;
-};
-const layout80 = layout;
-layout = function (W, b) { const L = layout80(W, b); try { if (L && L.airport && Array.isArray(L.airport.pads)) for (const q of L.airport.pads) q.txt = 'P' + q.n; } catch (e) { /* */ } return L; };
-// FX : identifiant de l'hélico concerné ajouté aux effets par ligne
-const drainFx80 = drainFx;
-drainFx = function () { const out = drainFx80(); const S = curS; if (S && Array.isArray(S.bases)) for (const e of out) if (e && e.hid === undefined && e.bk >= 0 && e.i >= 0 && e.i < 10 && /^(stage|item|mile|bigMile|ferry|mxStart|mx|fleet)$/.test(e.type)) { const h = hAt81(S, e.bk, e.i); e.hid = h ? h.id : ''; } return out; };
-// visites des hélicos garés : elles se terminent à l'heure (comme une ligne fermée en v8.0), sur l'emplacement de leur dernière ligne prêté le temps du calcul
-function parkedMx81(S, now) {
-  if (!S || !Array.isArray(S.bases) || !isObj(S.v81o)) return;
-  for (const b of S.bases) { if (!b || !b.open || !b.mxT) continue;
-    for (const h of fl81(S, b.k)) { const m = h.at < 0 && h.d && h.d.mx; if (!m || !(num(m.mxT, 0) > 0) || now < m.mxT) continue;
-      const k = h.last >= 0 ? h.last : 0, key = k80(b.k, k), occ = b.rl[k] > 0, sv = {}, fy = v80o(S).fy, fy0 = fy[key];
-      for (const f of MXF81) if (Array.isArray(b[f])) { sv[f] = b[f][k]; b[f][k] = m[f] !== undefined ? m[f] : MXD81[f]; }
-      try { mxDone(S, b, k, false); } catch (e) { /* jamais bloquant */ }
-      for (const f of MXF81) if (Array.isArray(b[f])) { m[f] = b[f][k]; b[f][k] = sv[f]; }
-      m.mxT = 0; if (occ) { if (fy0) fy[key] = fy0; else delete fy[key]; } } }
-}
-const mxTick80 = mxTick;
-mxTick = function (S, now) { try { parkedMx81(S, now || Date.now()); } catch (e) { /* */ } return mxTick80(S, now); };
-function v81Tick(S, now) { if (!S || !Array.isArray(S.bases)) return; const o = v81o(S); for (const b of S.bases) if (b && b.open) sync81(S, b); for (const id in o.hf) if (!(o.hf[id] && o.hf[id].e > now - 2000)) delete o.hf[id]; }
-const tick80 = tick;
-tick = function (S, dt, events) { tick80(S, dt, events); try { v81Tick(S, Date.now()); } catch (e) { /* jamais bloquant */ } };
-
-// =====================================================================================================
-// v8.2 : acheter un modèle plusieurs fois, vraie évolution (caractéristiques), carnet de l'appareil, hélico de la semaine,
-// écussons de ligne, baptême. Aucune nouvelle multiplication des recettes. Données par hélico dans S.v82o.h[id].
-// =====================================================================================================
-CFG.v82 = { mul: { mono5: 1, alt: 1.3, mono7: 1.5, bi8: 1.8, ems: 2, sar: 2.4, vip: 2.8, bi12: 3, heavy19: 4 }, rareMul: 4, badge: [100, 1000, 10000], badgeN: ['', 'Bronze', 'Argent', 'Or'], bapt: 3, kmh: 1.852 };
-MXF81.push('mxR'); MXD81.mxR = 0; // allongement d'intervalle de visite (fiabilité), suit l'hélico
-let mxCtx82 = null, t82 = 0;
-function v82o(S) { if (!isObj(S.v82o)) S.v82o = {}; const o = S.v82o; if (!isObj(o.h)) o.h = {}; if (!isObj(o.wk)) o.wk = {}; if (!isObj(o.bp)) o.bp = {}; return o; }
-function hr82(S, id, t) {
-  const o = v82o(S); let r = o.h[id]; if (!isObj(r)) { r = o.h[id] = { t: t === undefined ? Date.now() : t }; }
-  r.t = Math.max(0, num(r.t, 0)); r.fl = Math.max(0, num(r.fl, 0)); if (!isObj(r.ln)) r.ln = {}; if (!isObj(r.st)) r.st = {}; if (!isObj(r.bd)) r.bd = {};
-  if (!isObj(r.w)) r.w = { k: '', n: 0, pk: '', pn: 0 }; r.bp = Math.max(0, num(r.bp, 0)); if (typeof r.shape !== 'string') r.shape = ''; return r;
-}
-const hrGet82 = (S, id) => (S && isObj(S.v82o) && isObj(S.v82o.h) && isObj(S.v82o.h[id])) ? S.v82o.h[id] : null;
-function ensure82(b) { if (b && Array.isArray(b.rl) && !Array.isArray(b.mxR)) b.mxR = Array(MXK).fill(0); }
-const round1 = x => Math.round(x * 10) / 10;
-const dTxt82 = (t, y) => { if (!(t > 1)) return ''; const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + (y ? '/' + d.getFullYear() : ''); };
-// caractéristiques (sans état de partie)
-function base82(model) {
-  const F = FLEET_BY[model]; if (F) return { kt: F.kt || 125, seats: F.seats || 5, vip: model === 'vip', rare: false };
-  const R = RARE_BY[model] || CFG.rare.find(r => r.shape === model); return { kt: 145, seats: R && /lourd/.test(R.shape || '') ? 12 : 6, vip: true, rare: !!R };
-}
-function heliStatsOf(model, st, items) {
-  const B = base82(model), s = clamp(Math.floor(num(st, 0)), 0, 7), it = Array.isArray(items) ? items : [], has = id => it.indexOf(id) >= 0;
-  const spd = clamp(Math.round(B.kt * CFG.v82.kmh * (0.8 + 0.035 * s)) + (has('fair') ? 6 : 0), 160, 300);
-  const seats = clamp(Math.round(B.seats * (0.6 + 0.4 * s / 7)), 3, 12);
-  const comfort = clamp(Math.round(1 + 0.45 * s + (has('leather') ? 1 : 0) + (has('tint') ? 0.5 : 0) + (B.vip ? 0.5 : 0)), 1, 5);
-  const rel = Math.min(99, 80 + 2 * s + (has('glass') ? 2 : 0) + (has('led') ? 1 : 0) + (has('floats') ? 1 : 0));
-  return { spd, seats, comfort, rel };
-}
-const look82 = (x, st) => ({ spdF: Math.round(clamp(0.9 + (x.spd - 160) / 140 * 0.3, 0.9, 1.2) * 100) / 100, seats: x.seats, scale: st >= 7 ? 1.15 : st >= 6 ? 1.1 : st >= 5 ? 1.05 : 1, modern: st >= 5 });
-const stars82 = n => '★'.repeat(n) + '☆'.repeat(5 - n);
-function diffTxt82(a, c) { const p = []; if (c.spd !== a.spd) p.push('Vitesse ' + a.spd + ' → ' + c.spd + NB + 'km/h'); if (c.seats !== a.seats) p.push('Places ' + a.seats + ' → ' + c.seats); if (c.comfort !== a.comfort) p.push('Confort ' + a.comfort + ' → ' + c.comfort + NB + '★'); if (c.rel !== a.rel) p.push('Fiabilité ' + a.rel + ' → ' + c.rel + NB + '%'); return p.join(' · '); }
-const tier82 = n => { let t = 0; for (const x of CFG.v82.badge) if (n >= x) t++; return t; };
-// vols : par hélico, par ligne, par semaine ; écussons
-function fl82(S, b, h, i, n, now) {
-  if (!(n > 0)) return; const r = hr82(S, h.id); r.fl += n; r.ln[i] = num(r.ln[i], 0) + n;
-  const wk = isoWeek(now).key; if (r.w.k !== wk) { if (r.w.k) { r.w.pk = r.w.k; r.w.pn = r.w.n; } r.w.k = wk; r.w.n = 0; } r.w.n += n;
-  const t = tier82(r.ln[i]), t0 = Math.floor(num(r.bd[i], 0));
-  if (t > t0) { r.bd[i] = t; const nm = CFG.v82.badgeN[t]; let name = h.id; try { name = view81(S, b, h, now).name; } catch (e) { /* */ }
-    fx({ type: 'badge', bk: b.k, hid: h.id, i, line: lineN(b.k, i), tier: t, name: nm, lvl: t >= 3 ? 2 : 1 }); logAdd(S, 'fleet', 'Écusson ' + nm + ' ' + lineN(b.k, i) + ' pour ' + name + ' (' + fmt(CFG.v82.badge[t - 1]) + ' vols)', b.k); cnt(S, 'badge82', 1); }
-}
-const tripCount81 = tripCount;
-tripCount = function (S, b, i) { tripCount81(S, b, i); try { if (S && S.v82 === 1 && b && i >= 0 && i < 10) { const h = hAt81(S, b.k, i); if (h) fl82(S, b, h, i, visK(), Date.now()); } } catch (e) { /* jamais bloquant */ } };
-const mxAccrue81 = mxAccrue;
-mxAccrue = function (S, b, sec) { mxAccrue81(S, b, sec); try { if (S && S.v82 === 1 && b && b.rl && sec > 0) { const now = Date.now(); for (let i = 0; i < 10; i++) if (b.rl[i] && b.mr[i] && !emp81(S, b.k, i)) { const h = hAt81(S, b.k, i); if (h) fl82(S, b, h, i, sec * spdMul(S) / CFG.rTime, now); } } } catch (e) { /* */ } };
-// fiabilité : chaque visite terminée repousse la suivante de (rel − 80) % d'intervalle
-function relOf82(S, b, h) { try { const v = view81(S, b, h); return heliStatsOf(v.model, v.stage.st, v.items).rel; } catch (e) { return 80; } }
-const mxDone81 = mxDone;
-mxDone = function (S, b, k, off) {
-  const ctx = mxCtx82, e = mxDone81(S, b, k, off);
-  try { if (k >= 0 && k < 10 && b) { ensure82(b); const h = ctx || hAt81(S, b.k, k); if (h) { const rel = relOf82(S, b, h); if (Array.isArray(b.mxR)) b.mxR[k] = num(b.mxR[k], 0) + CFG.mx.intv * Math.max(0, rel - 80) / 100; }
-    if (e && ctx) { e.hid = ctx.id; e.k = -1; e.i = -1; } } } catch (er) { /* */ }
-  return e;
-};
-// visites des hélicos garés (reprise de v8.1 avec le contexte de l'hélico)
-parkedMx81 = function (S, now) {
-  if (!S || !Array.isArray(S.bases) || !isObj(S.v81o)) return;
-  for (const b of S.bases) { if (!b || !b.open || !b.mxT) continue; ensure82(b);
-    for (const h of fl81(S, b.k)) { const m = h.at < 0 && h.d && h.d.mx; if (!m || !(num(m.mxT, 0) > 0) || now < m.mxT) continue;
-      const k = h.last >= 0 ? h.last : 0, key = k80(b.k, k), occ = b.rl[k] > 0, sv = {}, fy = v80o(S).fy, fy0 = fy[key];
-      for (const f of MXF81) if (Array.isArray(b[f])) { sv[f] = b[f][k]; b[f][k] = m[f] !== undefined ? m[f] : MXD81[f]; }
-      mxCtx82 = h; try { mxDone(S, b, k, false); } catch (e) { /* jamais bloquant */ } finally { mxCtx82 = null; }
-      for (const f of MXF81) if (Array.isArray(b[f])) { m[f] = b[f][k]; b[f][k] = sv[f]; }
-      m.mxT = 0; if (occ) { if (fy0) fy[key] = fy0; else delete fy[key]; } } }
-};
-// visite d'un hélico (affecté ou garé)
-function mxHeliInfo(S, bk, id) {
-  S = S || curS; const z = { ok: false, why: 'Hélico inconnu', due: false, busy: false, left: 0, leftTxt: '', kind: '', kindN: '', fh: 0, nextAt: 0 }; if (!S || !Array.isArray(S.bases)) return z;
-  bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, id); if (!b || !h) return z; const v = view81(S, b, h), now = Date.now();
-  let busyBays = mxBays(b); for (const x of fl81(S, bk)) if (x.at < 0 && x.d && x.d.mx && num(x.d.mx.mxT, 0) > now) busyBays++;
-  let nextAt = 0; if (h.at >= 0) nextAt = mxNextAt(b, h.at); else { const m = (h.d && h.d.mx) || {}; nextAt = (num(m.mxN, 0) + 1) * CFG.mx.intv + num(m.mxR, 0); }
-  const kd = mxKind((h.at >= 0 ? num(b.mxN[h.at], 0) : num(((h.d && h.d.mx) || {}).mxN, 0)) + 1);
-  const why = v.mx.busy ? 'Visite en cours' : !v.mx.due ? 'Pas de visite due' : busyBays >= CFG.mx.bays ? 'Atelier occupé' : !b.open ? 'Base fermée' : '';
-  return { ok: !why, why, due: v.mx.due, busy: v.mx.busy, left: v.mx.left, leftTxt: v.mx.leftTxt, kind: v.mx.busy ? v.mx.kind : kd.id, kindN: v.mx.busy ? v.mx.kindN : kd.n, fh: v.mx.fh, nextAt };
-}
-function mxStartHeli(S, bk, id, now) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return false; now = now || Date.now(); bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, id); if (!b || !b.open || !h) return false;
-  const I = mxHeliInfo(S, bk, id); if (!I.ok) return false;
-  if (h.at >= 0) { const c0 = S.cur; S.cur = bk; try { const r = mxStart(S, h.at, now); if (r) r.hid = h.id; return r; } finally { S.cur = c0; } }
-  if (!h.d) h.d = nd81(); if (!isObj(h.d.mx)) h.d.mx = {}; const m = h.d.mx, fb = Object.create(b);
-  for (const f of MXF81) { const a = Array(MXK).fill(MXD81[f]); a[10] = m[f] !== undefined ? m[f] : MXD81[f]; fb[f] = a; } // k = 10 : aucun vol de transfert (visite sur le plot)
-  const r = mxStartIn(S, fb, 10, now, false); for (const f of MXF81) m[f] = fb[f][10];
-  if (Object.prototype.hasOwnProperty.call(fb, 'mxFast')) b.mxFast = fb.mxFast; if (Object.prototype.hasOwnProperty.call(fb, 'mxP')) b.mxP = fb.mxP;
-  for (let j = FX.length - 1; j >= 0; j--) if (FX[j].type === 'mxStart' && FX[j].k === 10 && FX[j].bk === bk) { FX[j].k = -1; FX[j].i = -1; FX[j].hid = h.id; break; }
-  cnt(S, 'mxMan', 1); bxV++; logAdd(S, 'fleet', 'Visite lancée sur ' + view81(S, b, h).name + ' (P' + (h.p + 1) + ')', bk);
-  return { bk, k: -1, hid: h.id, kind: r.kind, name: r.name, dur: r.dur, end: r.end, auto: false };
-}
-// modèle d'exception « copié » : silhouette seulement
-const fleetFor81 = fleetFor;
-fleetFor = function (S, bk, i) { const r = fleetFor81(S, bk, i); try { const s = S || curS; if (r && !r.rare && s && isObj(s.v82o)) { const h = hAt81(s, bkOf(s, bk), clamp(Math.floor(+i || 0), 0, 9)), x = h && hrGet82(s, h.id); if (x && x.shape) r.model = x.shape; } } catch (e) { /* */ } return r; };
-const view81b = view81;
-view81 = function (S, b, h, now) {
-  const v = view81b(S, b, h, now); try { const r = hrGet82(S, h.id); if (r && r.shape && !v.rare && h.at < 0) v.model = r.shape;
-    const x = heliStatsOf(v.model, v.stage.st, v.items); v.stats = { spd: x.spd, seats: x.seats, comfort: x.comfort, rel: x.rel, hours: round1(v.mx.fh), flights: r ? Math.floor(r.fl + 1e-9) : 0 };
-    v.badges = []; if (r) for (const k in r.bd) if (r.bd[k] > 0) v.badges.push({ i: +k, tier: r.bd[k] }); v.bought = r ? r.t : 0;
-    const o = S.v82o && S.v82o.wk && S.v82o.wk[b.k]; v.star = !!(o && o.id === h.id);
-  } catch (e) { v.stats = { spd: 0, seats: 0, comfort: 1, rel: 80, hours: 0, flights: 0 }; v.badges = []; v.bought = 0; v.star = false; } return v;
-};
-function heliStats(S, bk, id) {
-  S = S || curS; const zero = { hid: '', model: '', modelN: '', st: 0, stName: '', lvl: 0, spd: 0, seats: 0, comfort: 0, rel: 0, hours: 0, flights: 0, spdTxt: '', seatsTxt: '', comfortTxt: '', relTxt: '', hoursTxt: '', bars: { spd: 0, seats: 0, comfort: 0, rel: 0 }, next: null, look: { spdF: 1, seats: 0, scale: 1, modern: false } };
-  if (!S || !Array.isArray(S.bases)) return zero; bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, id); if (!b || !h) return zero;
-  const v = view81(S, b, h), st = v.stage.st, x = heliStatsOf(v.model, st, v.items), r = hrGet82(S, h.id);
-  let next = null; if (st < 7) { const n = heliStatsOf(v.model, st + 1, v.items), N = CFG.stages80[st + 1]; next = { st: st + 1, name: N.name, lvl: N.lvl, spd: n.spd, seats: n.seats, comfort: n.comfort, rel: n.rel, txt: diffTxt82(x, n) }; }
-  const hours = round1(v.mx.fh);
-  return { hid: h.id, model: v.model, modelN: v.modelN, st, stName: v.stage.name, lvl: v.lvl, spd: x.spd, seats: x.seats, comfort: x.comfort, rel: x.rel, hours, flights: r ? Math.floor(r.fl + 1e-9) : 0,
-    spdTxt: x.spd + NB + 'km/h', seatsTxt: x.seats + NB + 'places', comfortTxt: stars82(x.comfort), relTxt: x.rel + NB + '%', hoursTxt: fmt(Math.floor(hours)) + NB + 'h',
-    bars: { spd: clamp((x.spd - 150) / 150, 0, 1), seats: clamp(x.seats / 12, 0, 1), comfort: clamp(x.comfort / 5, 0, 1), rel: clamp((x.rel - 70) / 29, 0, 1) }, next, look: look82(x, st) };
-}
-// boutique de modèles
-function unlModels82(S, bk) {
-  const b = S.bases[bk], u = {}; for (const F of CFG.fleet) if (unlOk(S, F.unl)) u[F.id] = 1;
-  if (b) for (let i = 0; i < 10; i++) if (b.rl[i] > 0) u[fleetDef(missionType(bk, i))] = 1;
-  if (isObj(S.v75o) && Array.isArray(S.v75o.occ)) for (const c of S.v75o.occ) if (c && FLEET_BY[c.model]) u[c.model] = 1;
-  for (const h of fl81(S, bk)) { const d = h.d; if (d && FLEET_BY[d.model]) u[d.model] = 1; } if (isObj(S.fleet71)) for (const k in S.fleet71) if (Math.floor(+k / 10) === bk && FLEET_BY[S.fleet71[k]]) u[S.fleet71[k]] = 1;
-  return u;
-}
-function heliShop(S, bk) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return []; bk = bkOf(S, bk); const b = S.bases[bk]; const I = heliBuyInfo(S, bk), U = b ? unlModels82(S, bk) : {}, own = {};
-  if (b) for (const h of fl81(S, bk)) { try { const m = view81(S, b, h).model; own[m] = (own[m] || 0) + 1; } catch (e) { /* */ } }
-  const out = [], cash = b ? b.cash : 0;
-  const mk = (model, name, short, desc, mul, unl, lockTxt, rare, shape, good) => { const cost = fin(I.price * mul), ok = !!(b && b.open && unl && I.p >= 0 && cash >= cost);
-    const why = !b || !b.open ? 'Base fermée' : !unl ? lockTxt : I.p < 0 ? 'Flotte complète (' + CFG.v81.max + ')' : cash >= cost ? '' : 'Il manque ' + eur(cost - cash);
-    return { model, name, short, desc, rare, shape, cost, costTxt: eur(cost), mul, ok, why, unl, lockTxt: unl ? '' : lockTxt, owned: own[shape] || 0, good, stats: heliStatsOf(shape, 0, []) }; };
-  for (const F of CFG.fleet) { const unl = !!U[F.id]; out.push(mk(F.id, F.n, F.short, F.d, CFG.v82.mul[F.id] || 1, unl, unlTxt(F.unl) || 'Verrouillé', false, F.id, F.good.map(t => CFG.missionN[t]))); }
-  if (isObj(S.rare)) for (const id in S.rare) { const R = RARE_BY[id]; if (!R) continue; out.push(mk(id, R.n + ' (copie)', R.n, (R.d || '') + ' Copie : même silhouette, sans le bonus de l\'exemplaire unique.', CFG.v82.rareMul, true, '', true, R.shape || id, [])); }
-  return out.sort((x, y) => (y.unl - x.unl) || (x.cost - y.cost));
-}
-const heliBuy81 = heliBuy;
-heliBuy = function (S, bk, model) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return ''; bk = bkOf(S, bk); const b = S.bases[bk];
-  if (model === undefined || model === null || model === '') { const id = heliBuy81(S, bk); if (id) hr82(S, id, Date.now()); return id; }
-  const e = heliShop(S, bk).find(x => x.model === model); if (!e || !e.ok || !b) return '';
-  const I = heliBuyInfo(S, bk); if (!(I.p >= 0)) return '';
-  b.cash = fin(b.cash - e.cost); const d = nd81(); if (!e.rare) d.model = model; const h = heliNew81(S, bk, I.p, -1, 0, 1, d); h.last = -1; d.name = { reg: h.reg0, nick: '' };
-  const r = hr82(S, h.id, Date.now()); r.st[0] = Date.now(); if (e.rare) r.shape = e.shape;
-  cnt(S, 'heli81', 1); addXp(S, 20); bxV++;
-  fx({ type: 'buy', bk, hid: h.id, p: h.p, model: view81(S, b, h).model, name: e.short, price: e.cost, lvl: 2 });
-  logAdd(S, 'fleet', 'Nouvel appareil ' + h.reg0 + ' (' + e.short + ', Épave) garé en P' + (h.p + 1), bk);
-  return h.id;
-};
-const fleetSetHeli81 = fleetSetHeli;
-fleetSetHeli = function (S, bk, id, model) {
-  S = S || curS; if (!S || !Array.isArray(S.bases)) return false; bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, id); if (!b || !b.open || !h) return false;
-  if (h.at >= 0) { const ok = fleetSetHeli81(S, bk, id, model); if (ok) { const r = hrGet82(S, h.id); if (r) r.shape = ''; } return ok; }
-  if (!FLEET_BY[model] || !unlModels82(S, bk)[model]) return false; if (!h.d) h.d = nd81(); if (h.d.rare) return false;
-  h.d.model = model; const r = hrGet82(S, h.id); if (r) r.shape = ''; bxV++; cnt(S, 'fleet', 1); fx({ type: 'fleet', bk, i: -1, hid: h.id, id: model, n: FLEET_BY[model].n, mul: 1, lvl: 1 }); return true;
-};
-// carnet de l'appareil
-function heliLog(S, bk, id) {
-  S = S || curS; const z = { hid: '', name: '', reg: '', nick: '', hours: 0, hoursTxt: '', flights: 0, flightsTxt: '0', bought: 0, boughtTxt: '', best: null, lines: [], stages: CFG.stages80.map(x => ({ st: x.st, name: x.name, t: 0, tTxt: '', reached: false })), badges: [], week: { star: false, n: 0 }, bapt: 0 };
-  if (!S || !Array.isArray(S.bases)) return z; bk = bkOf(S, bk); const b = S.bases[bk], h = hGet81(S, bk, id); if (!b || !h) return z;
-  const v = view81(S, b, h), r = hr82(S, h.id, 0), wk = isoWeek(Date.now()).key, fl = Math.floor(r.fl + 1e-9);
-  const lines = Object.keys(r.ln).map(k => +k).filter(k => k >= 0 && k < 10 && r.ln[k] >= 1).map(k => { const t = Math.floor(num(r.bd[k], 0)); return { i: k, n: k + 1, line: lineN(bk, k), flights: Math.floor(r.ln[k] + 1e-9), badge: t, badgeN: CFG.v82.badgeN[t] || '' }; }).sort((x, y) => y.flights - x.flights);
-  const badges = []; for (const k in r.bd) { const t = Math.floor(num(r.bd[k], 0)); if (t > 0 && +k >= 0 && +k < 10) badges.push({ i: +k, line: lineN(bk, +k), tier: t, name: CFG.v82.badgeN[t], at: CFG.v82.badge[t - 1] }); }
-  return { hid: h.id, name: v.name, reg: v.reg, nick: v.nick, hours: round1(v.mx.fh), hoursTxt: fmt(Math.floor(v.mx.fh)) + NB + 'h', flights: fl, flightsTxt: fmt(fl), bought: r.t, boughtTxt: r.t > 1 ? dTxt82(r.t, true) : 'Avant v8.2',
-    best: lines.length ? { i: lines[0].i, n: lines[0].n, line: lines[0].line, flights: lines[0].flights } : null, lines,
-    stages: CFG.stages80.map(x => { const has = r.st[x.st] !== undefined; const t = has ? num(r.st[x.st], 0) : 0; return { st: x.st, name: x.name, t, tTxt: dTxt82(t), reached: has }; }),
-    badges, week: { star: !!v.star, n: r.w.k === wk ? Math.floor(r.w.n + 1e-9) : 0 }, bapt: r.bp };
-}
-// hélico de la semaine
-function weekCalc82(S, bk, now) {
-  const F = fl81(S, bk), cur = isoWeek(now), prev = isoWeek(now - 7 * 864e5).key; let best = null, bn = 0, lead = null, ln = 0; const board = [];
-  for (const h of F) { const r = hrGet82(S, h.id); if (!r || !isObj(r.w)) continue; const pn = r.w.k === prev ? r.w.n : r.w.pk === prev ? r.w.pn : 0, cn = r.w.k === cur.key ? r.w.n : 0;
-    if (pn > bn) { bn = pn; best = h; } if (cn > ln) { ln = cn; lead = h; } if (cn >= 1) board.push({ h, n: cn }); }
-  return { best, bn, lead, ln, cur, board };
-}
-function heliWeek(S, bk) {
-  S = S || curS; const z = { id: '', name: '', n: 0, week: '', prov: false, until: 0, untilTxt: '', board: [] }; if (!S || !Array.isArray(S.bases)) return z; bk = bkOf(S, bk); const b = S.bases[bk]; if (!b) return z;
-  const W = weekCalc82(S, bk, Date.now()), h = W.best || W.lead, nm = x => { try { return view81(S, b, x).name; } catch (e) { return x.id; } };
-  const untilD = new Date(W.cur.end), days = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-  return { id: h ? h.id : '', name: h ? nm(h) : '', n: Math.floor((W.best ? W.bn : W.ln) + 1e-9), week: W.best ? isoWeek(Date.now() - 7 * 864e5).key : W.cur.key, prov: !W.best && !!h, until: W.cur.end, untilTxt: days[untilD.getDay()] + ' ' + dTxt82(W.cur.end),
-    board: W.board.sort((x, y) => y.n - x.n).slice(0, 3).map(x => ({ id: x.h.id, name: nm(x.h), n: Math.floor(x.n + 1e-9) })) };
-}
-// tick : états franchis (frise), baptême, hélico de la semaine, nouveaux hélicos
-function v82Tick(S, now) {
-  if (!S || !Array.isArray(S.bases)) return; if (S.v82 !== 1) v82Fix(S); const o = v82o(S);
-  for (const id in o.bp) if (!(now - o.bp[id] < CFG.v82.bapt * 1000 + 2000)) delete o.bp[id];
-  for (const b of S.bases) { if (!b || !b.open) continue; ensure82(b);
-    for (const h of fl81(S, b.k)) { const r = hr82(S, h.id); const st = stageOf80(heliLvl(S, b.k, h)).st;
-      for (let s = 0; s <= st; s++) if (r.st[s] === undefined) r.st[s] = now;
-      if (st >= 7 && !r.bp) { r.bp = now; o.bp[h.id] = now; let name = h.id; try { name = view81(S, b, h, now).name; } catch (e) { /* */ }
-        fx({ type: 'bapt', bk: b.k, hid: h.id, p: h.p, i: h.at, name, dur: CFG.v82.bapt, lvl: 3 }); logAdd(S, 'fleet', 'Baptême de ' + name + ' : l\'appareil est Légendaire', b.k); } }
-    const W = weekCalc82(S, b.k, now), w = o.wk[b.k], id = W.best ? W.best.id : W.lead ? W.lead.id : '';
-    if (!w || w.w !== W.cur.key || w.id !== id) { const was = w && w.w === W.cur.key && !w.prov && w.id; o.wk[b.k] = { w: W.cur.key, id, prov: !W.best };
-      if (W.best && !was) { let name = W.best.id; try { name = view81(S, b, W.best, now).name; } catch (e) { /* */ } fx({ type: 'star', bk: b.k, hid: W.best.id, name, week: W.cur.key, lvl: 1 }); } }
-  }
-}
-function v82Fix(S) {
-  if (!isObj(S) || !Array.isArray(S.bases)) return; const o = v82o(S), first = S.v82 !== 1, ids = {};
-  for (const b of S.bases) { if (!b || !Array.isArray(b.rl)) continue; ensure82(b);
-    for (const h of fl81(S, b.k)) { ids[h.id] = 1; const fresh = !isObj(o.h[h.id]); const r = hr82(S, h.id, first ? 0 : Date.now());
-      if (first && fresh) { let fh = 0, st = 0; try { const v = view81b(S, b, h); fh = v.mx.fh; st = v.stage.st; } catch (e) { /* */ }
-        const ln = h.at >= 0 ? h.at : h.last, n = Math.max(0, num(fh, 0) / CFG.mx.fhTrip); r.fl = n; if (ln >= 0 && n > 0) { r.ln[ln] = n; r.bd[ln] = tier82(n); }
-        for (let s = 0; s <= st; s++) r.st[s] = 0; if (st >= 7) r.bp = 1; } } }
-  for (const id in o.h) if (!ids[id]) delete o.h[id];
-  for (const k in o.wk) if (!(+k >= 0 && +k < 6) || !isObj(o.wk[k])) delete o.wk[k];
-  S.v82 = 1;
-}
-const migrate81 = migrate;
-migrate = function (S) { S = migrate81(S); try { v82Fix(S); } catch (e) { /* jamais bloquant */ } return S; };
-const tick81 = tick;
-tick = function (S, dt, events) { tick81(S, dt, events); const now = Date.now(); if (now - t82 >= 500) { t82 = now; try { v82Tick(S, now); } catch (e) { /* jamais bloquant */ } } };
-const prestige81 = prestige; prestige = function (S) { const r = prestige81(S); try { if (S && S.bases) for (const b of S.bases) ensure82(b); } catch (e) { /* */ } return r; };
-const openBase81 = openBase; openBase = function (S, k) { const r = openBase81(S, k); try { if (r && S.bases[k]) ensure82(S.bases[k]); } catch (e) { /* */ } return r; };
-// plots, lignes, aperçu par ligne
-function heliLook(S, bk, i) {
-  S = S || curS; const z = { hid: '', spdF: 1, seats: 0, scale: 1, modern: false, badge: 0, star: false, nick: '', reg: '' }; if (!S || !Array.isArray(S.bases)) return z; bk = bkOf(S, bk); i = Math.floor(+i);
-  const b = S.bases[bk]; if (!b || !(i >= 0 && i < 10) || !b.open || !(b.rl[i] > 0) || emp81(S, bk, i)) return z; const h = hAt81(S, bk, i); if (!h) return z;
-  const st = stageOf80(b.rl[i]).st; let model = 'mono5'; try { model = fleetFor(S, bk, i).model; } catch (e) { /* */ } const x = heliStatsOf(model, st, items80(S, bk, i)), L = look82(x, st), r = hrGet82(S, h.id), w = S.v82o && S.v82o.wk && S.v82o.wk[bk];
-  const nm = (S.names && S.names['b' + bk + 'r' + i]) || {};
-  return { hid: h.id, spdF: L.spdF, seats: L.seats, scale: L.scale, modern: L.modern, badge: r ? Math.floor(num(r.bd[i], 0)) : 0, star: !!(w && w.id === h.id), nick: nm.nick || '', reg: nm.reg || h.reg0 || '' };
-}
-const padState81 = padState;
-padState = function (S, bk, now) {
-  const out = padState81(S, bk, now); S = S || curS; now = now || Date.now();
-  try { const ok = S && Array.isArray(S.bases); const k = ok ? bkOf(S, bk) : 0, b = ok ? S.bases[k] : null;
-    for (const e of out) { e.spd = 0; e.seats = 0; e.comfort = 0; e.rel = 0; e.spdF = 1; e.scale = 1; e.modern = false; e.star = false; e.badges = []; e.bapt = null; e.nick = ''; e.name = e.name || '';
-      if (!e.id || !b) continue; const h = hGet81(S, k, e.id); if (!h) continue; const v = view81(S, b, h, now), x = heliStatsOf(v.model, v.stage.st, v.items), L = look82(x, v.stage.st);
-      Object.assign(e, { spd: x.spd, seats: x.seats, comfort: x.comfort, rel: x.rel, spdF: L.spdF, scale: L.scale, modern: L.modern, star: v.star, badges: v.badges, nick: v.nick, hname: v.name });
-      const t = S.v82o && S.v82o.bp && S.v82o.bp[h.id]; if (t && now - t < CFG.v82.bapt * 1000) e.bapt = { f: clamp((now - t) / (CFG.v82.bapt * 1000), 0, 1), left: Math.max(0, (t + CFG.v82.bapt * 1000 - now) / 1000) }; } } catch (er) { /* */ }
-  return out;
-};
-const lineState81 = lineState;
-lineState = function (S, bk) { const out = lineState81(S, bk); try { for (const e of out) { const L = heliLook(S, bk, e.i); e.spdF = L.spdF; e.seats = L.seats; e.scale = L.scale; e.modern = L.modern; e.badge = L.badge; e.star = L.star; } } catch (er) { /* */ } return out; };
-// FX : récapitulatif des caractéristiques au changement d'état
-const drainFx81 = drainFx;
-drainFx = function () {
-  const out = drainFx81(), S = curS;
-  if (S && Array.isArray(S.bases)) for (const e of out) if (e && e.type === 'stage' && e.hid && !e.stats) { try { const b = S.bases[e.bk], h = b && hGet81(S, e.bk, e.hid); if (!h) continue; const v = view81(S, b, h), a = heliStatsOf(v.model, num(e.prev, 0), v.items), c = heliStatsOf(v.model, num(e.st, 0), v.items); e.stats = { from: a, to: c, txt: diffTxt82(a, c) }; } catch (er) { /* */ } }
-  return out;
-};
-
 CFG.evList = EVD.map(d => d.id);
 // v7 : programme de la compagnie (nouveautés v7 en priorité, à leur jour)
 CFG.prog.splice(6, 0, ...CFG.v7.items.map(x => ({ k: 'v7', id: x.id, base: -1, prio: true, d: x.d })));
@@ -5345,12 +4598,5 @@ Object.assign(API, { helpOn, v72Fix, visK, ingQ, presExplain, nightState, guide,
 Object.assign(API, { offline, applyOffline, fleetModels, fleetSet, overview, bestBuy, followSeen, awayInfo, setAway, market, buyMarket, occList, occAssign, bladeJob, bladeVib, bladeDone, v75Fix, v75Force });
 // ----- v7.6 (ajouts) -----
 Object.assign(API, { accInfo, accUp, accMul, accEqName, accCostLog, accAfford, v76Fix });
-// ----- v8.0 (ajouts) -----
-Object.assign(API, { heliStage, heliItems, buyItem, itemMul, padState, mxState, fleetSet, occAssign, buyMarket, openRoute, tick, v80Fix, stageOf80 });
-// ----- v8.1 (ajouts) -----
-Object.assign(API, { fleetList, heliOn, heliGet, heliLvl, lineLvl, lineState, heliBuy, heliBuyInfo, heliAssign, heliAssignInfo, heliUp, heliUpInfo, fleetSetHeli, nameSetHeli, v81Fix, conv81,
-  heliStage, heliItems, buyItem, itemMul, padState, fleetSet, occAssign, rareAssign, nameSet, openRoute, prestige, concede, openBase, migrate, route, lvlCost, maxAfford, layout, drainFx, tick, mxAccrue });
-// ----- v8.2 (ajouts) -----
-Object.assign(API, { heliShop, heliBuy, heliStats, heliStatsOf, heliLog, heliWeek, heliLook, mxStartHeli, mxHeliInfo, fleetSetHeli, fleetList, heliGet, heliOn, padState, lineState, fleetFor, drainFx, migrate, tick, mxAccrue, prestige, openBase, v82Fix, mxState, mxDue });
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HTG = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -734,7 +734,7 @@ function buildFar(W, th, P, i, R) {
   // lueur du soleil couchant (hors champ à gauche) qui baigne le ciel de la ligne
   c.fillStyle = rg(c, -30, GY - 10, W * 0.6, [hexA(P.sun, 0.22), hexA(P.sun, 0.06), hexA(P.sun, 0)]); c.fillRect(0, -PM, W, RH + 2 * PM);
   c.fillStyle = vgrad(c, GY - 22, GY + 2, [hexA(P.sky[3], 0), hexA(mix(P.sky[3], '#ffffff', 0.3), 0.35)]); c.fillRect(0, GY - 22, W, 24);
-  if (NOTERM && i === 0 && !AIRM) { const hc = ntHaze(P); c.fillStyle = vgrad(c, -PM, 30, [hc, hexA(hc, 0.45), hexA(hc, 0)]); c.fillRect(0, -PM, W, 30 + PM); } } // raccord avec la brume du bas du ciel
+  if (NOTERM && i === 0) { const hc = ntHaze(P); c.fillStyle = vgrad(c, -PM, 30, [hc, hexA(hc, 0.45), hexA(hc, 0)]); c.fillRect(0, -PM, W, 30 + PM); } } // raccord avec la brume du bas du ciel
   { const nc = 1 + (R() < 0.6 ? 1 : 0); for (let k = 0; k < nc; k++) goldCloud(c, 120 + R() * (W - 190), 16 + R() * 16, 0.42 + R() * 0.28, R, NSKY ? 0.5 : 1, hzC);
     c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineCap = 'round'; for (let k = 0; k < 2; k++) { const cx = R() * W, cy = 8 + R() * 16, L = 30 + R() * 50; c.lineWidth = 0.8 + R(); c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + L * 0.5, cy - 3, cx + L, cy + 1); c.stroke(); } }
   const hz = P.kind === 'coast' || P.kind === 'ocean' ? 64 : GY;
@@ -879,7 +879,7 @@ function buildRow(W, th, P, i, nm) {
   rowStage(c, g, W, th, P, i);
   // ombres longues des volumes de la ligne (abri, cabine) + lumière rasante sur le sol
   if (!NOBUS) longShadow(c, SHEL.x + 2, SHEL.gy + 0.5, SHEL.w - 2, SHEL.gy - SHEL.top, 0.16, 0.5);
-  if (!(NOTERM && i === 0 && !AIRM)) { c.fillStyle = vgrad(c, 0, 8, ['rgba(30,20,40,.22)', 'rgba(30,20,40,0)']); c.fillRect(0, 0, W, 8); }
+  if (!(NOTERM && i === 0)) { c.fillStyle = vgrad(c, 0, 8, ['rgba(30,20,40,.22)', 'rgba(30,20,40,0)']); c.fillRect(0, 0, W, 8); }
   rowAnim[i] = A;
   gradeLayer(far, W, RH + 2 * PM, true); gradeLayer(o, W, RH, false);
   return o;
@@ -1353,13 +1353,13 @@ function heliSprite(col, tier, s, gold, spin, ty, reg, liv, store) {
 function heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store) {
   ty = HT[ty] ? ty : 'l'; reg = reg || ''; store = store || spr;
   const L = gold ? null : livOf(liv);
-  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin ? 's' : '') + ty + reg + (L ? L.key : '') + (STG.on ? '|G' + STG.st + ',' + STG.it + (STG.bd ? ',' + STG.bd : '') : '');
+  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin ? 's' : '') + ty + reg + (L ? L.key : '');
   let o = store.get(key); if (o) return o;
   const bx = HT[ty].box, ox = bx ? bx[0] : 36, oy = bx ? bx[1] : 19, w = bx ? bx[2] : 64, h = bx ? bx[3] : 36;
   o = mk(w * s, h * s); const c = o.c; c.scale(s, s); c.translate(ox, oy);
   if (gold) col = '#f5c518';
   o.ox = ox * s; o.oy = oy * s; o.s = s; o.g = HT[ty]; o.ty = ty;
-  heliBody(c, col, tier, gold, ty, spin, reg, L); if (STG.on) { stageDress(c, HT[ty], STG.st, STG.it, spin); if (STG.bd) badges82(c, HT[ty], STG.bd); } punch(o.cv, 1.12);
+  heliBody(c, col, tier, gold, ty, spin, reg, L); punch(o.cv, 1.12);
   store.set(key, o); return o;
 }
 function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
@@ -1494,7 +1494,10 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
   // ---- feux de position fixes : vert (tribord, côté visible) et blanc en bout de queue
   c.fillStyle = '#7dff8a'; circ(c, g.gx, g.gy, 0.55); c.fill(); c.fillStyle = '#ffffff'; circ(c, g.sx, g.sy + 0.8, 0.45); c.fill();
   heliExtras(c, g, spin, L, col);
-  if (nick && g.fin) finNick82(c, g, nick, L && L.pat !== 'solid' ? L.b : col); // v8.2 : surnom peint sur la dérive
+  if (nick && g.win && g.win.length) { // surnom peint à la main sous les hublots
+    const wv = g.win[0]; c.font = 'italic 600 2.3px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = (L ? lum(L.a) > 0.62 : lum(up) > 0.62) ? 'rgba(30,36,42,.8)' : 'rgba(255,250,236,.9)'; c.fillText(nick, wv[0] + wv[2] / 2 - 1, wv[1] + wv[3] + 2.1, 22);
+  }
   // ---- contour fin
   g.body(c); c.strokeStyle = 'rgba(10,15,20,.38)'; c.lineWidth = 0.5; c.stroke();
   // ---- lumière de fin d'après-midi : rehaut doré côté soleil, ombre propre violine, liseré lumineux sur le dos
@@ -1973,7 +1976,6 @@ const CSLOT = [[68, 119], [41, 119], [14, 119], [54.5, 103], [27.5, 103], [77, 1
 function ntRowAnim(c, row, clock) {
   const i = row.i, y = row.y, L = CW.ln[i] || [];
   let n = 0;
-  if (V77) return; // v7.7 : plus personne planté dans le coin ; chacun est à son poste (repli éventuel : foyer de l'équipage)
   const one = (f, k) => { const s = CSLOT[n++], x = s[0], fy = y + s[1], dir = x > 40 ? -1 : 1;
     drawFig(c, f, 'idle', (clock / (3.6 + (k % 3) * 0.3) + k * 0.29 + i * 0.17) % 1, 8, x, fy, PH, dir, 0.95); crewSeen(f, x, fy, 0.95); nameQ(f, x, fy, 2, 81); };
   for (let k = 0; k < L.length && n < CSLOT.length; k++) one(L[k], k);
@@ -3185,18 +3187,17 @@ function pkAdd(x, y, w, h, o) { if (PKN >= 128) return; let p = PK[PKN]; if (!p)
 // HTR.pick(x, y, monde) : x en px CSS ; y en coordonnées ÉCRAN du canvas (clientY - haut du monde), comme index.html l'appelle.
 // monde === true : y en coordonnées monde (avec le défilement). Sans 3e argument, on essaie l'écran puis le monde.
 // Ne vole jamais un toucher destiné à une commande (cabine, chef, plaque « Ouvrir »…), sauf l'étiquette de visite de la ligne visée.
-function pickAt(x, wy, lt) {
+function pickAt(x, wy) {
   const sy = wy - lastSY;
   for (let pass = 0; pass < 2; pass++) // v7.1 : les objets d'action (événements, act) passent avant le décor (flotte, bus, équipage, entretien : sans act)
   for (let k = PKlast.length - 1; k >= 0; k--) { const p = PKlast[k], m = 6; if (!p.o.act !== !!pass) continue; if (!(x >= p.x - m && x <= p.x + p.w + m && wy >= p.y - m && wy <= p.y + p.h + m)) continue;
     let blk = false; for (const b of LBlast) if (b.t === 0 && b.kind !== p.o.allow && x >= b.x && x <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) { blk = true; break; }
-    if (blk) continue; const r = { kind: p.o.kind, id: p.o.id, act: p.o.act, i: p.o.i }; if (p.o.bk != null) r.bk = p.o.bk; if (p.o.p != null) r.p = p.o.p;
-    if (lt && SEL81.id && F81.on && r.kind !== 'pad' && !r.act) { const t = lineTarget81(x, wy); if (t) return t; } return r; }
-  return lt && F81.on ? lineTarget81(x, wy) : null; // v8.1 : sélection active -> toucher une ligne ouverte = l'y affecter
+    if (blk) continue; const r = { kind: p.o.kind, id: p.o.id, act: p.o.act, i: p.o.i }; if (p.o.bk != null) r.bk = p.o.bk; return r; }
+  return null;
 }
 function pick(x, y, world) {
   x = +x; y = +y; if (!(x === x) || !(y === y) || !PKlast.length) return null;
-  const r = world === true ? pickAt(x, y, 1) : pickAt(x, y + lastSY, 1) || (world === false ? null : pickAt(x, y, 0));
+  const r = world === true ? pickAt(x, y) : pickAt(x, y + lastSY) || (world === false ? null : pickAt(x, y));
   if (r && r.kind === 'crew') { // prénom discret au toucher
     let n = CNM.get(r.id) || ''; if (!n) for (const F of [CW.boss].concat(CW.pad, CW.mech, CW.cabin, CW.desk, [CW.hangar], ...CW.padX.filter(Boolean))) if (F && F.cid === r.id) { n = F.cn; break; }
     if (n) { TAG.id = r.id; TAG.n = n; TAG.t = nowClock; }
@@ -3842,15 +3843,12 @@ const SCHED = [null, { gr: 0.15, dp: 0.06, ap: 0.07 }, { gr: 0.32, dp: 0.12, ap:
 // v7.6 (D1) : profil de vitesse en trapèze (accélération, palier de croisière à vitesse constante, décélération)
 function trap(u, a) { u = clamp(u, 0, 1); const k = 1 / (2 * a * (1 - a)); return u < a ? u * u * k : u > 1 - a ? 1 - (1 - u) * (1 - u) * k : (u - a / 2) / (1 - a); }
 const schedC = [];
-function schedOf(m, kf) { // v8.2 : kf = durée de croisière relative (appareil rapide < 1) ; la rotation garde sa durée (le temps gagné en vol va à l'escale)
-  kf = kf > 0 ? Math.round(clamp(kf, 0.6, 1.2) * 50) / 50 : 1; const key = m * 1000 + Math.round(kf * 100);
-  let A = schedC[key]; if (A) return A;
-  const s = SCHED[m], free = m / 2 - s.gr - s.dp - s.ap, cr0 = Math.min(free, 0.6), ho0 = free - cr0;
-  let cr = cr0 * kf, ho = ho0, gr = s.gr; const ex = cr0 - cr;
-  if (ex >= 0) gr += ex; else { const t = Math.min(ho, -ex); ho -= t; gr = Math.max(0.06, gr + ex + t); cr = m / 2 - gr - s.dp - s.ap - ho; }
-  const d = [gr, s.dp, cr, ho, s.ap, gr, s.dp, cr, ho, s.ap];
+function schedOf(m) {
+  let A = schedC[m]; if (A) return A;
+  const s = SCHED[m], free = m / 2 - s.gr - s.dp - s.ap, cr = Math.min(free, 0.6), ho = free - cr;
+  const d = [s.gr, s.dp, cr, ho, s.ap, s.gr, s.dp, cr, ho, s.ap];
   A = new Float32Array(11); for (let k = 0; k < 10; k++) A[k + 1] = A[k] + d[k];
-  A[10] = m; schedC[key] = A; return A;
+  A[10] = m; schedC[m] = A; return A;
 }
 const HP = { ph: 0, u: 0, x: 0, y: 0, dir: 1, tilt: 0, air: 0 };
 const PILOT = { l: [10.2, -5.6], t: [11.2, -7], o: [13.8, -7.4], v: [11.6, -6], r: [11.2, -7], gyro: [7, -6], pis: [9, -6], grue: [16, -7], tan: [20, -7], eco: [8.4, -5.4], h19: [14.4, -7.4] };
@@ -3898,7 +3896,7 @@ function pose(tau, A, Q, clock, seed) {
   return HP;
 }
 // personnages différés (dessinés devant les appareils et le groupe)
-const FQ = []; for (let k = 0; k < 160; k++) FQ.push({ P: null, x: 0, y: 0, dir: 1, t: 0, a: 1, sc: 1, fl: 0, m: 'walk' });
+const FQ = []; for (let k = 0; k < 64; k++) FQ.push({ P: null, x: 0, y: 0, dir: 1, t: 0, a: 1, sc: 1, fl: 0, m: 'walk' });
 let fqN = 0;
 function qFig(P, x, y, dir, t, a, sc, fl, m) { if (fqN >= FQ.length || a <= 0.02) return; const f = FQ[fqN++]; f.P = P; f.x = x; f.y = y; f.dir = dir; f.t = t; f.a = a; f.sc = sc; f.fl = fl || 0; f.m = m || 'walk'; }
 // fl : 1 tête baissée sous le disque rotor (buste penché, genoux fléchis), 2 skis sur l'épaule, 4 valise cabine, 8 caisse portée
@@ -3933,22 +3931,21 @@ function groundOps(u, Q, y, i, base, nP, j, clock, pad) {
   const kind = GK; if (kind === 'cargo' || kind === 'fire' || kind === 'sar') return; // pas de passagers : fret, eau, treuil
   if (kind === 'med' && base) return; // à la base : brancard et équipe médicale (voir padDress)
   const fl0 = kind === 'ski' ? 2 : 0, A6 = ACCM && kind !== 'med', D6 = A6 && !base ? dlOf(i) : null, cat6 = D6 ? dCat((LMK[curTh] || LMK.sea)[i]) : '';
-  nP = clamp(nP | 0, 1, 19); if (D6) D6.nP = nP; // v8.2 : autant de passagers que de places
-  const sp6 = nP > 4 ? 3.2 : 5, dO = nP > 2 ? 0.3 : 0.36, stO = nP > 2 ? Math.min(0.12, 0.2 / (nP - 1)) : 0.12, dB = nP > 2 ? 0.3 : 0.3, stB = nP > 2 ? Math.min(0.12, 0.16 / (nP - 1)) : 0.12;
+  if (D6) nP = 2;
   if (A6 && base) { const R6 = WR[i], hid = GOJ & 3, pu = R6.lastB[hid]; if (u >= 0.52 && (pu < 0 || pu < 0.52)) boardEvent(i, nP); R6.lastB[hid] = u; }
   for (let k = 0; k < nP; k++) { // débarquement : du flanc de l'appareil vers le groupe / le bord de l'aire
-    const s = (u - 0.12 - k * stO) / dO; if (base && s > 0.82 && s < 1.8 && rowPaxK[i] < 6) xwSpawn(i, j, k);
+    const s = (u - 0.12 - k * 0.12) / 0.36; if (base && s > 0.82 && s < 1.8 && rowPaxK[i] < 6) xwSpawn(i, j, k);
     if (s <= 0 || s >= 1) continue;
     const pv = D6 ? destPax(cat6, kind, D6.as + k) : paxFor(kind, i * 5 + j * 3 + k * 7 + 2), t = (clock * 1.5 + k * 0.37) % 1;
-    if (base) { const x = lerp(Q.hx - 4, Q.hx - 30 - (nP > 4 ? (k % 4) * 4 : 0), s); qFig(pv, x, y + 85 + (k % 3) * 1.5, -1, t, s < 0.82 ? fade(s) : clamp((0.98 - s) / 0.16, 0, 1), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
+    if (base) { const x = lerp(Q.hx - 4, Q.hx - 30, s); qFig(pv, x, y + 85 + k * 1.5, -1, t, s < 0.82 ? fade(s) : clamp((0.98 - s) / 0.16, 0, 1), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
     else { const x = lerp(Q.dx - 2, pad.x - pad.r - 6 - k * 5, s); qFig(pv, x, y + pad.y + 1.5, -1, t, D6 ? Math.min(1, s / 0.16) : fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
   }
   if (D6) D6.bwait = 0;
   for (let k = 0; k < nP; k++) { // embarquement : les suivants montent à bord
-    const s = (u - 0.52 - k * stB) / dB; if (D6 && s <= 0) D6.bwait++; if (s <= 0 || s >= 1) continue;
+    const s = (u - 0.52 - k * 0.12) / 0.3; if (D6 && s <= 0) D6.bwait++; if (s <= 0 || s >= 1) continue;
     const pv = D6 ? destPax(cat6, kind, D6.bs + k) : A6 && base ? paxFor(kind, WR[i].bs + k) : paxFor(kind, i * 7 + j * 5 + k * 3 + 9), t = (clock * 1.5 + k * 0.41 + 0.2) % 1;
-    if (base) { const x = lerp(Q.hx - 30 - (nP > 4 ? (k % 4) * 4 : 0), Q.hx - 6, s); qFig(pv, x, y + 89 - (k % 3) * 2, 1, t, fade(s), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
-    else { const x = lerp(pad.x - pad.r - 6 - (D6 ? k * sp6 : 0), Q.dx - 3, s); qFig(pv, x, y + pad.y + 1.5, 1, t, D6 ? Math.min(1, (1 - s) / 0.16) : fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
+    if (base) { const x = lerp(Q.hx - 30, Q.hx - 6, s); qFig(pv, x, y + 89 - k * 2, 1, t, fade(s), 1, fl0 | (Math.abs(x - Q.hx) < GR ? 1 : 0)); }
+    else { const x = lerp(pad.x - pad.r - 6 - (D6 ? k * 5 : 0), Q.dx - 3, s); qFig(pv, x, y + pad.y + 1.5, 1, t, D6 ? Math.min(1, (1 - s) / 0.16) : fade(s), 0.82, fl0 | (Math.abs(x - Q.dx) < GR * 0.8 ? 1 : 0)); }
   }
 }
 // ---------- v7.1 (B13) : escale vivante sur l'aire de la base ----------
@@ -4072,15 +4069,14 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
   LRT[i] = rt;
   if (LRR[i] && !rr && !managed) LLAND[i] = clock; // vol manuel terminé : posé
   LRR[i] = rr ? 1 : 0;
-  if (hold >= 2) return 0; // visite en cours sur l'aire : l'appareil y est en atelier, pas de trafic
+  if (hold === 2) return 0; // visite en cours sur l'aire : l'appareil y est en atelier, pas de trafic
   let nv = 0, homeDust = 0, dstDust = 0, wave = 0, spin = true;
-  const X82 = lineStats82(i), KF = kf82(X82), NS = X82.seats; // v8.2 : vitesse et places de l'appareil affecté
   const T = ROWT; // durée visuelle d'une rotation (route().T, déjà ralentie par le moteur), pour doser le nombre de passagers visibles
   if (ACCM) { for (let q = 0; q < 4; q++) V5[i * 4 + q] = 0; }
   if (hold) { // front météo : appareil au sol, rotor arrêté, en attente
     const V = VIS[nv++]; V.j = 0; V.ph = 0; V.x = Q.hx; V.y = Q.hy; V.dir = 1; V.tilt = 0; V.air = 0; V.u = 1; V.wu = -1; V.gs = 0; V.cyc = 0; V.rpm = 0; V.lb = ''; spin = false;
   } else if (managed) {
-    const m = Math.min(n, 4), A = schedOf(m, KF), ph = LCYC[i] + rt, nP = NS;
+    const m = Math.min(n, 4), A = schedOf(m), ph = LCYC[i] + rt, nP = A[1] * T > 1.2 ? 2 : 1;
     for (let j = 0; j < m; j++) {
       const tau = ((ph - j) % m + m) % m, H = pose(tau, A, Q, clock, i * 3 + j), V = VIS[nv++];
       V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.air = H.air; V.j = j; V.wu = -1; V.gs = (A[1] - A[0]) * ROWT; V.cyc = j + LCYC[i];
@@ -4091,19 +4087,19 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
       else if (H.ph === 5) groundOps(H.u, Q, y, i, 0, nP, j + LCYC[i] + 1, clock, pd);
     }
   } else {
-    const A = schedOf(1, KF), V = VIS[nv++]; V.j = 0;
+    const A = schedOf(1), V = VIS[nv++]; V.j = 0;
     if (rr) { // vol manuel : embarquement express puis la rotation complète, posé au retour
       const H = pose(rt, A, Q, clock, i * 3);
       V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.air = H.air; V.wu = -1; V.gs = A[1] * ROWT; V.cyc = LCYC[i];
       V.rpm = H.ph === 0 ? 0.06 + 0.94 * sstep(H.u * 1.08) : H.ph === 5 ? rpmGround(H.u) : 1; V.lb = H.ph === 0 ? (H.u < 0.45 ? 'start' : 'spool') : phLabel(H.ph, H.u, 0, 1);
       if (GHO && H.ph === 5) { V.air = 1; V.y = Q.dy - 20 * sc; V.tilt = 0.0005; V.wu = H.u; }
       GOJ = 0; V5[i * 4] = H.ph === 5 ? 1 : 0;
-      if (H.ph === 0) { V.u = 0.5 + 0.5 * H.u; groundOps(V.u, Q, y, i, 1, NS, LCYC[i], clock, pd); }
-      else if (H.ph === 5) groundOps(H.u, Q, y, i, 0, NS, LCYC[i] + 1, clock, pd);
+      if (H.ph === 0) { V.u = 0.5 + 0.5 * H.u; groundOps(V.u, Q, y, i, 1, 1, LCYC[i], clock, pd); }
+      else if (H.ph === 5) groundOps(H.u, Q, y, i, 0, 1, LCYC[i] + 1, clock, pd);
     } else { // garé : débarquement après le posé, rotor qui ralentit puis s'arrête
       const ts = since(LLAND[i]);
       V.ph = 0; V.x = Q.hx; V.y = Q.hy; V.dir = 1; V.tilt = 0; V.air = 0; V.u = clamp(ts / 3.2, 0, 0.5); V.wu = -1; V.gs = 1.4; V.cyc = LCYC[i];
-      if (ts < 2) groundOps(V.u, Q, y, i, 1, NS, LCYC[i] + 1, clock, pd);
+      if (ts < 2) groundOps(V.u, Q, y, i, 1, 2, LCYC[i] + 1, clock, pd);
       spin = ts < 5.5; V.u = ts < 2.6 ? V.u : 1; V.rpm = spin ? Math.pow(1 - ts / 5.5, 1.3) : 0; V.lb = spin && ts < 5 ? 'shutdown' : ''; // v7.5 : rotor qui ralentit jusqu'à l'arrêt
     }
   }
@@ -4156,13 +4152,10 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
     const bob = V.air ? Math.sin(clock * 3.1 + V.j * 1.7 + i) * 0.9 : 0;
     ROTOV = spin ? ROTA[i * 4 + (V.j & 3)] + i * 3 + V.j : null; RPMV = V.air ? 1 : V.rpm;
     drawHeli(c, spin ? spS : sp, V.x, V.y + bob, V.dir, V.tilt, spin, clock, i * 3 + V.j); ROTOV = null; RPMV = 1;
-    run8(c, spin ? spS : sp, V.x, V.y + bob, V.dir, V.tilt, V.air, spin, S8.st[i], S8.it[i], clock, i * 3 + V.j, i); // v8 : fumée, LED, halo, traînée, reflets
-    { const ui = since(IFX8[i]); if (ui < 1.3) { mxSweep(c, sp, V.x, V.y + bob, V.dir, ui / 1.3, 1); for (let q = 0; q < 5; q++) { const a = q * 1.26 + ui * 3; c.fillStyle = 'rgba(255,226,140,' + (1 - ui / 1.3).toFixed(3) + ')'; star8(c, V.x + Math.cos(a) * (14 + ui * 14) * sc, V.y + bob - 4 + Math.sin(a) * (8 + ui * 8) * sc, 2.2); } } }
     if (!V.air && V.ph === 0 && V.u < 1) padDress(c, V.x, V.y, sp, sc, Q, row, i, GK, V.u, V.gs, clock, V.cyc);
     else if (V.air && GSL && V.wu < 0) slingFly(c, V, sc, GSL === 'bucket' ? 'fire' : 'cargo', clock, i * 3 + V.j, row.padY + 4);
     if (V.wu >= 0) winchDraw(c, V, sc, V.wu, y + pd.y + 1);
     { const P0 = V.air ? (FLK[i] || (FLK[i] = { kind: 'flying', id: '', i, bk: 0 })) : (FPK[i] || (FPK[i] = { kind: 'fleet', id: '', i, bk: 0 })); P0.bk = b.k; P0.i = i; pkAdd(V.x - 24 * sc, V.y + bob - 17 * sc, 46 * sc, 32 * sc, P0); }
-    if (V77 && V.j === 0) { lh7Step(i, V, managed, clock); pilot77(c, row, i, V, sp, bob, !spin && !managed && !rr && !V.air && V.ph === 0, clock); }
     if (NK > 0.05 && (V.air || spin)) lqAdd(0, V.x, V.y + bob, V.dir, sp.s, sp.g, V.air && (V.ph === 1 || V.ph === 4 || V.ph === 6 || V.ph === 9) ? 1 : 0, i * 3 + V.j);
   }
   // v7.5 (n°36) : sons des phases de vol, une fois par phase, seulement si la ligne est à l'écran
@@ -4209,8 +4202,7 @@ const PH = 16.5, QSLOT = [[13, 83.5], [21, 84], [29, 83.6], [10, 88.5], [19, 89.
 const RMC = [];
 function gcall(G, fn, a, b2, c2, d2) { const f = G && G[fn]; if (typeof f !== 'function') return undefined; try { return f(a, b2, c2, d2); } catch (_) { return undefined; } }
 function rowModel(G, S, b, i) {
-  if (F81.on && F81.line[i]) return rowModel81(i); // v8.1 : modèle, immatriculation et livrée de l'appareil affecté
-  let m = RMC[i]; if (m && m.h81) m = null; if (m && m.bk === b.k && m.th === curTh && FRN - m.f < 40 && FRN >= m.f) return m;
+  let m = RMC[i]; if (m && m.bk === b.k && m.th === curTh && FRN - m.f < 40 && FRN >= m.f) return m;
   if (!m) m = RMC[i] = {}; m.bk = b.k; m.th = curTh; m.f = FRN;
   let id = '', ty = '', k = 1, liv = null;
   const rare = gcall(G, 'rareFor', S, b.k, i);
@@ -4225,13 +4217,11 @@ function rowModel(G, S, b, i) {
 function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   const i = row.i, y = row.y, W = o.W;
   const L = b.rl[i], R = G.route(S, b, i, now);
-  const n = 1, tier = L >= 400 ? 3 : L >= 100 ? 2 : L >= 25 ? 1 : 0, sc0 = Math.round((0.86 + i * 0.035) * (W < 360 ? 0.86 : 1) * 100) / 100;
-  st8Read(G, S, b, i); const H82 = F81.on ? F81.line[i] : null;
-  const RM = rowModel(G, S, b, i), ty = growTy82(RM.ty, S8.st[i]), reg = RM.reg, sc = Math.round(sc0 * RM.k * (H82 ? gkOf82(H82) : grow82(S8.st[i])) * 100) / 100, bd82 = H82 ? H82.bd || '' : ''; // v8.2 : états 5–7 plus grands, d'une taille de plus
+  const n = R.helis, tier = L >= 400 ? 3 : L >= 100 ? 2 : L >= 25 ? 1 : 0, sc0 = Math.round((0.86 + i * 0.035) * (W < 360 ? 0.86 : 1) * 100) / 100;
+  const RM = rowModel(G, S, b, i), ty = RM.ty, reg = RM.reg, sc = Math.round(sc0 * RM.k * 100) / 100;
   const lv = RM.liv || livForRow(G, S, b, i);
   GK = missionKind(G, S, b, i, RM); GKR[i] = GK; GR = (HT[ty].R || 23) * sc + 2; ROWT = R.T > 0.3 ? +R.T : 3.5; RU[i].kind = GK;
-  const st8 = S8.st[i], it8 = S8.it[i], aw8 = away8(i), tr8 = TR8[i].on; // v8 : état de l'appareil (épave -> légende) et équipements
-  const hc = hc81(i), sp = spr8(hc, sc, false, ty, reg, lv, st8, it8, null, bd82), spS = spr8(hc, sc, true, ty, reg, lv, st8, it8, null, bd82);
+  const sp = heliSprite(HELI_COL[i], tier, sc, false, false, ty, reg, lv), spS = heliSprite(HELI_COL[i], tier, sc, false, true, ty, reg, lv);
   const shP = heliShadow(ty, sc, false), shF = heliShadow(ty, sc, true);
   const running = !!(b.rr[i] || b.mr[i]);
   const padX = row.padX, padY = row.padY, dX = row.destX, dY = y + LY;
@@ -4248,9 +4238,8 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   // carnet technique : appareil en visite (sur l'aire si la ligne n'a qu'un appareil, sinon à l'atelier voisin)
   const mxOn = MX.on[i], mxDn = since(MX.done[i]), onPad = n <= 1;
   let hold = WX.hold[i] || (P2.pause && P2.pause[i]) ? 1 : 0;
-  if (mxOn && onPad && !AIRM) hold = 2;
-  if (AIRM && (aw8 || tr8)) hold = 3; // v8 : appareil à l'aéroport (visite, transfert) ou sous la bâche : rien sur l'aire de la ligne
-  if ((mxOn || mxDn < 1.6) && !onPad && !AIRM) {
+  if (mxOn && onPad) hold = 2;
+  if ((mxOn || mxDn < 1.6) && !onPad) {
     const SP = mxSpot(row, W), msp = heliSprite(HELI_COL[i], tier, SP.s, false, false, ty, reg, lv), mh = heliShadow(ty, SP.s, false), al = mxOn ? 1 : clamp((1.6 - mxDn) / 0.5, 0, 1);
     c.globalAlpha = 0.55 * al; c.drawImage(mh.cv, SP.x - mh.w / 2 - 1, SP.gy - mh.oy - 0.5, mh.w, mh.h); c.globalAlpha = 1;
     if (mxOn) { mxScene(c, msp, SP.x, SP.gy, -1, MX.kind[i], clock, i * 7, 1); const P0 = MPK[i] || (MPK[i] = { kind: 'mx', id: '', i, bk: 0 }); P0.bk = b.k; pkAdd(SP.x - 30 * SP.s, SP.gy - 34 * SP.s, 60 * SP.s, 36 * SP.s, P0); }
@@ -4258,13 +4247,10 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   }
   { const Wd = windRead(G, S, b, now); if (NOTERM) sock2(c, padX - 38, y + 74, 21, Wd.side, WX.hold[i] && (WX.fx === 'gust' || WX.fx === 'gale' || WX.fx === 'willi') ? 1 : Wd.tense, Wd.fore, Wd.gust, clock, i * 1.7, dh('manche') ? ['#2f8f9d', '#f2c230', '#d1495b', '#ffffff'] : ['#ff6a1a', '#ffffff']); }
   const crewWave = traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstMode, dustCol, clock, hold);
-  { const LP = F81.LP[i]; LP.on = hold < 2 ? 1 : 0; LP.x = VIS[0].x; LP.y = VIS[0].y; LP.s = sc; LP.air = VIS[0].air; } // v8.1 : position de l'appareil (surbrillance de sélection)
-  if (F81.on && F81.lineEmpty[i]) emptyAire81(c, row, i, clock); // v8.1 : aire sans appareil, balisée
   if (hold === 1) holdDress(c, padX, padY - cyOff, sc, clock, i, WX.fx, y);
-  if (tr8 && !aw8) { const T8 = TR8[i]; trDraw8(c, row, i, spr8(hc, sc, false, ty, reg, lv, T8.from, T8.it0), sp, padX, padY - cyOff, clock); const P0 = FPK[i] || (FPK[i] = { kind: 'fleet', id: '', i, bk: 0 }); P0.bk = b.k; P0.i = i; pkAdd(padX - 24 * sc, padY - cyOff - 17 * sc, 46 * sc, 32 * sc, P0); }
   if (!NOTERM && !running && hold !== 2 && CW.cabin[i]) { const PP = CW.cabin[i]; drawFig(c, PP, 'idle', (clock / 3.8 + i * 0.3) % 1, 8, padX + 25, y + 90, PH, -1); crewSeen(PP, padX + 25, y + 90, 1); } // pilote de la ligne, près de son appareil
   if (hold === 2) { mxScene(c, sp, padX, padY, 1, MX.kind[i], clock, i * 7, 1); const P0 = MPK[i] || (MPK[i] = { kind: 'mx', id: '', i, bk: 0 }); P0.bk = b.k; pkAdd(padX - 30 * sc, padY - 34 * sc, 60 * sc, 36 * sc, P0); }
-  else if (onPad && mxDn < 1.2 && hold !== 3) { mxSweep(c, sp, padX, padY - cyOff, 1, mxDn / 1.1, 1); mxDoneText(i, padX + 24, row.y + 63, 4); }
+  else if (onPad && mxDn < 1.2) { mxSweep(c, sp, padX, padY - cyOff, 1, mxDn / 1.1, 1); mxDoneText(i, padX + 24, row.y + 63, 4); }
   // voyageurs qui attendent leur vol (devant les appareils garés) et chariot à bagages
   if (paxNb > 0) { const cs = tintOf(cartSpr(paxNb, i % 4)), k = 0.56; c.drawImage(cs.cv, 19 - cs.ox * k, y + 97.6 - cs.oy * k, cs.w * k, cs.h * k); } // chariot à bagages sur le trottoir, devant l'abri
   rowPaxK[i] = paxK; const nbB = BOARD.i === i ? Math.min(3, paxK) : 0;
@@ -4275,20 +4261,13 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   }
   // signaleur face au nez des appareils : bâtons lumineux, signaux de guidage à l'approche, au posé et au décollage
   const mz = MARSH[i % 3];
-  let sig7 = 0;
-  if (V77) { // v7.7 : chef de ligne (cabine) et cheffe de base (accueil) qui viennent donner le signal au départ
-    if (b.mr[i]) sig7 = chief77(c, row, G, S, b, i, now, clock, crewWave); else { SO7.delete('c' + i); if (SGB7[i] === 'c' + i) SGB7[i] = null; RDY7[i] = 0; }
-    sig7 |= cb77(c, row, b, i, clock, crewWave);
-    if (hold === 2 && CW.pil[i]) { PL7[i].out = 0; nameQ(CW.pil[i], padX + 10 * sc, padY - 12.5 * sc - 16 * sc - 10.5, 2, lastW - 2, PCAND7, 1); }
-  }
-  const mzx = padX + 40 + (V77 && SGB7[i] && SGB7[i] !== 'cb' ? 13 : 0); // l'agent de piste laisse la place au chef venu signaler
-  if (crewWave && !sig7) drawFig(c, mz, 'marsh', (clock * 1.3 + i * 0.27) % 1, 8, mzx, y + 86, PH, 1);
-  else drawFig(c, mz, 'rest', (clock / 4 + i * 0.31) % 1, 8, mzx, y + 86, PH, 1);
+  if (crewWave) drawFig(c, mz, 'marsh', (clock * 1.3 + i * 0.27) % 1, 8, padX + 40, y + 86, PH, 1);
+  else drawFig(c, mz, 'rest', (clock / 4 + i * 0.31) % 1, 8, padX + 40, y + 86, PH, 1);
   xwDraw(c, row, padX);
   if (NOTERM) ntRowAnim(c, row, clock); else if (NOBUS) nbRowAnim(c, row, clock);
   drawFigs(c);
   // chef de ligne, debout devant sa cabine (à la radio pendant le boost)
-  if (b.mr[i] && !V77) chefDraw(c, row.mgr, 'r', i, 1, (b.bo['r' + i] || 0) > now, clock, -1);
+  if (b.mr[i]) chefDraw(c, row.mgr, 'r', i, 1, (b.bo['r' + i] || 0) > now, clock, -1);
   const U = RU[i]; U.n = n; U.L = L; U.tier = tier; U.sp = sp.base || sp;
 }
 // interface d'une ligne (au-dessus de la météo et du voile de nuit) : stock, pastille du nom, badge de visite, bouton, chef
@@ -5317,7 +5296,7 @@ function rowLit(i, W, th, P, q) {
     if (!rc.farN) { NSKY = 1; try { rc.farN = buildFar(W, th, P, i, rng(THK.indexOf(th) * 97 + i * 13 + 7)); punch(rc.farN.cv, 1.12, 1); } finally { NSKY = 0; } }
     const tmp = rc.farT || (rc.farT = mk(W, RH + 2 * PM)); gradeInto(tmp, rc.farN, W, RH + 2 * PM, Gr, 0, hz + PM, GY + 14 + PM, W * 0.1);
     const c = clearCv(n.far); skyNight(c, W, 0, RH + 2 * PM, hz + PM, Gr.u, THK.indexOf(th) * 41 + i * 7 + 3, null, 16);
-    if (NOTERM && i === 0 && !AIRM) { const nh = ntNightHz(Gr.u); c.fillStyle = vgrad(c, 0, PM + 40, [nh, hexA(nh, 0.5), hexA(nh, 0)]); c.fillRect(0, 0, W, PM + 40); }
+    if (NOTERM && i === 0) { const nh = ntNightHz(Gr.u); c.fillStyle = vgrad(c, 0, PM + 40, [nh, hexA(nh, 0.5), hexA(nh, 0)]); c.fillRect(0, 0, W, PM + 40); }
     c.drawImage(tmp.cv, 0, 0, W, RH + 2 * PM);
   } else gradeInto(n.far, rc.far, W, RH + 2 * PM, Gr, 0, hz + PM, GY + 14 + PM, W * 0.1);
   gradeInto(n.row, rc, W, RH, Gr, -PM, hz, GY + 18, W * 0.1);
@@ -5776,8 +5755,7 @@ function drawInner(c, o) {
   const Lo0 = o.L || G.layout(W, b); NOBUS = !!((G && G.CFG && G.CFG.noBus) || (Lo0 && Lo0.noBus));
   NOTERM = !!((G && G.CFG && G.CFG.noTerm) || (Lo0 && Lo0.noTerm)); if (NOTERM) NOBUS = true;
   const Lo = normLo(Lo0), now = Date.now();
-  ACCM = accOn(G, Lo0) ? 1 : 0; V77 = NOTERM && ACCM ? 1 : 0; lastG = G; if (ACCM) { AG.acc = accGeo(Lo); AG.rail = railGeo(Lo); AG.W = W; AG.b = b; if (MOV.bk !== b.k) wrReset(b.k); }
-  AIRG.g = ACCM ? airGeo(Lo, W) : null; AIRM = AIRG.g ? 1 : 0; // v7.8 : aéroport en haut
+  ACCM = accOn(G, Lo0) ? 1 : 0; lastG = G; if (ACCM) { AG.acc = accGeo(Lo); AG.rail = railGeo(Lo); AG.W = W; AG.b = b; if (MOV.bk !== b.k) wrReset(b.k); }
   const tr = c.getTransform ? c.getTransform() : null;
   DPR = Math.min(3, tr ? Math.abs(tr.a) || 1 : (window.devicePixelRatio || 1));
   const base = G.BASES[b.k], th = TH[base.theme] ? base.theme : 'sea', P = TH[th]; curTh = th; puffCol = shade(P.ground, 0.3);
@@ -5794,16 +5772,12 @@ function drawInner(c, o) {
   if (heldK >= 0 && clock - heldAt > 30) heldK = -1;
   if (!SNAP) trackState(G, b, Lo);
   mxRead(G, S, b, now, clock); wxRead(G, S, b, now, dt, th); nightRead(G, S, b, now); lqN = 0;
-  if (AIRM) { pads8(Lo0, W); if (PADS8.list.length) AIRG.g.pads = []; } else PADS8.list = []; // v8 : plots de l'aéroport
-  if (!SNAP) { mxs8Read(G, S, b); fl81Read(G, S, b, Lo, clock); if (F81.on) ENG8 = null; else eng8Read(G, S, b); watch8(G, S, b, Lo, clock); if (F81.on) fl81Post(); v82Read(G, S, b, clock); } // v8.1 : flotte (avant watch8 : changement d'appareil sur une ligne)
 
   // \u00e9v\u00e9nements de la frame
   const ev = o.events;
   if (ev && ev.length) {
     for (let k = 0; k < ev.length; k++) {
       const e = ev[k];
-      if (e && fx82(e, clock)) continue; // v8.2 : baptême
-      if (e && (e.type === 'stage' || e.type === 'item' || e.type === 'ferry' || e.type === 'assign' || e.type === 'buy')) { if (!fx81(e, clock) && e.type !== 'assign' && e.type !== 'buy') fx8(e, clock); continue; }
       if (e.type === 'mx') { const k = +e.k; if (k >= 0 && k < MXN && since(MX.done[k]) > 2 && !MX.on[k]) { MX.done[k] = clock; MX.told[k] = 0; } }
       else if (e.type === 'trip') {
         const row = Lo.rows[e.i]; if (!row) continue;
@@ -5843,7 +5817,7 @@ function drawInner(c, o) {
   // en-t\u00eate
   TINT = 1;
   if (NOTERM) { if (y0 < Lo.head) drawSkyHead(c, Lo, W, th, P, sy, clock); for (let k = 0; k < WMAX; k++) walkers[k].on = 0;
-    if (ACCM) { accTrack(G, b, AG.acc); movStep(Lo, b, clock, dt); wrStep(Lo, clock, dt); if (AIRM) { if (y0 < AIRG.g.bot + 8) airDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1); } else if (y0 < AG.acc.y + AG.acc.h + 8) accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1); } }
+    if (ACCM) { accTrack(G, b, AG.acc); movStep(Lo, b, clock, dt); wrStep(Lo, clock, dt); if (y0 < AG.acc.y + AG.acc.h + 8) accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1); } }
   else if (y0 < Lo.head) {
     if (!headCache) headCache = buildHead(W, th, P, Lo);
     const par = Math.round(Math.max(0, sy) * 0.22 * DPR) / DPR; // parallaxe : le panorama défile moins vite
@@ -5908,12 +5882,11 @@ function drawInner(c, o) {
   // contenu dynamique des lignes (décor animé et trafic)
   TINT = 1;
   MX.vis = 0;
-  if (ACCM) { if (!AIRM) railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 10 || row.y > y1 + 10) continue; if (!NOWAIT) waitDraw(c, row, G, b, P, th, clock); } if (!AIRM) movDraw(c, P, th, clock, y0, y1); }
+  if (ACCM) { railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 10 || row.y > y1 + 10) continue; waitDraw(c, row, G, b, P, th, clock); } movDraw(c, P, th, clock, y0, y1); }
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r]; if (row.y + row.h < y0 - 40 || row.y > y1 + 40) continue;
     if (!row.locked) { drawRow(c, o, row, G, S, b, P, now, clock, base); if (MX.on[row.i] && row.y + RH > y0 && row.y < y1) MX.vis = 1; }
   }
-  if (AIRM && PADS8.list.length) { if (F81.on) ferryDraw81(c, G, S, b, Lo, clock); else ferryDraw8(c, G, S, b, Lo, clock); } // v8 : vols de transfert aéroport <-> ligne
   // navette (ou, sans minibus, flux de passagers vers l'accueil)
   if (NOTERM) { for (let k = 0; k < RIDE.length; k++) RIDE[k].on = 0; } else if (NOBUS) paxFlow(c, Lo, W, y0, y1, clock, dt); else drawShuttle(c, o, G, S, b, Lo, now, clock);
   if (!NOTERM && y0 < Lo.head + 20) presDecor(c, G, S, b, Lo, clock);
@@ -5943,7 +5916,6 @@ function drawInner(c, o) {
     if (Gr.lift > 0.01) { c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,62,130,' + Gr.lift.toFixed(3) + ')'; c.fillRect(0, fy, W, y1 - fy); } c.globalCompositeOperation = 'source-over'; }
   lightPass(c, clock);
   if (ACCM) night76(c, Lo, W, y0, y1, clock);
-  if (V77 && fy < y1) foot77Night(c);
   if (!NOTERM) { decoNight(c, Lo, W, clock);
   if (SZN.fete && y0 < Lo.head) festDeco(c, Lo, W, clock); }
   vignette(c, W, H, -shx, sy - shy); // vignettage sous l'interface (les plaques et enseignes restent pleines)
@@ -6263,28 +6235,20 @@ function presDecor(c, G, S, b, Lo, clock) {
 const PPK = { kind: 'pres', id: '', i: -1, bk: 0 };
 // v7.1 (B11) : qui est où (crewAt), figures reconnaissables, prénom au toucher, « +XP » flottant, montée de niveau
 const CW = { bossI: -1, padX: [], pad: [], mech: [], cabin: [], padAny: null, mechAny: null, hangar: null, boss: null, bossN: '', desk: [], lv: new Map(), xp: new Map(), fxF: -1e9,
-  ln: [[], [], [], [], [], [], [], [], [], []], ft: [], hangarF: null, hangarI: -1, hangarAt: -9,
-  pil: [], acc7: [], esc: [[], [], [], [], [], [], [], [], [], []], mec7: [] }; // v7.7 : pilote de chaque ligne, accueil, escale par ligne, mécanos du hangar // v7.5 : équipage par ligne (coin d'équipage), au repos (pied de page), à l'atelier
+  ln: [[], [], [], [], [], [], [], [], [], []], ft: [], hangarF: null, hangarI: -1, hangarAt: -9 }; // v7.5 : équipage par ligne (coin d'équipage), au repos (pied de page), à l'atelier
 const CNM = new Map(), CW_ORD = { pilote: 0, chef: 1, meca: 2, accueil: 3, treuil: 4, boss: 5 };
 function cwCmp(a, b) { return (a.co - b.co) || (a.cid < b.cid ? -1 : a.cid > b.cid ? 1 : 0); }
 const CPOS = new Map(), CPK = new Map(), TAG = { id: '', t: -9, n: '' };
 function crewAtRead(G, S, b) {
   CW.bossI = -1; for (let q = 0; q < CW.padX.length; q++) if (CW.padX[q]) CW.padX[q].length = 0;
   CW.pad.length = 0; CW.mech.length = 0; CW.cabin.length = 0; CW.padAny = CW.mechAny = CW.hangar = CW.boss = null; CW.desk.length = 0;
-  for (let q = 0; q < 10; q++) { CW.ln[q].length = 0; CW.esc[q].length = 0; CW.pil[q] = null; } CW.ft.length = 0; CW.hangarF = null; CW.hangarI = -1; CNM.clear(); CW.acc7.length = 0; CW.mec7.length = 0;
+  for (let q = 0; q < 10; q++) CW.ln[q].length = 0; CW.ft.length = 0; CW.hangarF = null; CW.hangarI = -1; CNM.clear();
   const at = gcall(G, 'crewAt', S, b.k), rl = Array.isArray(b.rl) ? b.rl : [];
   if (Array.isArray(at)) for (const m of at) {
     if (!m || !m.id) continue; const f = memberFig(G, S, m); if (!f) continue; f.cn = m.n || ''; const i = m.i | 0;
     { // v7.5 : tout le monde à son poste, toujours visible (coin d'équipage de sa ligne, atelier, ou repos près du hangar)
       if (!f.cid) f.cid = m.id; CNM.set(m.id, f.cn); f.co = CW_ORD[m.job] != null ? CW_ORD[m.job] : 4;
       const okI = i >= 0 && i < 10 && !!rl[i];
-      // v7.7 : poste réel de chacun (pilote en cabine, cheffe·chef de base et patron·ne à l'accueil, escale en salle d'attente, mécano au hangar, repos au foyer)
-      f.p7 = ''; f.i7 = okI ? i : -1;
-      if (m.post === 'cabin' && okI && !CW.pil[i]) { CW.pil[i] = f; f.p7 = 'pil'; }
-      else if (m.id === 'boss' || (m.job === 'chef' && m.post === 'pad')) { f.p7 = 'acc'; CW.acc7.push(f); }
-      else if (m.job === 'accueil' && m.post === 'pad' && okI) { f.p7 = 'esc'; CW.esc[i].push(f); }
-      else if (m.job === 'meca' && m.post === 'pad') { f.p7 = 'mec'; CW.mec7.push(f); }
-      else if (m.post !== 'pad' && m.post !== 'cabin' && m.post !== 'hangar') f.p7 = 'rest';
       if (m.post === 'hangar' && okI && !CW.hangarF) { CW.hangarF = f; CW.hangarI = i; }
       else if ((m.post === 'pad' || m.post === 'cabin' || m.post === 'hangar') && okI) CW.ln[i].push(f);
       else CW.ft.push(f);
@@ -6296,7 +6260,7 @@ function crewAtRead(G, S, b) {
     else if (m.post === 'hangar') CW.hangar = CW.hangar || f;
     else if (m.post === 'desk') CW.desk.push(f);
   }
-  if (!CW.boss) { const B = gcall(G, 'boss', S); if (B && typeof B === 'object' && (B.set || lookOk(B.look))) { const l = lookOk(B.look) ? B.look : { skin: 2, hair: 1, hairColor: 1, outfit: 3, acc: 0 }; CW.boss = lookFig('boss', l, 'boss'); CW.boss.cn = String(B.n || ''); CW.boss.co = 5; CW.boss.p7 = 'acc'; CW.acc7.push(CW.boss); CNM.set('boss', CW.boss.cn); let q = 0; while (q < 9 && !rl[q]) q++; (rl[q] ? CW.ln[q] : CW.ft).push(CW.boss); } }
+  if (!CW.boss) { const B = gcall(G, 'boss', S); if (B && typeof B === 'object' && (B.set || lookOk(B.look))) { const l = lookOk(B.look) ? B.look : { skin: 2, hair: 1, hairColor: 1, outfit: 3, acc: 0 }; CW.boss = lookFig('boss', l, 'boss'); CW.boss.cn = String(B.n || ''); CW.boss.co = 5; CNM.set('boss', CW.boss.cn); let q = 0; while (q < 9 && !rl[q]) q++; (rl[q] ? CW.ln[q] : CW.ft).push(CW.boss); } }
   for (let q = 0; q < 10; q++) if (CW.ln[q].length > 1) CW.ln[q].sort(cwCmp); if (CW.ft.length > 1) CW.ft.sort(cwCmp);
   if (CW.hangar && !NOTERM) STAFF.mech = CW.hangar;
   // montée de niveau / XP vues sans FX (repli si l'interface ne transmet pas les FX à HTR.fx)
@@ -6313,39 +6277,18 @@ function crewSeen(P, x, fy, sc) { // position de la tête (monde) + zone de touc
 }
 // v7.5 : prénoms permanents, tout petits, sous les pieds ; abrégés si la place manque, jamais sur une autre étiquette
 const NMQ = []; let NQN = 0; const NSH = new Map(), NWC = new Map(), NFONT = () => '600 5.5px ' + FONT;
-function nameQ(f, x, fy, bx0, bx1, cd, pk) { if (!f || !f.cid || !f.cn) return; let q = NMQ[NQN]; if (!q) q = NMQ[NQN] = {}; if (NQN < 96) NQN++; q.f = f; q.x = x; q.fy = fy; q.b0 = bx0; q.b1 = bx1; q.cd = cd || NCAND; q.pk = pk ? 1 : 0; }
+function nameQ(f, x, fy, bx0, bx1) { if (!f || !f.cid || !f.cn) return; let q = NMQ[NQN]; if (!q) q = NMQ[NQN] = {}; if (NQN < 96) NQN++; q.f = f; q.x = x; q.fy = fy; q.b0 = bx0; q.b1 = bx1; }
 function nmVar(n) { const v = [n], p = n.split(/[-\s]+/), t = p[0]; if (p.length > 1 && p[1]) v.push(t + (n.charAt(t.length) === '-' ? '-' : ' ') + p[1].charAt(0) + '.'); else if (t.length > 6) v.push(t.slice(0, 5) + '.'); if (t.length > 4) v.push(t.slice(0, 3) + '.'); v.push(n.charAt(0) + '.'); return v; }
 function nmW(c, s) { let w = NWC.get(s); if (w == null) { w = Math.ceil(c.measureText(s).width) + 4; if (NWC.size > 400) NWC.clear(); NWC.set(s, w); } return w; }
 const NCAND = [0, 0, -3, 0, 3, 0, -6, 0, 6, 0, -10, 0, 10, 0];
-// v7.7 : boutons HTML posés sur la scène (« Pales ») : un prénom ne s'y pose jamais
-const UIX7 = { t: -1e9, r: [], col: null, sky: null, sig: '' }, NC1 = [0, 0];
-function uiRects7() { // collection vivante (sans requête ni mise en page par image) ; positions relues seulement quand le bouton change
-  try {
-    if (!UIX7.col) { const w = typeof document !== 'undefined' && document.getElementById('world'); if (!w) return UIX7.r; UIX7.col = w.getElementsByClassName('u75wr'); }
-    const L = UIX7.col, sk = UIX7.sky && UIX7.sky.isConnected ? UIX7.sky : (UIX7.sky = document.getElementById('u75sky')); // + bouton « Bases » posé dans le ciel
-    let sig = L.length + (sk ? 's' + sk.style.top + sk.style.left : ''); for (let k = 0; k < L.length; k++) sig += '|' + L[k].style.left + ',' + L[k].style.top;
-    if (sig !== UIX7.sig || FRN - UIX7.t > 120 || FRN < UIX7.t) { UIX7.sig = sig; UIX7.t = FRN; UIX7.r.length = 0; // masqués ou non : leur place reste réservée
-      for (let k = 0; k <= L.length; k++) { const e = k < L.length ? L[k] : sk; if (e && e.offsetWidth) UIX7.r.push([e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]); } }
-  } catch (_) { /* rien */ }
-  return UIX7.r;
-}
-function nmFit(x0, y0, w, h, C, b0, b1) {
-  const U = uiRects7();
-  for (let k = 0; k < C.length; k += 2) { const xx = x0 + C[k], yy = y0 + C[k + 1]; let bad = false;
-    for (const u of U) if (xx < u[0] + u[2] + 3 && xx + w > u[0] - 3 && yy < u[1] + u[3] + 3 && yy + h > u[1] - 3) { bad = true; break; }
-    if (bad) continue; NC1[0] = C[k]; NC1[1] = C[k + 1];
-    const r = lbFit(x0, y0, w, h, 'prenom', 1, NC1, [b0, b1, hudClear + 2, lastH - 2]); if (r) return r; }
-  return null;
-}
 function crewNamesDraw(c) {
   NSH.clear(); if (!NQN) return;
   c.font = NFONT(); c.textAlign = 'center'; c.textBaseline = 'middle'; const h = 7;
   for (let k = 0; k < NQN; k++) { const q = NMQ[k], n = q.f.cn, V = nmVar(n);
     const sy = q.fy - LBOY; if (sy < hudClear - 10 || sy > lastH + 10) continue;
     for (let v = 0; v < V.length; v++) { const s = V[v], w = nmW(c, s), x0 = q.x - w / 2, y0 = q.fy + 1;
-      const r = nmFit(x0, y0, w, h, q.cd, q.b0, q.b1); if (!r) continue;
+      const r = lbFit(x0, y0, w, h, 'prenom', 1, NCAND, [q.b0, q.b1, hudClear + 2, lastH - 2]); if (!r) continue;
       const x = x0 + r[0], yy = y0 + r[1];
-      if (q.pk) crewMark(q.f, x + w / 2, yy - 1, x - 2, yy - 2, w + 4, h + 4); // v7.7 : pilote à bord : on touche son prénom (au-dessus de la verrière)
       rr(c, x, yy, w, h, 3.5); c.fillStyle = 'rgba(16,22,30,.5)'; c.fill();
       c.fillStyle = 'rgba(255,255,255,.94)'; c.fillText(s, x + w / 2, yy + h / 2 + 0.3);
       NSH.set(q.f.cid, v === 0); break; }
@@ -6376,211 +6319,6 @@ function crewTagDraw(c) { // prénom discret au toucher (2,5 s), placé dans la 
 function crewOf(role, k) { const L = P2.byRole[role]; return L && L.length ? L[(k || 0) % L.length] : null; }
 // figure d'un membre de l'équipage (ou d'un figurant de métier si personne n'est affecté)
 function crewOrStaff(role, k, fb) { const id = NOTERM ? null : crewOf(role, k); return id ? crewFig(id, role) : (fb || STAFF.ramp); }
-
-// ---------- v7.7 : chacun à son poste, et on le voit s'y rendre ----------
-// pilote dans le cockpit de l'appareil de sa ligne (tour de l'appareil à pied quand le rotor est arrêté) ; cheffe·chef de base et patron·ne
-// dans le hall de l'accueil (casque radio), escale en salle d'attente, mécanos au hangar, repos au foyer de l'équipage. Chef de ligne :
-// à la radio dans sa cabine, sort donner le signal au pilote au moment d'un départ (de temps en temps), puis rentre.
-let V77 = 0;
-const PA7 = [0, 0, 1];
-function path7(P, s) { // point à la distance s le long de la polyligne P = [x0, y0, x1, y1, …] → [x, y, sens horizontal du segment]
-  let d = Math.max(0, s);
-  for (let k = 0; k + 3 < P.length; k += 2) { const dx = P[k + 2] - P[k], dy = P[k + 3] - P[k + 1], L = Math.hypot(dx, dy);
-    if (d <= L || k + 4 >= P.length) { const u = L > 0 ? clamp(d / L, 0, 1) : 1; PA7[0] = P[k] + dx * u; PA7[1] = P[k + 1] + dy * u; PA7[2] = dx >= 0 ? 1 : -1; return PA7; } d -= L; }
-  PA7[0] = P[0]; PA7[1] = P[1]; PA7[2] = 1; return PA7;
-}
-function plen7(P) { let L = 0; for (let k = 0; k + 3 < P.length; k += 2) L += Math.hypot(P[k + 2] - P[k], P[k + 3] - P[k + 1]); return L; }
-// casque radio (arceau, écouteur, micro) sur la tête d'un personnage en pied : pieds (x, fy), hauteur h
-function headset7(c, x, fy, h, dir) {
-  const hy = fy - h * 0.9, r = h * 0.085, col = tintCol('#1b1f24');
-  c.strokeStyle = col; c.lineWidth = Math.max(0.45, h * 0.035); c.lineCap = 'round';
-  c.beginPath(); c.arc(x, hy, r * 1.3, PI * 1.05, PI * 1.95); c.stroke();
-  c.fillStyle = col; rr(c, x - dir * r * 0.15 - 0.75, hy - 0.4, 1.5, 1.9, 0.5); c.fill();
-  c.beginPath(); c.moveTo(x - dir * r * 0.15, hy + 1.2); c.quadraticCurveTo(x + dir * r * 0.6, hy + r * 1.5, x + dir * r * 1.25, hy + r * 1.05); c.stroke();
-}
-// vitre posée sur une personne vue de l'intérieur (léger voile bleuté + reflet)
-function glass7(c, x, y, w, h) { c.fillStyle = 'rgba(160,210,240,.2)'; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(255,255,255,.16)'; poly(c, [x + w * 0.15, y + h, x + w * 0.4, y + h, x + w * 0.85, y, x + w * 0.6, y]); c.fill(); }
-// repère d'une personne dessinée hors du format habituel : tête (textes flottants) + zone de toucher
-function crewMark(P, hx, hy, px, py, pw, ph) {
-  const id = P && P.cid; if (!id) return;
-  let q = CPOS.get(id); if (!q) { q = { x: 0, y: 0, t: 0 }; CPOS.set(id, q); } q.x = hx; q.y = hy; q.t = nowClock;
-  let o = CPK.get(id); if (!o) { o = { kind: 'crew', id, i: -1 }; CPK.set(id, o); }
-  pkAdd(px, py, pw, ph, o);
-}
-// historique des posés de l'appareil principal de chaque ligne (prévoir le prochain posé, repérer le décollage qui suit)
-const LH7 = []; for (let k = 0; k < 10; k++) LH7.push({ home: 0, last: -1, per: 0, tko: -1, man: 0 });
-function lh7Step(i, V, managed, clock) {
-  const H = LH7[i], home = !V.air && V.ph === 0 ? 1 : 0;
-  if (home && !H.home) { if (H.last > 0) { const d = clock - H.last; if (d > 2 && d < 240) H.per = H.per ? H.per * 0.5 + d * 0.5 : d; } H.last = clock; }
-  if (!home && H.home) H.tko = clock;
-  H.home = home; H.man = managed ? 1 : 0;
-}
-// sorties vers l'aire (chef de ligne depuis sa cabine, cheffe de base depuis l'accueil) : s = distance parcourue sur le trajet
-const SO7 = new Map(), SGB7 = [], ALT7 = [], RDY7 = []; // SGB7[i] : qui est dehors pour la ligne i ; ALT7[i] : à qui le tour (0 chef de ligne, 1 cheffe de base)
-function so7(key) { let o = SO7.get(key); if (!o) { o = { s: 0, st: 0, t0: 0, cd: 0, lc: -1, flip: 0 }; SO7.set(key, o); } return o; }
-function so7Step(o, key, i, len, spd, clock, canGo, rest) { // rest : position d'attente hors sortie (0 = à l'intérieur)
-  const dt = o.lc < 0 ? 0 : clamp(clock - o.lc, 0, 0.1); o.lc = clock; const H = LH7[i];
-  if (o.st === 0) {
-    if (canGo && H.man && H.per > 0 && clock > o.cd && !SGB7[i] && Math.abs(o.s - rest) < 0.5) { const walk = (len - rest) / spd, tl = H.last + H.per - clock;
-      if (tl > walk - 0.3 && tl < walk + 1.4) { o.st = 1; o.t0 = clock; SGB7[i] = key; } }
-  } else if (o.st === 1 || o.st === 2) {
-    if (o.st === 1 && o.s >= len - 0.01) o.st = 2;
-    if ((H.last > o.t0 && H.tko > H.last && clock - H.tko > 1.3) || clock - o.t0 > 28 || !H.man) { o.st = 3; }
-  } else if (o.st === 3 && Math.abs(o.s - rest) < 0.01) { o.st = 0; o.cd = clock + 24 + ((i * 7 + o.flip++ * 5) % 13); if (SGB7[i] === key) SGB7[i] = null; ALT7[i] = ALT7[i] ? 0 : 1; }
-  const tgt = o.st === 1 || o.st === 2 ? len : rest, d = tgt - o.s;
-  o.s = Math.abs(d) <= spd * dt ? tgt : o.s + Math.sign(d) * spd * dt;
-  return d;
-}
-// pilote : dans le cockpit (prénom au-dessus de la verrière) ou à pied autour de l'appareil arrêté
-const PL7 = []; for (let k = 0; k < 10; k++) PL7.push({ t0: -1, out: 0, x: 0, lc: -1 });
-const PL7_T = [0.7, 1.9, 3.5, 7.3, 8.9, 11.9, 12.5], PL7_PER = 34, PL7_IN = 20; // étapes du tour de l'appareil (s depuis la sortie)
-const NF7 = m => m === 'walk' ? 6 : m === 'idle' ? 4 : 8; // v7.7 : moins d'images d'animation pour l'équipage (sprites mis en cache : nœuds DOM)
-function pilot77(c, row, i, V, sp, bob, park, clock) {
-  const f = CW.pil[i]; if (!f) return;
-  const Pz = PL7[i], s = sp.s, g = sp.g, dir = V.dir || 1, gy = row.padY + 2.5;
-  const dt = Pz.lc < 0 ? 0 : clamp(clock - Pz.lc, 0, 0.1); Pz.lc = clock;
-  const door = V.x + 7 * s, nose = V.x + 24 * s, tail = V.x - 35 * s;
-  let x = -1, mode = 'idle', fd = 1;
-  if (park) {
-    if (Pz.t0 < 0) Pz.t0 = clock - (i * 5) % 9;
-    const tc = (clock - Pz.t0) % PL7_PER - PL7_IN, T = PL7_T;
-    if (tc >= 0 && tc < T[6]) {
-      if (tc < T[0]) { x = door; fd = 1; }
-      else if (tc < T[1]) { x = lerp(door, nose, (tc - T[0]) / (T[1] - T[0])); mode = 'walk'; fd = 1; }
-      else if (tc < T[2]) { x = nose; fd = -1; }
-      else if (tc < T[3]) { x = lerp(nose, tail, sstep((tc - T[2]) / (T[3] - T[2]))); mode = 'walk'; fd = -1; }
-      else if (tc < T[4]) { x = tail; fd = 1; }
-      else if (tc < T[5]) { x = lerp(tail, door, sstep((tc - T[4]) / (T[5] - T[4]))); mode = 'walk'; fd = 1; }
-      else { x = door; fd = -1; }
-      Pz.out = 1; Pz.x = x;
-    } else Pz.out = 0;
-  } else {
-    Pz.t0 = -1;
-    if (Pz.out) { const d = door - Pz.x; if (Math.abs(d) < 1.5) Pz.out = 0; else { Pz.x += Math.sign(d) * Math.min(Math.abs(d), 34 * dt); x = Pz.x; mode = 'walk'; fd = Math.sign(d) || 1; } } // embarquement pressé
-  }
-  if (x >= 0) { // à pied : cockpit vide, prénom sous les pieds
-    if (g && g.ws) { sv(c); c.translate(V.x, V.y + bob); c.scale(dir * s, s); g.ws(c); c.globalAlpha = 0.92; c.fillStyle = glassFill(c); c.fill(); c.globalAlpha = 1;
-      if (GQ > 0 && LT.u > 0.05) { c.fillStyle = 'rgba(8,12,26,' + (0.55 * clamp(LT.u, 0, 1)).toFixed(3) + ')'; c.fill(); }
-      c.fillStyle = 'rgba(255,255,255,.35)'; const wx = g.ws === HT.o.ws ? 11 : 7; poly(c, [wx, -13, wx + 2.2, -13, wx + 7, 0, wx + 4.8, 0]); c.fill(); rs(c); }
-    drawFig(c, f, mode, mode === 'walk' ? (clock * 1.5) % 1 : (clock / 3.6 + i * 0.3) % 1, NF7(mode), x, gy, PH, fd, 0.92);
-    crewSeen(f, x, gy, 0.92); nameQ(f, x, gy, 2, lastW - 2, WCAND7);
-    return;
-  }
-  // à bord : prénom au-dessus de la verrière (toucher = fiche), « +XP » au-dessus du prénom
-  const pl = PILOT[sp.ty] || PILOT.l, hx = V.x + dir * pl[0] * s, top = V.y + bob + (g && g.hy < 0 ? g.hy : -16) * s - 9.5;
-  nameQ(f, hx, top - 1, 2, lastW - 2, PCAND7, 1);
-}
-const WCAND7 = [0, 0, -5, 0, 5, 0, -10, 0, 10, 0, 0, 10, -10, 10, 10, 10, -16, 0, 16, 0, 0, 18], PCAND7 = [0, 0, -5, 0, 5, 0, -10, 0, 10, 0, 0, -6, -8, -6, 8, -6, 0, -12, -14, 0, 14, 0, 20, 0, 20, -6, 26, 0];
-// buste du chef de ligne vu à travers le guichet (calque : origine au coin haut gauche de la vitre), casque radio, lumière la nuit
-const CB7 = [];
-function chiefBust7(c, Pf, gw, gh) {
-  const cx = gw * 0.58;
-  if (GQ > 0) { c.fillStyle = 'rgba(255,196,120,' + (0.35 * clamp(LT.u, 0, 1)).toFixed(3) + ')'; c.fillRect(0, 0, gw, gh); }
-  c.fillStyle = tintCol(Pf.tc || '#f4f6f8'); rr(c, cx - 3.4, 4.2, 6.8, 4, 1.6); c.fill();
-  c.fillStyle = tintCol(Pf.tie || '#1b2230'); c.fillRect(cx - 0.4, 4.4, 0.8, 2.2);
-  c.fillStyle = tintCol(Pf.sk || '#e0b48a'); circ(c, cx, 2.5, 1.75); c.fill();
-  c.fillStyle = tintCol(Pf.hr || '#3a2a20'); c.beginPath(); c.arc(cx, 2.2, 1.8, PI * 1.05, PI * 1.95); c.fill();
-  c.strokeStyle = tintCol('#1b1f24'); c.lineWidth = 0.5; c.beginPath(); c.arc(cx, 2.4, 2.25, PI * 1.05, PI * 1.95); c.stroke();
-  c.fillStyle = tintCol('#1b1f24'); c.fillRect(cx - 2.5, 2, 1, 1.5); c.beginPath(); c.moveTo(cx - 2, 3.4); c.lineTo(cx - 0.4, 4); c.stroke();
-  glass7(c, 0, 0, gw, gh);
-}
-// chef de ligne : à la radio dans sa cabine ; se tient devant (bâton lumineux) quand le renfort est prêt ; sort donner le signal au départ
-function chief77(c, row, G, S, b, i, now, clock, wave) {
-  const g = row.btn, m = row.mgr, y = row.y, key = 'r' + i, o = so7('c' + i);
-  const P = [g.x + 10, g.y + g.h - 1, m.cx, m.cy + 9, row.padX + 40, y + 86], sM = Math.hypot(P[2] - P[0], P[3] - P[1]), len = plen7(P);
-  const st = chefState(G, S, b, 'r', i, key, 1, now, clock), on = st.st === 'on';
-  RDY7[i] = st.st === 'rdy' ? 1 : 0; const cbf = cb77Who(), cbHere = !!(cbf && cbf.i7 === i);
-  const d = so7Step(o, 'c' + i, i, len, 26, clock, st.st !== 'rdy' && (!cbHere || !ALT7[i]), st.st === 'rdy' && o.st === 0 ? sM : 0);
-  const Pf = chefFig('r', i, on);
-  if (o.s < 0.5) { // dans la cabine : buste derrière le guichet, casque radio (petit calque en cache)
-    const gx = g.x + 20, gw = g.w - 25, gt = g.y + KSIGN + 6, gh = 6.4, ck = i + '|' + (on ? 1 : 0) + '|' + gw + '|' + (GQ > 0 ? GQ * 2 + LT.eve + '|' + LT.u.toFixed(1) : 'j') + '|' + DPR;
-    let B = CB7[i]; if (!B || B.k !== ck) { B = CB7[i] = mk(gw, gh); B.k = ck; chiefBust7(B.c, Pf, gw, gh); }
-    c.drawImage(B.cv, gx, gt, gw, gh);
-    return 0;
-  }
-  const p = path7(P, o.s), moving = Math.abs(d) > 0.01, back = d < 0;
-  let mode = 'idle', fd = -1;
-  if (moving) { mode = 'walk'; fd = back ? -p[2] : p[2]; }
-  else if (o.st === 2) { mode = wave ? 'marsh' : 'idle'; fd = 1; }
-  drawFig(c, Pf, mode, mode === 'walk' ? (clock * 1.4) % 1 : (clock / (on ? 1.8 : 4.2) + i * 0.23) % 1, NF7(mode), p[0], p[1], PH * 1.15, fd);
-  return o.st === 2 && !moving ? 1 : 0;
-}
-// cheffe·chef de base : dans le hall de l'accueil ; sort de temps en temps sur la terrasse, au bord, donner le signal au pilote de sa ligne qui décolle
-function cb77Path(row) { const Ga = AIRM && AIRG.g; if (Ga) return [Ga.door, Ga.gy + 1, Ga.ax + 34, Ga.gy + 1]; // v7.8 : de la porte de l'aérogare au bord de l'aire de stationnement
-  const A = AG.acc, dx = Math.round((A.x + 18 + Math.min(A.btn.x - 4, A.x + 60)) / 2) - 1, fl = A.y + A.h - 3;
-  return [dx, fl, Math.min(A.btn.x + A.btn.w - 22, row.padX - 26), fl + 1]; } // sur la terrasse, au-dessus de l'aire : signal au pilote
-function cb77Who() { for (const f of CW.acc7) if (f.cid !== 'boss' && f.i7 >= 0) return f; return null; }
-function cb77(c, row, b, i, clock, wave) { // appelé par la ligne de la cheffe (dessin dehors) ; renvoie 1 si elle signale
-  const f = cb77Who(); if (!f || f.i7 !== i || !AG.acc || (!AIRM && row.y > AG.acc.y + AG.acc.h + 8)) return 0;
-  const o = so7('cb'), P = cb77Path(row), len = plen7(P);
-  const d = so7Step(o, 'cb', i, len, 30, clock, !!b.mr[i] && (ALT7[i] === 1 || RDY7[i] === 1), 0);
-  if (o.s < 0.5) return 0;
-  const p = path7(P, o.s), moving = Math.abs(d) > 0.01, back = d < 0; let mode = 'idle', fd = 1;
-  if (moving) { mode = 'walk'; fd = back ? -p[2] : p[2]; } else if (o.st === 2) mode = wave ? 'marsh' : 'idle';
-  drawFig(c, f, mode, mode === 'walk' ? (clock * 1.5) % 1 : (clock / 3.4) % 1, NF7(mode), p[0], p[1], PH, fd, 0.95);
-  if (!moving || mode === 'idle') headset7(c, p[0], p[1], PH * 0.95, fd);
-  crewSeen(f, p[0], p[1], 0.95); nameQ(f, p[0], p[1], 2, lastW - 2);
-  return 0; // l'agent de piste reste sur l'aire
-}
-// hall de l'accueil : cheffe derrière le comptoir (casque radio), patron·ne près des voyageurs ; vus à travers la vitre
-function acc77(c, A, hx0, hx1, rf, iy, clock) {
-  const L = CW.acc7; if (!L.length) return;
-  const cb = cb77Who(), out = cb && SO7.get('cb') && SO7.get('cb').s >= 0.5;
-  let nx = 0; const xs = [hx0 + 8, hx0 + 33, hx0 + 24];
-  for (let k = 0; k < L.length; k++) {
-    const f = L[k]; let slot;
-    if (f === cb) { if (out) continue; slot = 0; } else if (f.cid === 'boss') slot = 1; else slot = 2;
-    if (nx > 2) break; nx++;
-    const x = xs[slot], fy = iy - 2, sc = 0.72, h = PH * sc, dir = slot === 1 ? -1 : 1;
-    drawFig(c, f, 'idle', (clock / (3.8 + k * 0.4) + k * 0.3) % 1, 4, x, fy, PH, dir, sc);
-    if (slot === 0) { headset7(c, x, fy, h, dir); c.fillStyle = tintCol('#6d4f37'); c.fillRect(hx0 + 2, iy - 7, 12, 5); c.fillStyle = tintCol('#f6efe3'); c.fillRect(hx0 + 2, iy - 7.6, 12, 1.2); }
-    const gx0 = Math.max(hx0, x - 5), gx1 = Math.min(hx1, x + 5); glass7(c, gx0, rf + 3, gx1 - gx0, iy - rf - 4);
-    c.fillStyle = tintCol(WOODY(curTh) ? '#5a3c22' : '#4b5560');
-    for (let q = 0; q <= 4; q++) { const mx = Math.min(hx1 - 1, hx0 + q * (hx1 - hx0) / 4 - 0.5); if (mx + 1 > gx0 && mx < gx1) c.fillRect(mx, rf + 3, 1, iy - rf - 3); }
-    c.fillRect(gx0, rf + 13, gx1 - gx0, 0.8);
-    crewSeen(f, x, fy, sc); nameQ(f, x, iy + 1, 2, A.btn.x - 2);
-  }
-}
-const FT7 = { on: 0, x: 0, y: 0, w: 0, h: 0 }; // baie du foyer (éclairée la nuit, après le voile)
-function foot77Night(c) { if (!FT7.on || GQ <= 0) return; const k = clamp(LT.u, 0, 1); if (k < 0.05) return;
-  c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,170,90,' + (0.42 * k).toFixed(3) + ')'; c.fillRect(FT7.x, FT7.y, FT7.w, FT7.h);
-  glowAt(c, '#ffc870', FT7.x + FT7.w / 2, FT7.y + FT7.h / 2, FT7.w * 0.75, 0.3 * k); c.globalCompositeOperation = 'source-over'; }
-const FR7 = { k: '', o: null, x: 0, y: 0 };
-function room7(c, F, n, bx, bw, gy, bh, wx, ww, wt, wh, px) { // foyer de l'équipage (calque en cache)
-  c.fillStyle = 'rgba(10,16,22,.22)'; c.fillRect(bx + 2, gy - 1, bw, 3);
-  rr(c, bx, gy - bh, bw, bh, 1.2); c.fillStyle = tintCol('#eef1f2'); c.fill(); c.fillStyle = tintCol('#c9d0d4'); for (let x = bx + 4; x < bx + bw - 2; x += 4) c.fillRect(x, gy - bh + 3, 0.5, bh - 4);
-  c.fillStyle = tintCol('#3b4650'); c.fillRect(bx - 1.5, gy - bh - 2, bw + 3, 2.6); c.fillStyle = tintCol(TH[curTh] ? TH[curTh].accent || '#e0694a' : '#e0694a'); c.fillRect(bx - 1.5, gy - bh + 0.2, bw + 3, 0.9);
-  c.fillStyle = GQ > 0 ? '#f6dcae' : '#dfe9ee'; c.fillRect(wx, wt, ww, wh);
-  c.fillStyle = tintCol('#6b5440'); c.fillRect(wx, wt + wh - 3, ww, 3); // table
-  sv(c); c.beginPath(); c.rect(wx, wt, ww, wh); c.clip();
-  for (let k = 0; k < n; k++) { const f = F[k], x = px(k), cy = wt + 4.4;
-    c.fillStyle = tintCol(f.tc && f.tc[0] === '#' && f.tc.length === 7 ? f.tc : '#2e3d4f'); rr(c, x - 3.2, cy + 2.2, 6.4, 6, 1.8); c.fill();
-    c.fillStyle = tintCol(f.sk && f.sk[0] === '#' && f.sk.length === 7 ? f.sk : '#e0b48a'); circ(c, x, cy, 1.9); c.fill();
-    c.fillStyle = tintCol(f.hr && f.hr[0] === '#' && f.hr.length === 7 ? f.hr : '#3a2a20'); c.beginPath(); c.arc(x, cy - 0.3, 2, PI * 1.05, PI * 1.95); c.fill();
-    c.fillStyle = tintCol('#f4f6f8'); c.fillRect(x + 2.6, cy + 4, 1.4, 1.6); } // tasse
-  rs(c);
-  c.fillStyle = tintCol('#6b7780'); c.fillRect(wx, wt - 0.6, ww, 0.6); c.fillRect(wx, wt + wh, ww, 0.6); for (let k = 1; k < 3; k++) c.fillRect(wx + ww * k / 3, wt, 0.6, wh);
-  glass7(c, wx, wt, ww, wh);
-  c.fillStyle = tintCol('#5b6670'); c.fillRect(bx + bw - 9, gy - 15, 6, 15); c.fillStyle = tintCol('#d9dee2'); c.fillRect(bx + bw - 4.6, gy - 8, 0.9, 1.6); // porte
-}
-// hangar : mécanos affectés à l'entretien (au travail près de l'appareil garé) ; foyer de l'équipage pour les personnes au repos
-function foot77(c, W, fy, hx, clock) {
-  const M = CW.mec7.slice(0, 2); if (CW.hangarF && CW.hangarAt < FRN - 1) M.push(CW.hangarF);
-  const MS = [[hx - 5 - (dh('chat') ? 14 : 0), fy + 60, 1], [hx + 60, fy + 65, -1], [hx + 8, fy + 66, 1]];
-  for (let k = 0; k < M.length && k < 3; k++) { const f = M[k], s = MS[k]; drawFig(c, f, 'idle', (clock / (4.4 + k * 0.5) + 0.3 * k) % 1, 4, s[0], s[1], PH, s[2]); crewSeen(f, s[0], s[1], 1); nameQ(f, s[0], s[1], 2, W - 2); }
-  FT7.on = 0; const F = []; for (const f of CW.ft) F.push(f);
-  for (let q = 0; q < 10; q++) for (const f of CW.ln[q]) if (!f.p7 && f.cid !== (CW.hangarF && CW.hangarF.cid)) F.push(f); // repli : personne sans poste reconnu
-  if (!F.length) return;
-  // foyer : bâtiment modulaire clair, grande baie éclairée, auvent, banc ; jusqu'à 4 personnes visibles derrière la baie
-  const bx = 10, bw = Math.min(78, Math.max(48, hx - 40)), gy = fy + 63, bh = 24, n = Math.min(4, F.length, Math.floor((bw - 8) / 14));
-  const wx = bx + 4, ww = bw - 16, wt = gy - bh + 5, wh = 11, px = k => n === 1 ? wx + ww / 2 : wx + 7 + k * (ww - 14) / (n - 1);
-  FT7.on = 1; FT7.x = wx; FT7.y = wt; FT7.w = ww; FT7.h = wh;
-  let key = bw + '|' + n + '|' + (GQ > 0 ? 1 : 0) + '|' + curTh + '|' + DPR + '|' + fy; for (let k = 0; k < n; k++) key += '|' + F[k].cid;
-  if (FR7.k !== key) { FR7.k = key; const ox = bx - 3, oy = gy - bh - 4; FR7.o = mk(bw + 7, bh + 8); FR7.x = ox; FR7.y = oy; const q = FR7.o.c; q.translate(-ox, -oy); room7(q, F, n, bx, bw, gy, bh, wx, ww, wt, wh, px); }
-  c.drawImage(FR7.o.cv, FR7.x, FR7.y, FR7.o.w, FR7.o.h);
-  for (let k = 0; k < n; k++) { const f = F[k], x = px(k);
-    crewMark(f, x, wt - 2, x - 6, wt - 2, 12, wh + 2); nameQ(f, x, gy + 1, 2, hx - 2); }
-}
 
 // ---------- petits objets réutilisables ----------
 function windsock(c, x, gy, h, cols, tense) { // manche à air sur mât ; tense 0..1 (vent)
@@ -7150,8 +6888,8 @@ function footDraw(c, W, fy, P, th, b, G, clock) {
   { const per = 12, ph = (clock + 1) % per, a = hx + 12, z = hx + 40, wk = 3.2, pf = crewOrStaff('pilot', 0, STAFF.pilot);
     if (ph < wk || (ph >= per / 2 && ph < per / 2 + wk)) { const back = ph >= per / 2, u = sstep((back ? ph - per / 2 : ph) / wk); drawFig(c, pf, 'walk', (ph * 1.3) % 1, 10, back ? lerp(z, a, u) : lerp(a, z, u), fy + 65, PH, back ? -1 : 1); }
     else drawFig(c, pf, 'idle', (clock / 3.4) % 1, 8, ph < per / 2 ? z : a, fy + 65, PH, 1); }
-  if (!V77 || !(CW.mec7.length || (CW.hangarF && CW.hangarAt < FRN - 1))) drawFig(c, crewOrStaff('mech', 0, STAFF.mech), 'idle', (clock / 4.4 + 0.3) % 1, 8, hx - 5 - (dh('chat') ? 14 : 0), fy + 60, PH, 1);
-  if (V77) foot77(c, W, fy, hx, clock); else if (NOTERM) footCrew(c, W, fy, hx, clock);
+  drawFig(c, crewOrStaff('mech', 0, STAFF.mech), 'idle', (clock / 4.4 + 0.3) % 1, 8, hx - 5 - (dh('chat') ? 14 : 0), fy + 60, PH, 1);
+  if (NOTERM) footCrew(c, W, fy, hx, clock);
   else if (stg('secours')) { const w = crewOf('winch', 0); if (w) drawFig(c, crewFig(w, 'winch'), 'idle', (clock / 3.9) % 1, 8, Math.max(10, hx - 92 - 8 - 86 + 30), fy + 62, PH, 1); }
   if (stg('ecole')) { const x = W - 142; drawFig(c, crewOrStaff('pilot', 1, STAFF.pilotw), 'idle', (clock / 3.1) % 1, 8, x + 78, fy + 136, PH, -1); drawFig(c, paxOf(10), 'idle', (clock / 3.6 + 0.4) % 1, 8, x + 86, fy + 137, PH, -1); }
   if (dh('chat')) { const t = Math.sin(clock * 1.6); c.fillStyle = 'rgba(255,255,255,.0)'; c.strokeStyle = '#d9833a'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(hx - 14.6, fy + 50.6); c.quadraticCurveTo(hx - 18 + t, fy + 52.6, hx - 15 + t * 1.5, fy + 54.4); c.stroke(); }
@@ -8028,32 +7766,31 @@ function mbRaw(G, S, b, k, w, h, dprm) { // calque fixe de la base (ciel, horizo
   const base = G.BASES[k], th = TH[base.theme] ? base.theme : 'sea', P = TH[th], open = mbOpen(S, k);
   let Lo = null; try { Lo = G.layout(MBW, b); } catch (_) { Lo = null; }
   if (!Lo || !Lo.rows) return null;
-  const s = w / MBW, oy = Lo.airport && okR(Lo.airport) && accOn(G, Lo) ? Math.round(+Lo.airport.y + 14) : Math.max(0, Math.round(Lo.head - 70)), nOpen = Lo.rows.filter(r => !r.locked).length, rows = Lo.rows.filter(r => r.y < oy + h / s + 4); // haut du ciel rogné : l'horizon et plus de lignes
+  const s = w / MBW, oy = Math.max(0, Math.round(Lo.head - 70)), nOpen = Lo.rows.filter(r => !r.locked).length, rows = Lo.rows.filter(r => r.y < oy + h / s + 4); // haut du ciel rogné : l'horizon et plus de lignes
   const am = accOn(G, Lo) ? 1 + Math.min(14, Math.floor((+b.acc || 0) / 10)) : 0, sea = season(k), key = [k, w, h, dprm, open ? 1 : 0, nOpen, rows.length, Lo.head, sea.id, am].join('|');
   const o0 = MB[k]; if (o0 && o0.key === key) return o0;
   let o = MBP[k];
   if (!o || o.key !== key) o = MBP[k] = { key, k, s, oy, Lo, pads: [], head: Lo.head, hz: ntHz(Lo), step: 0, D: s * dprm, rows: rows.map(r => ({ i: r.i, y: r.y, locked: !!r.locked, padX: r.padX, padY: r.padY })) };
   if (performance.now() - mbT0 > 12) return o0 || null; // assez construit pour cette image : la suite à la prochaine
-  const K = { DPR, spr, rowAnim, rp: rowPad.slice(), padRec, curTh, NOTERM, NOBUS, NSKY, lastLo, lastW, SZN: Object.assign({}, SZN), lk: landCache.key, lo: landCache.o, TINT, GQ, dep: depth, ACCM, AIRM };
+  const K = { DPR, spr, rowAnim, rp: rowPad.slice(), padRec, curTh, NOTERM, NOBUS, NSKY, lastLo, lastW, SZN: Object.assign({}, SZN), lk: landCache.key, lo: landCache.o, TINT, GQ, dep: depth, ACCM };
   let fail = false;
   try {
-    DPR = o.D; spr = MBSPR; if (MBSPR.size > 300) MBSPR.clear(); rowAnim = []; curTh = th; NOTERM = true; NOBUS = true; lastLo = Lo; lastW = MBW; TINT = 0; GQ = 0; seasonApply(k); ACCM = am ? 1 : 0; const Ga = ACCM ? airGeo(Lo, MBW) : null; AIRM = Ga ? 1 : 0;
+    DPR = o.D; spr = MBSPR; if (MBSPR.size > 300) MBSPR.clear(); rowAnim = []; curTh = th; NOTERM = true; NOBUS = true; lastLo = Lo; lastW = MBW; TINT = 0; GQ = 0; seasonApply(k); ACCM = am ? 1 : 0;
     const HV = oy + h / s, nr = o.rows.length;
     if (o.step === 0) {
       o.raw = mk(MBW, h / s); const c = o.raw.c; c.translate(0, -oy);
       const sky = buildSky(MBW, th, P, Lo); c.drawImage(sky.cv, 0, 0, MBW, Lo.head + 30);
       NSKY = 1; try { o.skyN = buildSky(MBW, th, P, Lo); } finally { NSKY = K.NSKY; }
       o.vl = sky.vl || []; o.blink = sky.blink || [];
-      if (Ga) { const ao = airSprite(th, P, Ga, am - 1, base.n || ''); c.drawImage(ao.cv, 0, Ga.Y, ao.w, ao.h); const gl = airGlass(th, Ga); c.drawImage(gl.cv, Ga.tx0 - 1, Ga.hall, gl.w, gl.h); } // v7.8 : aéroport en haut de la vignette
-      else if (ACCM) { const A = accGeo(Lo), ao = accSprite(th, P, A, am - 1); c.drawImage(ao.cv, A.x - 6, A.y - 6, ao.w, ao.h); } // v7.6 : accueil passagers
+      if (ACCM) { const A = accGeo(Lo), ao = accSprite(th, P, A, am - 1); c.drawImage(ao.cv, A.x - 6, A.y - 6, ao.w, ao.h); } // v7.6 : accueil passagers
     } else if (o.step <= nr) {
       const r = o.rows[o.step - 1], c = o.raw.c, R = buildRow(MBW, th, P, r.i, base.routes[r.i]);
       c.drawImage(R.far.cv, 0, Math.round(PM * DPR), R.far.cv.width, Math.round(RH * DPR), 0, r.y, MBW, RH);
       c.drawImage(R.cv, 0, r.y, MBW, RH);
       o.pads[r.i] = rowPad[r.i] ? { x: rowPad[r.i].x, y: rowPad[r.i].y, r: rowPad[r.i].r } : { x: MBW - 46, y: LY, r: 13 };
-      if (ACCM) { const LR = Lo.rows.find(q => q.i === r.i), rg = railGeo(Lo); if (!AIRM && r.y < rg.y1) { const t = railTile(th), sh = Math.min(RH, rg.y1 + 4 - r.y); c.drawImage(t.cv, 0, 0, t.cv.width, Math.round(sh * DPR), rg.x - 10, r.y, 20, sh); }
-        if (r.i === 0 && !AIRM) { const t = railTile(th); c.drawImage(t.cv, 0, 0, t.cv.width, 8 * DPR, rg.x - 10, rg.y0 - 4, 20, 8); }
-        if (LR && !r.locked && !NOWAIT) { const w = waitGeo(LR), W0 = Math.round(w.w), bk = waitBack(th, P, W0), fr = waitFront(th, P, W0); c.drawImage(bk.cv, w.x - 2, w.y, bk.w, bk.h);
+      if (ACCM) { const LR = Lo.rows.find(q => q.i === r.i), rg = railGeo(Lo); if (r.y < rg.y1) { const t = railTile(th), sh = Math.min(RH, rg.y1 + 4 - r.y); c.drawImage(t.cv, 0, 0, t.cv.width, Math.round(sh * DPR), rg.x - 10, r.y, 20, sh); }
+        if (r.i === 0) { const t = railTile(th); c.drawImage(t.cv, 0, 0, t.cv.width, 8 * DPR, rg.x - 10, rg.y0 - 4, 20, 8); }
+        if (LR && !r.locked) { const w = waitGeo(LR), W0 = Math.round(w.w), bk = waitBack(th, P, W0), fr = waitFront(th, P, W0); c.drawImage(bk.cv, w.x - 2, w.y, bk.w, bk.h);
           for (let q = 0; q < 3; q++) { const sp = WSPOT[q], pv = paxOf((r.i * 7 + q * 5 + 1) % PAX.length); drawFig(c, pv, 'idle', 0.3, 8, w.x + sp[0] * W0 / 60, w.y + sp[1], PH, q % 2 ? -1 : 1, 0.74); }
           c.drawImage(fr.cv, w.x - 3, w.y + 2, fr.w, fr.h);
           const pd = o.pads[r.i], sl = dSlots(LR, MBW, pd), d = dlOf(r.i), cat = dCat((LMK[th] || LMK.sea)[r.i]); c.save(); c.translate(0, r.y);
@@ -8072,7 +7809,7 @@ function mbRaw(G, S, b, k, w, h, dprm) { // calque fixe de la base (ciel, horizo
   } catch (e) { if (!errLogged) { errLogged = true; console.error('HTR.miniBase', e); } fail = true; }
   finally {
     DPR = K.DPR; spr = K.spr; rowAnim = K.rowAnim; for (let q = 0; q < K.rp.length; q++) rowPad[q] = K.rp[q]; padRec = K.padRec; curTh = K.curTh; NOTERM = K.NOTERM; NOBUS = K.NOBUS; NSKY = K.NSKY;
-    lastLo = K.lastLo; lastW = K.lastW; Object.assign(SZN, K.SZN); landCache.key = K.lk; landCache.o = K.lo; TINT = K.TINT; GQ = K.GQ; ACCM = K.ACCM; AIRM = K.AIRM;
+    lastLo = K.lastLo; lastW = K.lastW; Object.assign(SZN, K.SZN); landCache.key = K.lk; landCache.o = K.lo; TINT = K.TINT; GQ = K.GQ; ACCM = K.ACCM;
     while (depth > K.dep) depth--;
   }
   if (fail) { MBP[k] = null; return o0 || null; }
@@ -8254,7 +7991,6 @@ function accGeo(Lo) {
   g.btn = a && okR(a.btn) ? { x: +a.btn.x, y: +a.btn.y, w: +a.btn.w, h: +a.btn.h } : { x: g.x + 62, y: g.y + 10, w: 56, h: 42 };
   return g;
 }
-const NOWAIT = true; // v7.9 : salles d'attente retirées (demande de Julien)
 function waitGeo(row) { const w = row && row.wait; return okR(w) ? w : { x: 20, y: row.y + 6, w: 60, h: 46 }; }
 function destGeo(row, W) { const d = row && row.dest; if (okR(d)) return d; const x = Math.round(W * 0.6); return { x, y: row.y + 4, w: W - x, h: 72 }; }
 function railGeo(Lo) {
@@ -8442,7 +8178,6 @@ function accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1) {
   // voyageurs de l'accueil qui montent dans la navette (quai sous l'auvent)
   if (MOV.st === 0 && MOV.t > 0.3 && MOV.t < 2.2) for (let k = 0; k < 2; k++) { const s = (MOV.t - 0.4 - k * 0.45) / 1.1; if (s <= 0 || s >= 1) continue;
     drawFig(c, paxOf((MOV.seed + k * 3) % PAX.length), 'walk', (clock * 1.6 + k * 0.3) % 1, 8, lerp(hx0 + 4, AG.rail.x + 5, s), fl - 6, PH, -1, 0.72); }
-  if (V77) acc77(c, A, hx0, hx1, rf, iy, clock); // v7.7 : cheffe de base au comptoir (casque radio) et patron·ne, vus à travers la vitre
 }
 function taxiSpr(th) {
   return a76('taxi' + th, 22, 9, (c) => {
@@ -8482,8 +8217,7 @@ function accUI(c, G, S, b, o, clock) {
 const WSPOT = [[12, 35], [20, 35.5], [42, 35], [50, 35.5], [31, 37], [27, 36.6]];
 const WCMP = [];
 function waitDraw(c, row, G, b, P, th, clock) {
-  const w = waitGeo(row), i = row.i, R = WR[i], W0 = Math.round(w.w), n = Math.min(6, R.n), E7 = V77 ? CW.esc[i] : null, ne = E7 ? Math.min(2, E7.length) : 0;
-  let key = (GQ * 2 + LT.eve) + '|' + th + '|' + W0 + '|' + n; for (let k = 0; k < ne; k++) key += '|' + E7[k].cid + (E7[k].id || ''); // v7.7 : agent·e d'escale dans la salle
+  const w = waitGeo(row), i = row.i, R = WR[i], W0 = Math.round(w.w), n = Math.min(6, R.n), key = (GQ * 2 + LT.eve) + '|' + th + '|' + W0 + '|' + n;
   let C = WCMP[i];
   if (!C || C.key !== key) { // calque de la salle (structure, voyageurs assis et debout), reconstruit quand le nombre de voyageurs change
     if (!C || C.w !== W0 + 6) C = WCMP[i] = mk(W0 + 6, 92); C.key = key; const q = C.c; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, C.cv.width, C.cv.height); q.setTransform(DPR, 0, 0, DPR, 3 * DPR, 0);
@@ -8494,11 +8228,9 @@ function waitDraw(c, row, G, b, P, th, clock) {
       q.fillStyle = tintCol(pv.hr || '#3a2a20'); q.beginPath(); q.arc(bx, by - 5.8, 1.75, PI * 1.05, PI * 1.95); q.fill(); }
     for (let k = 0; k < n; k++) { const sp = WSPOT[k], pv = paxOf((i * 7 + k * 5 + 1) % PAX.length);
       drawFig(q, pv, 'idle', ((k * 0.31 + i * 0.13) % 1), 8, sp[0] * W0 / 60, sp[1], PH, k % 2 ? -1 : 1, 0.74); }
-    for (let k = 0; k < ne; k++) drawFig(q, E7[k], 'idle', (k * 0.4 + i * 0.17) % 1, 4, W0 - 9 - k * 9, 36, PH, -1, 0.74); // agent·e d'escale, près de la porte vitrée
     const fr = tintOf(waitFront(th, P, W0)); q.drawImage(fr.cv, -3, 2, fr.w, fr.h);
   }
   c.drawImage(C.cv, w.x - 3, w.y, C.w, C.h);
-  for (let k = 0; k < ne; k++) { const x = w.x + W0 - 9 - k * 9, fy = w.y + 36; crewSeen(E7[k], x, fy, 0.74); nameQ(E7[k], x, fy + 1, Math.max(2, w.x - 4), w.x + W0 + 14); }
   // voyageurs qui descendent l'escalier et vont attendre au bord de l'aire
   for (let k = 0; k < R.wk.length; k++) { const t = clock - R.wk[k], p = wkPos(row, w, t); if (!p) continue;
     drawFig(c, paxFor(GKR[i] || 'tour', R.qs + R.q + k), 'walk', (clock * 1.7 + k * 0.37) % 1, 8, p[0], p[1], PH, p[2], p[3]); }
@@ -8620,8 +8352,7 @@ function destDraw(c, row, G, b, P, th, lk, pd, Q, clock, kind, pax) {
   }
   if (!pax) return;
   // groupe qui embarque (attendait au bord de l'aire) : ceux qui ne sont pas encore montés
-  const n6 = d.nP > 0 ? d.nP : 2, sp6 = n6 > 4 ? 3.2 : 5; // v8.2 : toute la cabine attend au bord de l'aire
-  for (let q = Math.max(0, n6 - (d.bwait | 0)); q < n6; q++) qFig(destPax(cat, kind, d.bs + q), wx - q * sp6, wy, 1, (clock / 3.4 + q * 0.4) % 1, 1, sc, fl, 'idle');
+  for (let q = 2 - (d.bwait | 0); q < 2; q++) qFig(destPax(cat, kind, d.bs + q), wx - q * 5, wy, 1, (clock / 3.4 + q * 0.4) % 1, 1, sc, fl, 'idle');
   // groupe qui attend le vol suivant : range ses affaires, marche jusqu'au bord de l'aire, attend (un enfant fait coucou à l'approche)
   { const t = clock - d.wt, fromS = sp[d.wfrom == null ? 0 : Math.min(d.wfrom, sl.n - 1)], u = clamp((t - 2.6) / 3.2, 0, 1), appr = RU76[i] ? 1 : 0, old = d.wt < -50;
     for (let q = 0; q < 2; q++) { const pv = destPax(cat, kind, d.w + q), kid = pv.kid && appr && (old || u >= 1);
@@ -8745,11 +8476,10 @@ function destStatic(c, W, P, th, lk, R, D) {
 function night76(c, Lo, W, y0, y1, clock) {
   const k = NK; if (k <= 0.03) { LQ76.length = 0; return; }
   c.globalCompositeOperation = LIGHT_OP;
-  for (const row of Lo.rows) { if (NOWAIT || row.locked || row.y + RH < y0 || row.y > y1) continue; const w = waitGeo(row);
+  for (const row of Lo.rows) { if (row.locked || row.y + RH < y0 || row.y > y1) continue; const w = waitGeo(row);
     c.fillStyle = 'rgba(255,196,120,' + (0.32 * k).toFixed(3) + ')'; c.fillRect(w.x + 0.5, w.y + 5, w.w - 1, 34);
     glowAt(c, '#ffc870', w.x + w.w / 2, w.y + 30, w.w * 0.75, 0.32 * k); glowAt(c, '#ffe2b0', w.x + 25, w.y + 66, 14, 0.25 * k); }
-  if (AIRM) airNight(c, W, y0, clock);
-  const A = AIRM ? null : AG.acc; if (A && A.y + A.h > y0) { const hx0 = A.x + 18, hx1 = Math.min(A.btn.x - 4, A.x + 60), e = AG.b ? accEq(lastG, lastS, AG.b) : 0;
+  const A = AG.acc; if (A && A.y + A.h > y0) { const hx0 = A.x + 18, hx1 = Math.min(A.btn.x - 4, A.x + 60), e = AG.b ? accEq(lastG, lastS, AG.b) : 0;
     c.fillStyle = 'rgba(255,200,130,' + (0.38 * k).toFixed(3) + ')'; c.fillRect(hx0, A.y + 18, hx1 - hx0, A.h - 25);
     glowAt(c, '#ffc870', (hx0 + hx1) / 2, A.y + A.h - 10, 34, 0.38 * k); glowAt(c, '#ffe9c0', A.x + 6, A.y + A.h - 14, 12, 0.3 * k); }
   for (let q = 0; q < LQ76.length; q += 3) { const x = LQ76[q], y = LQ76[q + 1], f = LQ76[q + 2];
@@ -8757,1063 +8487,13 @@ function night76(c, Lo, W, y0, y1, clock) {
     glowAt(c, '#ffd9a0', x, y - 2, 7, 0.4 * k); }
   LQ76.length = 0; c.globalCompositeOperation = 'source-over';
 }
-/* ===================== art v7.8 : un vrai aéroport en haut (zone layout.airport, y 84–260) =====================
-   Plus de navette, de rail ni de liaison verticale entre l'accueil et les lignes. L'accueil améliorable (b.acc) devient l'aérogare :
-   façade vitrée avec voyageurs, enseigne au nom de la base, tour de contrôle, parvis (taxis, piétons), aire de stationnement avec
-   un ou deux appareils garés (statiques), manche à air, balisage, lumières la nuit ; thème propre à chaque base.
-   La cabine « Niv. » est posée là où le moteur la place (airport.acc.btn = sky.acc.btn). */
-let AIRM = 0; // mode v7.8 (layout.airport présent) pour la frame
-const TH78 = {
-  sea: { wall: '#f6f1e7', wall2: '#e9dfcd', trim: '#2f6f8f', roof: '#e8e2d6', roofE: '#c9bfae', pave: '#e9dcc0', paveL: '#d8c7a3', road: '#5a5f66', glass: ['#bfe3f2', '#7fb6d1'], apron: '#a9aaa6', style: 'riviera' },
-  mount: { wall: '#efe6d6', wall2: '#a8723f', trim: '#7a3b22', roof: '#5a3a26', roofE: '#3e2717', pave: '#d9d4c8', paveL: '#bdb6a8', road: '#55595e', glass: ['#d6e8f0', '#8fb2c4'], apron: '#9fa3a4', style: 'chalet' },
-  city: { wall: '#e9e4da', wall2: '#cfd8df', trim: '#b58a3c', roof: '#dfe4e8', roofE: '#9aa6b0', pave: '#efe2c6', paveL: '#dcc9a2', road: '#4c5057', glass: ['#a9d6ec', '#3f7fa8'], apron: '#b5b0a6', style: 'dubai' },
-  north: { wall: '#eef0f1', wall2: '#e4572e', trim: '#f2c230', roof: '#6b747c', roofE: '#4a5158', pave: '#7d868e', paveL: '#5f676e', road: '#5f676e', glass: ['#c9dde8', '#6f8fa3'], apron: '#3d4a45', style: 'offshore' },
-  south: { wall: '#f4f0e6', wall2: '#c9452f', trim: '#2b4a5f', roof: '#b23a26', roofE: '#7e2618', pave: '#d8cdb2', paveL: '#bfb08e', road: '#6a645a', glass: ['#cfe4ee', '#88aabd'], apron: '#a39d90', style: 'estancia' },
-  peak: { wall: '#f3eee4', wall2: '#8f2f24', trim: '#d9a42b', roof: '#8f2f24', roofE: '#5e1d16', pave: '#cfc4b2', paveL: '#b3a690', road: '#6d665c', glass: ['#d8e6ee', '#8eaabb'], apron: '#a7a197', style: 'monastery' }
-};
-function airGeo(Lo, W) {
-  const a = Lo && Lo.airport; if (!a || !okR(a)) return null;
-  const A = accGeo(Lo), Y = +a.y, bt = A.btn, ax = Math.round(W * 0.6);
-  const g = { Y, bot: Y + a.h, W, ax, bt, gy: Y + 116, roof: Y + 42, up: Y + 52, hall: Y + 68, tx0: 8, tx1: Math.max(bt.x + 10, ax - 6),
-    tcx: ax + 17, twTop: Y + 10, apX: ax - 6, apY: Y + 84, apB: Y + 170, rdY: Y + 132, rdB: Y + 154, rx1: bt.x - 10 };
-  g.door = Math.round(g.tx0 + (g.rx1 - g.tx0) * 0.56); // entrée principale (face à l'arrêt des taxis)
-  g.pads = W - ax >= 150 ? [ax + 56, W - 40] : [Math.round((ax + 30 + W) / 2) + 4];
-  return g;
-}
-const AIRG = { g: null };
-// ---------- décor statique (calque en cache) ----------
-function airSprite(th, P, g, e, nm) {
-  const T = TH78[th] || TH78.sea, W = g.W;
-  return a76('air' + th + '|' + W + '|' + Math.min(e, 14) + '|' + g.bt.x + ',' + g.bt.y + '|' + nm, W, 180, (c) => {
-    c.translate(0, -g.Y);
-    const R = rng(THK.indexOf(th) * 13 + 5), Y = g.Y, gy = g.gy, tx0 = g.tx0, tx1 = g.tx1, ax = g.ax, bt = g.bt;
-    // --- sol de l'aéroport : terrain, aire de stationnement, parvis, route ---
-    const grd = th === 'north' ? '#56616b' : th === 'city' ? '#e3cf9f' : th === 'peak' ? '#a99a7e' : th === 'south' ? '#b9ae7a' : th === 'mount' ? '#8fb069' : '#9fb874';
-    c.fillStyle = vgrad(c, g.apY - 8, g.bot, [hexA(grd, 0), grd, shade(grd, -0.12)]); c.fillRect(0, g.apY - 8, W, g.bot - g.apY + 8);
-    if (th === 'north') { // plateforme : pont acier, la mer sous les caillebotis
-      c.fillStyle = vgrad(c, g.apY - 6, g.bot, [mix(P.water[1], '#ffffff', 0.15), P.water[0]]); c.fillRect(0, g.apY - 6, W, g.bot - g.apY + 6);
-      c.fillStyle = '#4b555e'; c.fillRect(0, gy - 4, W, g.bot - gy + 4); c.fillStyle = 'rgba(20,26,32,.3)'; for (let x = 0; x < W; x += 4) c.fillRect(x, gy - 4, 0.6, g.bot - gy + 4);
-      for (let x = 10; x < W; x += 46) { c.fillStyle = '#39424a'; c.fillRect(x, g.apB, 7, g.bot - g.apB); c.fillStyle = '#e0a800'; c.fillRect(x, g.apB + 2, 7, 1.6); } // jambes de la plateforme
-    }
-    // aire de stationnement (béton), bord droit de l'image
-    { const x0 = g.apX, y0 = g.apY, y1 = g.apB; c.fillStyle = 'rgba(30,22,40,.18)'; c.fillRect(x0 - 2, y0 + 2, W - x0 + 2, y1 - y0);
-      c.fillStyle = vgrad(c, y0, y1, [shade(T.apron, 0.08), T.apron, shade(T.apron, -0.08)]); c.fillRect(x0, y0, W - x0, y1 - y0);
-      c.fillStyle = 'rgba(255,255,255,.07)'; for (let y = y0 + 12; y < y1; y += 16) c.fillRect(x0, y, W - x0, 0.6); for (let x = x0 + 20; x < W; x += 26) c.fillRect(x, y0, 0.6, y1 - y0);
-      texture(c, 0.1, () => c.rect(x0, y0, W - x0, y1 - y0), x0, y0, W - x0, y1 - y0);
-      c.fillStyle = '#f2c230'; c.fillRect(x0 + 2, y1 - 9, W - x0 - 4, 1.2); // ligne de sécurité jaune
-      for (const px of g.pads) { // plots de stationnement : cercle jaune et « H »
-        const py = g.apY + 50; c.strokeStyle = th === 'north' ? '#f2c230' : '#f4f2ec'; c.lineWidth = 1.6; ell(c, px, py, 20, 7); c.stroke();
-        c.fillStyle = th === 'north' ? '#f2c230' : '#f4f2ec'; c.font = '800 9px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.save(); c.translate(px, py); c.scale(1, 0.42); c.fillText('H', 0, 0.5); c.restore(); }
-      if (th === 'north') { c.strokeStyle = 'rgba(240,240,240,.85)'; c.lineWidth = 1; c.strokeRect(x0 + 2, y0 + 2, W - x0 - 4, y1 - y0 - 4); c.strokeStyle = '#d3262e'; c.setLineDash([5, 5]); c.strokeRect(x0 + 2, y0 + 2, W - x0 - 4, y1 - y0 - 4); c.setLineDash([]); }
-      if (th !== 'north') { // clôture de l'aire et liseré d'herbe
-        c.fillStyle = shade(grd, -0.08); c.fillRect(x0 - 6, y0 - 5, W - x0 + 6, 5); for (let k = 0; k < 12; k++) tuft(c, x0 + R() * (W - x0), y0 - 1, shade(grd, -0.3));
-        c.strokeStyle = 'rgba(90,98,106,.75)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x0 - 4, y0 - 9); c.lineTo(W, y0 - 9); c.moveTo(x0 - 4, y0 - 5.5); c.lineTo(W, y0 - 5.5); for (let x = x0 - 4; x < W; x += 9) { c.moveTo(x, y0 - 10); c.lineTo(x, y0 - 2); } c.stroke();
-        c.fillStyle = 'rgba(120,130,138,.18)'; c.fillRect(x0 - 4, y0 - 9, W - x0 + 4, 3.5); }
-      // balisage (feux encastrés, verts côté aire) : posés ici, allumés la nuit à part
-      c.fillStyle = '#2b3036'; for (let x = x0 + 6; x < W - 2; x += 14) { circ(c, x, y0 + 1.5, 1.2); c.fill(); circ(c, x, y1 - 2, 1.2); c.fill(); }
-    }
-    // --- parvis : trottoir devant l'aérogare, route d'arrivée (taxis), place de la cabine ---
-    c.fillStyle = vgrad(c, gy - 2, g.bot, [T.pave, T.paveL]); c.fillRect(0, gy - 2, g.apX + 2, g.bot - gy + 2);
-    c.fillStyle = 'rgba(90,70,50,.12)'; for (let x = 0; x < g.apX; x += 9) c.fillRect(x, gy, 0.5, g.rdY - gy); for (let y = gy + 6; y < g.rdY; y += 6) c.fillRect(0, y, g.apX, 0.5);
-    if (th !== 'north') { // route (asphalte, bordures, passage piéton, arrêt taxis)
-      c.fillStyle = shade(T.pave, -0.3); c.fillRect(0, g.rdY - 1.6, g.rx1 + 2, 1.6); c.fillRect(0, g.rdB, g.rx1 + 2, 1.6);
-      c.fillStyle = vgrad(c, g.rdY, g.rdB, [shade(T.road, 0.06), T.road]); rr(c, -4, g.rdY, g.rx1 + 4, g.rdB - g.rdY, 4); c.fill();
-      c.fillStyle = 'rgba(255,255,255,.75)'; for (let x = 4; x < g.rx1 - 10; x += 14) c.fillRect(x, (g.rdY + g.rdB) / 2 - 0.4, 7, 0.9);
-      c.fillStyle = '#f2c230'; c.fillRect(g.door - 22, g.rdY + 1.2, 44, 0.9); c.font = '700 4.4px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TAXI', g.door + 30, g.rdY + 4.5);
-      c.fillStyle = 'rgba(255,255,255,.8)'; for (let k = 0; k < 5; k++) c.fillRect(g.rx1 - 18 + k * 3.2, g.rdY + 1, 1.8, g.rdB - g.rdY - 2); // passage piéton
-    } else { c.fillStyle = '#e0a800'; c.fillRect(0, g.rdY, g.rx1, 1.2); c.fillRect(0, g.rdB, g.rx1, 1.2); }
-    // bande verte / rambarde en bas de l'aéroport (raccord avec la 1re ligne)
-    if (th === 'north') { c.strokeStyle = 'rgba(235,240,244,.9)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0, g.bot - 8); c.lineTo(W, g.bot - 8); for (let x = 3; x < W; x += 10) { c.moveTo(x, g.bot - 8); c.lineTo(x, g.bot - 1); } c.stroke(); }
-    else { c.fillStyle = shade(grd, -0.05); c.fillRect(0, g.bot - 6, W, 6); for (let k = 0; k < 30; k++) tuft(c, R() * W, g.bot - 1 - R() * 4, shade(grd, -0.35)); }
-    // --- tour de contrôle ---
-    { const x = g.tcx, top = g.twTop, sw = 12, cab = 30, cy = top + 12, ch = 16, base = gy + 2;
-      longShadow(c, x - sw / 2, base, sw, base - cy, 0.22, 0.6);
-      c.fillStyle = lgrad(c, x - sw / 2, 0, x + sw / 2, 0, shade(T.wall, 0.04), shade(T.wall, -0.2)); c.fillRect(x - sw / 2, cy + ch, sw, base - cy - ch);
-      c.fillStyle = 'rgba(40,50,60,.25)'; for (let y = cy + ch + 8; y < base - 6; y += 10) c.fillRect(x - 2, y, 4, 4); // petites fenêtres de la cage
-      if (th === 'mount' || th === 'peak') { c.fillStyle = 'rgba(90,70,50,.25)'; for (let y = cy + ch + 4; y < base; y += 5) c.fillRect(x - sw / 2, y, sw, 0.6); }
-      c.fillStyle = shade(T.roofE, -0.1); c.fillRect(x - cab / 2 - 1, cy + ch - 1, cab + 2, 3); // balcon
-      poly(c, [x - cab / 2 + 2, cy + ch, x + cab / 2 - 2, cy + ch, x + cab / 2, cy, x - cab / 2, cy]); c.fillStyle = vgrad(c, cy, cy + ch, [T.glass[0], T.glass[1]]); c.fill(); // vigie vitrée inclinée
-      c.fillStyle = 'rgba(20,30,40,.35)'; for (let k = 1; k < 5; k++) c.fillRect(x - cab / 2 + k * cab / 5 - 0.4, cy + 1, 0.8, ch - 1);
-      c.fillStyle = 'rgba(255,255,255,.45)'; poly(c, [x - 9, cy + ch - 1, x - 6, cy + ch - 1, x - 1, cy + 1, x - 4, cy + 1]); c.fill();
-      c.fillStyle = '#2a3440'; c.fillRect(x - 2, cy + 7, 4, 5); c.fillStyle = SKN[1]; circ(c, x, cy + 6, 1.4); c.fill(); // contrôleur
-      rr(c, x - cab / 2 - 2, cy - 4, cab + 4, 4.4, 1.2); c.fillStyle = vgrad(c, cy - 4, cy, [T.roof, T.roofE]); c.fill();
-      c.fillStyle = T.trim; c.fillRect(x - cab / 2 - 2, cy - 1.4, cab + 4, 1.2);
-      c.strokeStyle = '#59616a'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(x + 6, cy - 4); c.lineTo(x + 6, top - 4); c.moveTo(x - 5, cy - 4); c.lineTo(x - 5, cy - 9); c.stroke(); // antennes
-      c.fillStyle = '#d9dde0'; ell(c, x - 5, cy - 10, 3, 1.2); c.fill(); // radar
-      c.fillStyle = '#2b3036'; circ(c, x + 6, top - 5, 1.4); c.fill(); }
-    // --- aérogare ---
-    const s = T.style, roof = g.roof, up = g.up, hall = g.hall, w = tx1 - tx0;
-    longShadow(c, tx0, gy, w, gy - roof, 0.24, 0.7);
-    // étage (restaurant / bureaux)
-    c.fillStyle = s === 'chalet' ? lgrad(c, 0, up, 0, hall, T.wall2, shade(T.wall2, -0.15)) : s === 'dubai' ? lgrad(c, 0, up, 0, hall, T.glass[0], T.glass[1]) : vgrad(c, up, hall, [T.wall, T.wall2 && s === 'offshore' ? T.wall : T.wall]);
-    c.fillRect(tx0, up, w, hall - up);
-    if (s === 'chalet') { c.fillStyle = 'rgba(60,35,15,.25)'; for (let x = tx0 + 3; x < tx1; x += 4) c.fillRect(x, up, 0.6, hall - up); }
-    if (s === 'offshore') { for (let x = tx0; x < tx1 - 1; x += 30) { c.fillStyle = (x / 30) % 2 ? T.wall2 : '#f4f6f7'; c.fillRect(x, up, Math.min(29, tx1 - x), hall - up); c.fillStyle = 'rgba(0,0,0,.12)'; for (let k = 2; k < 29 && x + k < tx1; k += 3) c.fillRect(x + k, up, 0.6, hall - up); } }
-    if (s === 'monastery') { c.fillStyle = T.wall2; c.fillRect(tx0, up, w, 4); c.fillStyle = 'rgba(0,0,0,.18)'; for (let x = tx0 + 2; x < tx1; x += 5) c.fillRect(x, up + 1, 2, 2); }
-    // fenêtres de l'étage (bandeau)
-    for (let x = tx0 + 6; x < tx1 - 10; x += 16) { const ww = 11, wy = up + 4, wh = hall - up - 8;
-      if (s === 'monastery') { poly(c, [x + 1, wy + wh, x + ww - 1, wy + wh, x + ww - 2, wy, x + 2, wy]); c.fillStyle = '#2a2420'; c.fill(); c.strokeStyle = T.wall2; c.lineWidth = 1; c.stroke(); continue; }
-      c.fillStyle = s === 'dubai' ? 'rgba(20,50,80,.25)' : vgrad(c, wy, wy + wh, [T.glass[0], T.glass[1]]); c.fillRect(x, wy, ww, wh);
-      if (s !== 'dubai') { c.fillStyle = s === 'chalet' ? '#5a3c22' : s === 'estancia' ? '#ffffff' : '#4b5560'; c.fillRect(x - 0.6, wy - 0.6, ww + 1.2, 0.8); c.fillRect(x - 0.6, wy + wh, ww + 1.2, 0.8); c.fillRect(x + ww / 2 - 0.3, wy, 0.6, wh); }
-      if (s === 'chalet' || s === 'estancia') { c.fillStyle = s === 'chalet' ? '#7a3b22' : '#2b4a5f'; c.fillRect(x - 3, wy, 2.4, wh); c.fillRect(x + ww + 0.6, wy, 2.4, wh); } }
-    if (s === 'dubai') { c.fillStyle = 'rgba(255,255,255,.35)'; for (let x = tx0 + 4; x < tx1; x += 22) { poly(c, [x, hall, x + 6, hall, x + 14, up, x + 8, up]); c.fill(); } c.fillStyle = 'rgba(30,50,70,.45)'; for (let x = tx0; x <= tx1; x += 11) c.fillRect(x, up, 0.6, hall - up); }
-    // rez-de-chaussée : hall vitré (intérieur chaud)
-    const hy0 = hall + 1, hy1 = gy;
-    c.fillStyle = vgrad(c, hy0, hy1, s === 'chalet' ? ['#f0dcc0', '#c9a67c'] : ['#fff3de', '#ecdcbd', '#d9c39b']); c.fillRect(tx0, hy0, w, hy1 - hy0);
-    c.fillStyle = 'rgba(120,90,50,.16)'; c.fillRect(tx0, hy1 - 12, w, 12);
-    // écrans des départs au mur du fond, horloge
-    for (let x = tx0 + 14; x < tx1 - 20; x += 46) { rr(c, x, hy0 + 4, 16, 6, 0.8); c.fillStyle = '#18202a'; c.fill(); c.fillStyle = '#ffb22e'; for (let k = 0; k < 2; k++) c.fillRect(x + 2, hy0 + 5.4 + k * 2, 7 + (k % 2) * 3, 0.9); }
-    { const cx = tx1 - 14; circ(c, cx, hy0 + 7, 3); c.fillStyle = '#fbfaf6'; c.fill(); c.strokeStyle = '#59616a'; c.lineWidth = 0.6; c.stroke(); c.beginPath(); c.moveTo(cx, hy0 + 7); c.lineTo(cx, hy0 + 5); c.moveTo(cx, hy0 + 7); c.lineTo(cx + 1.4, hy0 + 7.6); c.stroke(); }
-    // comptoirs d'enregistrement (à gauche ; la cheffe de base se tient derrière le premier)
-    for (let k = 0; k < 2; k++) { const x = tx0 + 6 + k * 22; c.fillStyle = '#6d4f37'; c.fillRect(x, hy1 - 9, 16, 7); c.fillStyle = '#f6efe3'; c.fillRect(x - 0.5, hy1 - 9.8, 17, 1.4); c.fillStyle = T.trim; c.fillRect(x, hy1 - 6, 16, 1); }
-    // voyageurs dans le hall (statiques) : file aux comptoirs, assis, debout avec valises
-    const nP = Math.max(4, Math.min(9, Math.floor(w / 20)));
-    for (let k = 0; k < nP; k++) { const x = tx0 + 50 + k * ((w - 64) / nP) + (R() - 0.5) * 4; if (Math.abs(x - g.door) < 8) continue; const pv = paxOf((k * 5 + 3) % PAX.length);
-      drawFig(c, pv, 'idle', (k * 0.27) % 1, 4, x, hy1 - 1.5, PH, k % 2 ? -1 : 1, 0.8);
-      if (k % 3 === 0) { c.fillStyle = ['#c0392b', '#1d8585', '#e9b949', '#3d5a80'][k % 4]; rr(c, x + 3, hy1 - 6, 3.6, 4.6, 0.8); c.fill(); } }
-    for (let k = 0; k < 2; k++) { const pv = paxOf((k * 7 + 9) % PAX.length), x = tx0 + 10 + k * 22; drawFig(c, pv, 'idle', 0.4, 4, x + 4, hy1 + 0.5, PH, 1, 0.82); } // au comptoir (de dos, devant)
-    // équipements de l'aérogare (tous les 10 niveaux)
-    const E = Math.min(e, 14), mid = Math.round((tx0 + tx1) / 2);
-    if (E >= 1) for (let k = 0; k < 3; k++) { const kx = g.door - 18 - k * 6; c.fillStyle = '#e9edf0'; rr(c, kx - 1.8, hy1 - 10, 3.6, 10, 0.8); c.fill(); c.fillStyle = '#2f6db0'; c.fillRect(kx - 1.2, hy1 - 9, 2.4, 2.6); } // bornes
-    if (E >= 2) { for (let k = 0; k < 3; k++) { c.fillStyle = '#5a7a96'; rr(c, tx1 - 40 + k * 7, hy1 - 4.4, 6, 3.6, 1.2); c.fill(); } for (const ax2 of [tx0 + 20, tx0 + 34]) { c.fillStyle = '#c9cfd4'; c.fillRect(ax2, roof - 4, 7, 4); c.fillStyle = '#7d868e'; circ(c, ax2 + 3.5, roof - 2, 1.3); c.fill(); } } // salon climatisé
-    if (E >= 3) { const sx = tx0 + 2; for (let k = 0; k < 6; k++) { c.fillStyle = k % 2 ? '#fbfaf6' : T.trim; poly(c, [sx + k * 4, hall + 2, sx + k * 4 + 4, hall + 2, sx + k * 4 + 4.6, hall + 7, sx + k * 4 + 0.6, hall + 7]); c.fill(); } // café : store rayé + tables en terrasse
-      for (let k = 0; k < 2; k++) { const x = tx0 + 8 + k * 12; c.fillStyle = '#59616a'; c.fillRect(x - 0.4, gy + 2, 0.8, 5); c.fillStyle = '#f6efe3'; ell(c, x, gy + 2, 3.4, 1); c.fill(); c.fillStyle = T.trim; poly(c, [x - 5, gy - 5, x + 5, gy - 5, x, gy - 10]); c.fill(); c.fillRect(x - 0.3, gy - 5, 0.6, 7); } }
-    if (E >= 4) { const sx = mid + 4; for (let r = 0; r < 3; r++) for (let k = 0; k < 5; k++) { c.fillStyle = ['#e94f37', '#f4c430', '#2bb39a', '#8b5cf6', '#3d7fd6'][(r + k) % 5]; c.fillRect(sx + k * 2.8, hy0 + 14 + r * 4, 2, 2.4); } c.fillStyle = '#8a6a4a'; for (let r = 0; r < 3; r++) c.fillRect(sx - 0.5, hy0 + 16.6 + r * 4, 15, 0.6); } // boutique
-    if (E >= 5) { c.strokeStyle = '#d9dde0'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(tx0, roof - 5); c.lineTo(tx1, roof - 5); for (let x = tx0; x <= tx1; x += 4) { c.moveTo(x, roof - 5); c.lineTo(x, roof); } c.stroke(); // terrasse panoramique sur le toit
-      for (let k = 0; k < 2; k++) { const x = tx1 - 24 - k * 16; c.fillStyle = k ? '#e94f37' : T.trim; poly(c, [x - 7, roof - 9, x + 7, roof - 9, x, roof - 13]); c.fill(); c.fillStyle = '#59616a'; c.fillRect(x - 0.3, roof - 9, 0.6, 9); } }
-    if (E >= 6) { c.fillStyle = '#2b2f36'; c.fillRect(mid - 24, hy1 - 3, 30, 2.6); c.fillStyle = '#9aa2a8'; c.fillRect(mid - 24, hy1 - 3.4, 30, 0.6); } // tapis à bagages
-    if (E >= 8) { c.fillStyle = 'rgba(201,162,74,.9)'; c.fillRect(tx1 - 30, hy0 + 2, 22, 1.4); c.fillStyle = '#141518'; rr(c, tx1 - 30, hy1 - 6, 14, 4.6, 1.4); c.fill(); c.fillStyle = '#c9a24a'; c.fillRect(tx1 - 30, hy1 - 6, 14, 0.8); } // salon VIP
-    if (E >= 9) { const hx = tx0 + 26, hy = roof - 2; c.fillStyle = '#3c434b'; ell(c, hx, hy, 14, 3.2); c.fill(); c.strokeStyle = '#f2c230'; c.lineWidth = 0.9; ell(c, hx, hy, 11, 2.4); c.stroke(); c.fillStyle = '#f4f2ec'; c.font = '800 5px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(hx, hy); c.scale(1, 0.5); c.fillText('H', 0, 0.4); c.restore(); } // héliport VIP sur le toit
-    if (E >= 11) { for (let k = 0; k < 4; k++) { c.fillStyle = ['#3d7fd6', '#e9b949', '#2bb39a', '#e94f37'][k]; c.fillRect(tx1 - 62 + k * 4, hy0 + 12, 3.4, 10); } } // consigne
-    if (E >= 12) { c.fillStyle = '#ffd166'; circ(c, mid - 34, hy1 - 4, 2.4); c.fill(); c.fillStyle = '#06d6a0'; c.fillRect(mid - 30, hy1 - 6, 4, 6); c.fillStyle = '#ef476f'; circ(c, mid - 38, hy1 - 3, 1.8); c.fill(); } // espace enfants
-    if (E >= 13) { const kx = g.rx1 - 30; c.fillStyle = '#2f5d4e'; c.fillRect(kx, gy - 12, 12, 12); c.fillStyle = '#f6efe3'; c.fillRect(kx + 1, gy - 9, 10, 5); c.fillStyle = T.trim; c.fillRect(kx - 1, gy - 14, 14, 2.4); for (let k = 0; k < 4; k++) { c.fillStyle = ['#e94f37', '#3d7fd6', '#f4c430', '#2bb39a'][k]; c.fillRect(kx + 1.4 + k * 2.4, gy - 8.4, 1.6, 3.6); } } // kiosque presse
-    if (E >= 14) { c.fillStyle = 'rgba(255,220,160,.35)'; c.fillRect(tx0, up + 3, w, hall - up - 6); } // restaurant panoramique (étage éclairé)
-    // marquise / auvent d'entrée, porte tambour vitrée
-    { const dx = g.door; c.fillStyle = 'rgba(40,60,75,.3)'; c.fillRect(dx - 7, hy1 - 16, 14, 16); c.strokeStyle = '#4b5560'; c.lineWidth = 0.7; c.strokeRect(dx - 7, hy1 - 16, 14, 16); c.beginPath(); c.moveTo(dx, hy1 - 16); c.lineTo(dx, hy1); c.stroke();
-      if (E >= 10) { c.fillStyle = 'rgba(190,225,245,.85)'; poly(c, [dx - 22, hall + 4, dx + 22, hall + 4, dx + 26, hall + 12, dx - 26, hall + 12]); c.fill(); c.strokeStyle = '#4b5560'; c.lineWidth = 0.6; c.stroke(); c.beginPath(); for (let x = dx - 20; x <= dx + 20; x += 5) { c.moveTo(x, hall + 4); c.lineTo(x * 1.08 - dx * 0.08, hall + 12); } c.stroke(); } // hall vitré agrandi : verrière
-      else { c.fillStyle = T.trim; poly(c, [dx - 14, hall + 8, dx + 14, hall + 8, dx + 12, hall + 12, dx - 12, hall + 12]); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(dx - 13, hall + 8.4, 26, 0.6); } }
-    // dalle de toiture et toit propre au thème
-    if (s === 'chalet') { poly(c, [tx0 - 6, up + 2, mid, roof - 22, tx1 + 6, up + 2]); c.fillStyle = vgrad(c, roof - 22, up, [T.roof, T.roofE]); c.fill(); // grand toit à deux pans, neige
-      c.fillStyle = '#fbfdff'; poly(c, [tx0 - 6, up + 2, mid, roof - 22, tx1 + 6, up + 2, tx1 + 2, up - 1, mid, roof - 18, tx0 - 2, up - 1]); c.fill(); c.fillStyle = 'rgba(160,190,215,.5)'; poly(c, [tx0 - 2, up - 1, mid, roof - 18, mid, roof - 15, tx0 + 2, up - 2]); c.fill();
-      c.fillStyle = '#5a3c22'; c.fillRect(mid - 1, roof - 22, 2, up - roof + 22); }
-    else if (s === 'dubai') { c.beginPath(); c.moveTo(tx0 - 8, up + 1); c.quadraticCurveTo(mid, roof - 16, tx1 + 8, up + 1); c.lineTo(tx1 + 8, up + 4); c.quadraticCurveTo(mid, roof - 12, tx0 - 8, up + 4); c.closePath(); c.fillStyle = lgrad(c, tx0, 0, tx1, 0, '#f4f6f8', '#b9c3cc'); c.fill(); c.fillStyle = T.trim; c.fillRect(tx0, up, w, 1.2); }
-    else if (s === 'estancia' || s === 'monastery') { poly(c, [tx0 - 5, up + 1, tx0 + 6, roof - 6, tx1 - 6, roof - 6, tx1 + 5, up + 1]); c.fillStyle = vgrad(c, roof - 6, up, [T.roof, T.roofE]); c.fill(); c.fillStyle = 'rgba(0,0,0,.18)'; for (let x = tx0; x < tx1; x += 4) c.fillRect(x, roof - 5, 0.6, up - roof + 5);
-      if (s === 'monastery') { c.fillStyle = T.trim; for (const x of [tx0 + 8, mid, tx1 - 8]) { poly(c, [x - 3, roof - 6, x + 3, roof - 6, x + 1, roof - 13, x - 1, roof - 13]); c.fill(); circ(c, x, roof - 14, 1.6); c.fill(); } } }
-    else { rr(c, tx0 - 4, up - 4, w + 8, 5, 1.4); c.fillStyle = vgrad(c, up - 4, up + 1, [T.roof, T.roofE]); c.fill(); c.fillStyle = T.trim; c.fillRect(tx0 - 4, up - 1.4, w + 8, 1.4); }
-    if (s === 'monastery') { // drapeaux de prières entre la tour et l'aérogare
-      c.strokeStyle = 'rgba(80,60,40,.6)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(tx1 - 4, roof - 6); c.quadraticCurveTo((tx1 + g.tcx) / 2, roof + 6, g.tcx - 8, g.twTop + 14); c.stroke();
-      const PF = ['#2f6db0', '#f4f2ec', '#d3262e', '#3f9f4f', '#f2c230']; for (let k = 0; k < 9; k++) { const u = (k + 0.5) / 9, x = lerp(tx1 - 4, g.tcx - 8, u), y = lerp(roof - 6, g.twTop + 14, u) + Math.sin(u * PI) * 6; c.fillStyle = PF[k % 5]; c.fillRect(x - 1.4, y, 2.8, 3.4); } }
-    // végétation et mobilier propres à la base, devant l'aérogare
-    if (th === 'sea') { palm(c, tx0 + 2, gy + 2, 30, -3); palm(c, g.rx1 - 4, gy + 2, 26, 3); shrub(c, tx0 + 16, gy + 1, 3.4, '#4f8a45', '#e2458f', R); }
-    else if (th === 'city') { palm(c, tx0 + 2, gy + 2, 32, -2); palm(c, g.rx1 - 6, gy + 2, 28, 2); }
-    else if (th === 'mount') { pine(c, tx0 - 2, gy + 2, 30, mix(P.grass, '#1f4f33', 0.55), true); pine(c, g.rx1 - 4, gy + 2, 22, mix(P.grass, '#1f4f33', 0.5), true); }
-    else if (th === 'south') { shrub(c, tx0 + 4, gy + 1, 4, '#8a9645', '#f2c230', R); shrub(c, g.rx1 - 6, gy + 1, 3.4, '#7d8a3c', null, R); c.fillStyle = '#e9edf0'; c.fillRect(g.rx1 - 1, gy - 26, 1, 26); c.fillStyle = '#5c9bd6'; c.fillRect(g.rx1, gy - 26, 9, 2); c.fillStyle = '#fbfaf6'; c.fillRect(g.rx1, gy - 24, 9, 2); c.fillStyle = '#5c9bd6'; c.fillRect(g.rx1, gy - 22, 9, 2); }
-    else if (th === 'peak') { for (const x of [tx0 + 2, g.rx1 - 4]) { c.fillStyle = '#d9a42b'; rr(c, x - 3, gy - 9, 6, 9, 1); c.fill(); c.fillStyle = '#8f2f24'; c.fillRect(x - 3, gy - 6, 6, 1.4); } } // moulins à prières
-    else if (th === 'north') { for (let k = 0; k < 3; k++) { const x = tx0 + 4 + k * 7; c.fillStyle = '#e4572e'; rr(c, x, gy - 9, 6, 9, 1.4); c.fill(); c.fillStyle = '#f2c230'; c.fillRect(x, gy - 5, 6, 1); } } // radeaux de survie
-    // lampadaires du parvis
-    for (const lx of [g.rx1 + 4, Math.round(g.rx1 * 0.3)]) { if (lx > tx0 + 6 && lx < bt.x - 4) retroLamp(c, lx, gy + 1, 22); }
-    // cabine « Niv. » de l'aérogare (corps ; enseigne et prix dessinés par l'interface)
-    kioskBody(c, bt.x, bt.y, bt.w, bt.h, P.accent, th);
-    sunWash(c, 0, g.Y, W, 180, 0.12);
-  });
-}
-// vitrage du hall (devant les voyageurs animés)
-function airGlass(th, g) {
-  const T = TH78[th] || TH78.sea, w = g.tx1 - g.tx0, hy0 = g.hall + 1, hh = g.gy - hy0;
-  return a76('airg' + th + '|' + w + '|' + g.door, w + 2, hh + 2, (c) => {
-    c.translate(1 - g.tx0, 1 - hy0);
-    c.fillStyle = 'rgba(160,210,240,.16)'; c.fillRect(g.tx0, hy0, w, hh);
-    c.fillStyle = 'rgba(255,255,255,.22)'; for (let x0 = g.tx0 + 4; x0 < g.tx1 - 8; x0 += 26) { poly(c, [x0, g.gy, x0 + 6, g.gy, x0 + 18, hy0, x0 + 12, hy0]); c.fill(); }
-    c.fillStyle = T.style === 'chalet' ? '#5a3c22' : T.style === 'monastery' ? T.wall2 : '#4b5560';
-    for (let x = g.tx0; x <= g.tx1 + 0.1; x += w / Math.max(4, Math.round(w / 22))) { if (Math.abs(x - g.door) < 8) continue; c.fillRect(Math.min(g.tx1 - 1.2, x - 0.6), hy0, 1.2, hh); }
-    c.fillRect(g.tx0, hy0 + 10, w, 0.8); c.fillRect(g.tx0, g.gy - 1.2, w, 1.2);
-  });
-}
-// enseigne au nom de la base (lettres sur le toit, éclairées la nuit), inscrite dans labelBoxes
-function airSign(c, g, P, th, nm) {
-  const T = TH78[th] || TH78.sea, s = T.style, top = s === 'chalet' ? g.up - 12 : g.roof - 20, maxW = Math.min(g.tx1 - g.tx0 - 20, 190);
-  const txt = String(nm || '').toUpperCase(); let fs = 10; c.font = '800 ' + fs + 'px ' + FONT; let tw = c.measureText(txt).width;
-  while (tw > maxW && fs > 6) { fs -= 0.5; c.font = '800 ' + fs + 'px ' + FONT; tw = c.measureText(txt).width; }
-  const cx = s === 'chalet' ? Math.round((g.tx0 + g.tx1) / 2) : Math.round((g.tx0 + g.tx1) / 2) + 6, bw = tw + 22, bx = cx - bw / 2, by = top, bh = fs + 6;
-  c.fillStyle = tintCol(s === 'chalet' ? '#3e2717' : s === 'offshore' ? '#2b3a46' : '#1d2433'); rr(c, bx, by, bw, bh, 2); c.fill();
-  c.fillStyle = tintCol(T.trim); c.fillRect(bx, by + bh - 1.4, bw, 1.4);
-  if (s !== 'chalet') { c.fillStyle = tintCol('#59616a'); c.fillRect(bx + 6, by + bh, 1, g.up - by - bh); c.fillRect(bx + bw - 7, by + bh, 1, g.up - by - bh); }
-  const lit = NK > 0.05; c.fillStyle = lit ? '#ffe2a6' : '#f6efe3'; c.textAlign = 'left'; c.textBaseline = 'middle';
-  c.fillText(txt, bx + 17, by + bh / 2 + 0.5);
-  circ(c, bx + 8.5, by + bh / 2, fs * 0.42); c.fillStyle = lit ? '#ffe2a6' : P.accent; c.fill(); c.fillStyle = s === 'chalet' ? '#3e2717' : '#1d2433'; c.font = '800 ' + (fs * 0.6).toFixed(1) + 'px ' + FONT; c.textAlign = 'center'; c.fillText('H', bx + 8.5, by + bh / 2 + 0.4);
-  if (lit) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#ffc870', cx, by + bh / 2, bw * 0.55, 0.22 * NK); c.globalCompositeOperation = 'source-over'; }
-  lbAdd(bx, by, bw, bh, 'enseigne', 1);
-}
-const AIRS = { walk: [] };
-function airDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1) {
-  const g = AIRG.g; if (!g || g.bot + 8 < y0) return;
-  const eqN = accEq(G, S, b), nm = (G.BASES[b.k] && G.BASES[b.k].n) || '';
-  const o = tintOf(airSprite(th, P, g, eqN, nm)); c.drawImage(o.cv, 0, g.Y, o.w, o.h);
-  const T = TH78[th] || TH78.sea, E = Math.min(eqN, 14), hy0 = g.hall + 1, hy1 = g.gy, mid = Math.round((g.tx0 + g.tx1) / 2);
-  airSign(c, g, P, th, nm);
-  // tableau des départs géant (codes des lignes ouvertes) : sur la façade au-dessus de l'entrée
-  { const codes = []; const base = G.BASES[b.k]; for (const r of Lo.rows) if (!r.locked) codes.push(lineCode(base.routes[r.i]));
-    if (codes.length) { const big = E >= 7, rows = big ? 3 : 2, k0 = Math.floor(clock / 3.2) % codes.length, sh = []; for (let r = 0; r < rows; r++) sh.push(codes[(k0 + r) % codes.length]);
-      const A2 = { x: mid - 30, y: hy0 + 2, w: 100, h: 40, btn: { x: mid + 52, y: 0, w: 1, h: 1 } }; const B = accBoard(th, A2, big ? 7 : 0, sh);
-      const bx = big ? mid + 2 : mid + 8, by = hy0 + 12, bw = B.w, bh = B.h;
-      c.fillStyle = tintCol('#59616a'); rr(c, bx - 0.8, by - 0.8, bw + 1.6, bh + 1.6, 1.2); c.fill(); c.fillStyle = '#10161d'; c.fillRect(bx, by, bw, bh);
-      c.drawImage(B.o.cv, bx, by, bw, bh); lbAdd(bx, by, bw, bh, 'departs', 1);
-      if ((clock * 1.3) % 1 < 0.6) { c.fillStyle = '#3fd27a'; c.fillRect(bx + bw - 3, by + bh / rows / 2 - 0.4, 1.6, 1); } } }
-  // voyageurs qui traversent le hall (vers la porte des embarquements, à droite)
-  for (let k = 0; k < 2; k++) { const per = 7 + k * 2.3, u = ((clock + k * 3.1) % per) / per, x = lerp(g.door - 4, g.tx1 - 10, u), pv = paxOf((Math.floor((clock + k * 3.1) / per) * 3 + k * 5) % PAX.length);
-    drawFig(c, pv, 'walk', (clock * 1.6 + k * 0.4) % 1, 8, x, hy1 - 1, PH, 1, 0.8); }
-  if (E >= 6) { const bx0 = mid - 24, bx1 = mid + 6; for (let k = 0; k < 3; k++) { const xx = bx0 + (clock * 6 + k * 10) % (bx1 - bx0); c.fillStyle = tintCol(['#c0392b', '#1d8585', '#e9b949'][k]); c.fillRect(xx, hy1 - 5.6, 3, 2.4); } }
-  if (V77) acc78(c, g, clock); // cheffe de base derrière le comptoir, patron·ne dans le hall
-  { const gl = airGlass(th, g); c.drawImage(tintOf(gl).cv, g.tx0 - 1, hy0 - 1, gl.w, gl.h); }
-  // terrasse panoramique : silhouettes accoudées
-  if (E >= 5) for (let k = 0; k < 3; k++) { const x = g.tx1 - 34 - k * 9; c.fillStyle = tintCol(['#2f6db0', '#de6656', '#2e7a5a'][k]); c.fillRect(x - 1.3, g.roof - 7, 2.6, 5); c.fillStyle = tintCol(SKN[k * 2]); circ(c, x, g.roof - 8.2, 1.3); c.fill(); }
-  // drapeau de la base sur le toit
-  { const mx = g.tx0 + 6, top = g.roof - 20, rf = T.style === 'chalet' ? g.up : g.roof; c.fillStyle = tintCol('#9aa2a8'); c.fillRect(mx - 0.4, top, 0.8, rf - top + 2);
-    const wv = clock * 5; c.fillStyle = tintCol(P.accent); c.beginPath(); c.moveTo(mx + 0.4, top + 0.4);
-    for (let k = 1; k <= 4; k++) c.lineTo(mx + 0.4 + k * 2.4, top + 0.4 + Math.sin(wv - k) * 0.7 * k / 4);
-    for (let k = 4; k >= 0; k--) c.lineTo(mx + 0.4 + k * 2.4, top + 5 + Math.sin(wv - k) * 0.7 * k / 4); c.closePath(); c.fill(); }
-  // appareils garés (statiques, rotor arrêté, pales amarrées) sur l'aire de stationnement
-  if (PADS8.list.length) { if (F81.on) padsDraw81(c, G, S, b, Lo, W, th, clock); else padsDraw8(c, G, S, b, Lo, W, th, clock); } // v8 : 10 plots numérotés, l'appareil de la ligne s'y pose
-  for (let q = 0; q < g.pads.length; q++) { const px = g.pads[q], gy = g.apY + 50 + 4, s = W < 360 ? 0.6 : 0.66, ty = ['l', 't', 'l'][(b.k + q) % 3];
-    const sp = heliSprite(['#f3f4f1', '#1f3a5f', '#c8553d'][(b.k + q) % 3], 1, s, false, false, ty, q ? 'F-HAPT' : 'F-HAER', ROWLIV[(b.k * 2 + q) % ROWLIV.length]);
-    const sh = heliShadow(ty, s, false); c.globalAlpha = 0.5; c.drawImage(sh.cv, px + 4 - sh.ox, gy + 1 - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
-    drawHeli(c, sp, px, gy - 12.5 * s, q ? -1 : 1, 0, false, 0, 0); }
-  // manche à air au bord de l'aire, balise rotative en haut de la tour
-  if (PADS8.list.length && Lo.airport && Lo.airport.strip && W - g.ax > 110) fuelTruck(c, W - 56, g.apY + 46); // v8 : l'aire libérée garde son avitailleur
-  if (!PADS8.list.length || (Lo.airport && Lo.airport.strip)) { const Wd = windRead(G, S, b, Date.now()); sock2(c, W - 10, g.apY + 22, 18, Wd.side, Wd.tense, Wd.fore, Wd.gust, clock, 3.3, ['#ff6a1a', '#ffffff']); }
-  // taxis : arrivent de la gauche, déposent devant l'entrée, repartent (navette électrique sur la plateforme offshore)
-  { const per = 9, ph = (clock + 3) % per, n = Math.floor((clock + 3) / per), xs = g.door - 10, fl = Math.round((g.rdY + g.rdB) / 2) + 3;
-    let tx = -40; if (ph < 1.6) tx = lerp(-34, xs, sstep(ph / 1.6)); else if (ph < 4.4) tx = xs; else if (ph < 6.2) tx = lerp(xs, -34, sstep((ph - 4.4) / 1.8));
-    if (tx > -32) { const to = taxiSpr(th); c.drawImage(tintOf(to).cv, tx - 11, fl - 8, 22, 9); AIRS.tx = tx; AIRS.ty = fl; } else AIRS.tx = -99;
-    const tx2 = ((clock * 22 + 60) % (g.rx1 + 80)) - 40; if (th !== 'north' && Math.abs(tx2 - tx) > 26) { c.save(); c.translate(tx2, fl + 7); c.scale(-1, 1); const to2 = taxiSpr(th === 'city' ? 'sea' : th); c.drawImage(tintOf(to2).cv, -11, -8, 22, 9); c.restore(); AIRS.tx2 = tx2; AIRS.ty2 = fl + 7; } else AIRS.tx2 = -99;
-    if (ph > 1.7 && ph < 5) for (let k = 0; k < 2; k++) { const s2 = (ph - 1.8 - k * 0.5) / 2.2; if (s2 <= 0 || s2 >= 1) continue; const pv = paxOf((n * 3 + k * 5) % PAX.length);
-      drawFig(c, pv, 'walk', (clock * 1.6 + k * 0.4) % 1, 8, lerp(xs + 4, g.door, s2), lerp(g.rdY - 1, hy1 + 0.5, s2), PH, 1, 0.82); } }
-  // piétons sur le parvis (de part et d'autre de l'entrée, jamais devant la cabine)
-  for (let k = 0; k < 3; k++) { const span = Math.max(30, g.bt.x - 10 - g.tx0), per = 10 + k * 3, u = ((clock + k * 4.2) % per) / per, dir = k % 2 ? -1 : 1, x = dir > 0 ? g.tx0 + u * span : g.bt.x - 10 - u * span;
-    drawFig(c, paxOf((k * 7 + 2 + Math.floor((clock + k * 4.2) / per)) % PAX.length), 'walk', (clock * 1.5 + k * 0.3) % 1, 8, x, hy1 + 7 + k * 1.5, PH, dir, 0.86); }
-}
-// cheffe·chef de base derrière le premier comptoir (casque radio), patron·ne dans le hall ; vus à travers la vitre
-function acc78(c, g, clock) {
-  const L = CW.acc7; if (!L.length) return;
-  const cb = cb77Who(), out = cb && SO7.get('cb') && SO7.get('cb').s >= 0.5, hy1 = g.gy;
-  let nx = 0; const xs = [g.tx0 + 14, g.tx0 + 44, g.tx0 + 36];
-  for (let k = 0; k < L.length; k++) {
-    const f = L[k]; let slot;
-    if (f === cb) { if (out) continue; slot = 0; } else if (f.cid === 'boss') slot = 1; else slot = 2;
-    if (nx > 2) break; nx++;
-    const x = xs[slot], fy = slot === 0 ? hy1 - 4 : hy1 - 1.5, sc = 0.8, h = PH * sc, dir = slot === 1 ? -1 : 1;
-    drawFig(c, f, 'idle', (clock / (3.8 + k * 0.4) + k * 0.3) % 1, 4, x, fy, PH, dir, sc);
-    if (slot === 0) { headset7(c, x, fy, h, dir); c.fillStyle = tintCol('#6d4f37'); c.fillRect(g.tx0 + 6, hy1 - 9, 16, 7); c.fillStyle = tintCol('#f6efe3'); c.fillRect(g.tx0 + 5.5, hy1 - 9.8, 17, 1.4); }
-    crewSeen(f, x, fy, sc); nameQ(f, x, g.hall + 2, 2, g.bt.x - 2);
-  }
-}
-// nuit : hall et étage éclairés, vigie, balisage de l'aire, lampadaires, phares des taxis, feu à éclats de la tour
-function airNight(c, W, y0, clock) {
-  const g = AIRG.g, k = NK; if (!g || k <= 0.03 || g.bot < y0) return;
-  c.globalCompositeOperation = LIGHT_OP;
-  const w = g.tx1 - g.tx0;
-  c.fillStyle = 'rgba(255,200,130,' + (0.42 * k).toFixed(3) + ')'; c.fillRect(g.tx0, g.hall + 2, w, g.gy - g.hall - 3);
-  c.fillStyle = 'rgba(255,210,150,' + (0.3 * k).toFixed(3) + ')'; for (let x = g.tx0 + 6; x < g.tx1 - 10; x += 16) c.fillRect(x, g.up + 4, 11, g.hall - g.up - 8);
-  glowAt(c, '#ffc870', (g.tx0 + g.tx1) / 2, g.gy - 8, w * 0.45, 0.35 * k); glowAt(c, '#ffe2b0', g.door, g.gy + 6, 22, 0.35 * k);
-  glowAt(c, '#bff5d8', g.tcx, g.twTop + 20, 18, 0.45 * k); c.fillStyle = 'rgba(190,255,220,' + (0.35 * k).toFixed(3) + ')'; c.fillRect(g.tcx - 14, g.twTop + 13, 28, 14);
-  const on = (clock * 0.8) % 1 < 0.5; glowAt(c, '#ff3b30', g.tcx + 6, g.twTop - 5, 4, (on ? 0.95 : 0.2) * k);
-  { const f = (clock * 0.5) % 1; glowAt(c, f < 0.5 ? '#ffffff' : '#3fd27a', g.tcx - 5, g.twTop + 2, 10, k * (f % 0.5 < 0.12 ? 0.9 : 0.15)); }
-  for (let x = g.apX + 6; x < W - 2; x += 14) { glowAt(c, '#5dff9a', x, g.apY + 1.5, 4, 0.75 * k); glowAt(c, '#5dff9a', x, g.apB - 2, 4, 0.75 * k); }
-  for (const px of g.pads) glowAt(c, '#ffe9c0', px, g.apY + 50, 26, 0.18 * k);
-  c.globalCompositeOperation = 'source-over'; if (F81.on) padsNight81(c, clock); else padsNight8(c, clock); c.globalCompositeOperation = LIGHT_OP;
-  for (const lx of [g.rx1 + 4, Math.round(g.rx1 * 0.3)]) if (lx > g.tx0 + 6 && lx < g.bt.x - 4) { glowAt(c, '#ffd9a0', lx, g.gy - 20, 10, 0.6 * k); glowAt(c, '#ffd9a0', lx, g.gy + 6, 20, 0.22 * k); }
-  if (AIRS.tx > -30) { glowAt(c, '#fff4d6', AIRS.tx + 11, AIRS.ty - 3, 6, 0.8 * k); glowAt(c, '#ff3b30', AIRS.tx - 11, AIRS.ty - 3, 3, 0.7 * k); }
-  if (AIRS.tx2 > -30) { glowAt(c, '#fff4d6', AIRS.tx2 - 11, AIRS.ty2 - 3, 6, 0.8 * k); }
-  c.globalCompositeOperation = 'source-over';
-}
-/* ===================== v8.0 : un hélico par ligne, de l'épave à la légende, équipements, plots de l'aéroport =====================
-   Lu dans le moteur (tous facultatifs, avec repli) : G.heliStage(S, bk, i) -> {st} (repli : niveau de la ligne, seuils 10/25/50/100/200/400/800),
-   G.heliItems(S, bk, i) -> [{id, name, have}] (repli : aucun), airport.pads[k] = {i, x, y, r} (repli : 10 plots calculés à droite de la tour),
-   G.mxState(...)[i].away (repli : visite en cours). FX : 'stage' {bk, i, st}, 'item' {bk, i, id}, 'ferry' {bk, i, from, to}.
-   L'état s'applique au modèle choisi (flotte, occasions) : il change la peinture, la tôle, les vitrages, les feux et la fumée, jamais la silhouette du modèle. */
-const ST8N = ['Épave', 'Rafistolé', 'Révisé', 'Repeint', 'Confort', 'Prestige', 'Élite', 'Légendaire'], ST8L = [0, 10, 25, 50, 100, 200, 400, 800];
-const IT8 = [['paint', /peint|paint/], ['cuir', /cuir|leather|seat|si[eè]ge/], ['tint', /teint|tint/], ['led', /\bled/], ['spot', /projec|spot|search/], ['float', /flott|float/],
-  ['hook', /croch|hook|cargo/], ['winch', /treuil|winch|hoist/], ['glass', /glass|cockpit/], ['fair', /car[eé]n|fair/], ['cam', /cam[eé]ra|camera|gyro/], ['sig', /signat/]];
-const STG = { on: 0, st: 3, it: 0, bd: '' };
-const S8 = { bk: -1, f: new Int32Array(10).fill(-99), st: new Int8Array(10).fill(-1), it: new Uint16Array(10), seen: new Int8Array(10).fill(-1), seenIt: new Int32Array(10).fill(-1),
-  rl: new Float64Array(10).fill(-1), mdl: [], mx: new Int8Array(10).fill(-1), t0: 0 };
-const TR8 = []; for (let k = 0; k < 10; k++) TR8.push({ on: 0, t0: 0, from: 0, to: 0, it0: 0 });
-const FY8 = []; for (let k = 0; k < 10; k++) FY8.push({ on: 0, t0: 0, kind: '', old: null, dur: 0 });
-const PS8 = []; for (let k = 0; k < 10; k++) PS8.push({ at: 'line', kind: '', f: 0, mx: 0, eng: 0, old: null });
-const IFX8 = new Float32Array(10).fill(-99), TRL8 = []; for (let k = 0; k < 10; k++) TRL8.push([]);
-const ID8 = { paint: 0, leather: 1, tint: 2, led: 3, search: 4, floats: 5, hook: 6, winch: 7, glass: 8, fair: 9, cam: 10, sign: 11 };
-function itBit(e) { if (e && ID8[e.id] != null) return 1 << ID8[e.id]; if (typeof e === 'string' && ID8[e] != null) return 1 << ID8[e]; const s = (String(e && e.id || '') + ' ' + String(e && (e.name || e.n) || '')).toLowerCase(); for (let k = 0; k < IT8.length; k++) if (IT8[k][1].test(s)) return 1 << k; return 0; }
-function st8Of(L) { let s = 0; for (let k = 1; k < 8; k++) if (L >= ST8L[k]) s = k; return s; }
-// état et équipements de la ligne i (lus toutes les ~20 images, mis en cache)
-function st8Read(G, S, b, i) {
-  if (S8.bk !== b.k) { S8.bk = b.k; S8.f.fill(-99); S8.seen.fill(-1); S8.seenIt.fill(-1); S8.rl.fill(-1); S8.mx.fill(-1); S8.mdl.length = 0; for (const t of TR8) t.on = 0; for (const f of FY8) f.on = 0; S8.t0 = nowClock; }
-  if (FRN - S8.f[i] < 20 && FRN >= S8.f[i]) return;
-  S8.f[i] = FRN;
-  if (F81.on) { const H = F81.line[i]; S8.st[i] = H ? H.st : 0; S8.it[i] = H ? H.it : 0; return; } // v8.1 : l'appareil affecté à la ligne
-  let st = -1; const h = gcall(G, 'heliStage', S, b.k, i);
-  if (h && typeof h === 'object' && isFinite(+h.st)) st = clamp(Math.floor(+h.st), 0, 7); else if (typeof h === 'number' && isFinite(h)) st = clamp(Math.floor(h), 0, 7);
-  if (st < 0) st = st8Of(+b.rl[i] || 0);
-  let it = 0; const L = gcall(G, 'heliItems', S, b.k, i);
-  if (Array.isArray(L)) for (const e of L) if (e && e.have) it |= itBit(e);
-  S8.st[i] = st; S8.it[i] = it;
-}
-// livrée et finition propres à l'état (L0 : livrée de la ligne normalisée, col : couleur de la ligne)
-const LV8 = new Map();
-function liv8(st, L0, col) {
-  const a0 = L0 ? L0.a : col, b0 = L0 ? L0.b : '#fbf6ea', c0 = L0 ? L0.c : '#1d2433', k = st + '|' + a0 + b0 + c0 + (L0 ? L0.pat : '');
-  let v = LV8.get(k); if (v) return v;
-  const deep = lum(a0) > 0.7 ? (lum(b0) < 0.6 ? b0 : c0) : a0; // la couleur franche de la livrée
-  if (st === 0) v = { id: 'st0', pat: 'solid', a: mix(mix(a0, '#8a7d6c', 0.72), '#5e4a38', 0.18), b: '#74685a', c: '#5b4f43' };
-  else if (st === 1) v = { id: 'st1', pat: 'solid', a: mix(a0, '#a29b90', 0.5), b: mix(b0, '#a29b90', 0.45), c: '#6e675e' };
-  else if (st === 2) v = { id: 'st2', pat: 'solid', a: '#a7acae', b: '#b9bdbf', c: '#8f9497' };
-  else if (st === 3) v = { id: 'st3', pat: 'solid', a: deep, b: shade(deep, -0.12), c: shade(deep, -0.3) }; // livrée simple neuve : une seule couleur franche
-  else if (st === 4) v = L0 ? Object.assign({}, L0) : { id: 'st4', pat: 'band', a: col, b: '#fbf6ea', c: '#1d2433' }; // la livrée complète de la compagnie
-  else if (st === 5) v = { id: 'st5', pat: 'split', a: deep, b: '#2a2f36', c: '#d9b45a' }; // deux tons : couleur de la ligne sur anthracite, filet or
-  else if (st === 6) v = { id: 'st6', pat: 'swoosh', a: '#f4f2ee', b: deep, c: '#cbb27a' };
-  else v = { id: 'st7', pat: 'swoosh', a: '#f6efdc', b: '#c99a2e', c: '#7a5410' };
-  v.key = '|V' + st + v.a + v.b + v.c + v.pat; LV8.set(k, v); return v;
-}
-const TIER8 = [0, 0, 0, 0, 1, 2, 3, 3];
-// rouille : tache irrégulière (cœur brun sombre, auréole orangée)
-function rust8(c, x, y, r) {
-  const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(84,38,14,.95)'); g.addColorStop(0.45, 'rgba(150,72,26,.8)'); g.addColorStop(1, 'rgba(170,90,40,0)');
-  c.fillStyle = g; c.beginPath(); c.ellipse(x, y, r, r * 0.75, 0.4, 0, TAU); c.fill();
-}
-function tape8(c, x, y, w, h, a, col) { sv(c); c.translate(x, y); c.rotate(a); c.fillStyle = col || '#c9cdd0'; c.fillRect(-w / 2, -h / 2, w, h); c.strokeStyle = 'rgba(60,64,68,.55)'; c.lineWidth = 0.3; c.strokeRect(-w / 2, -h / 2, w, h); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(-w / 2, -h / 2, w, h * 0.3); rs(c); }
-// habillage de l'état et des équipements, posé sur le fuselage dessiné (coordonnées locales du type, nez vers la droite)
-function stageDress(c, g, st, it, spin) {
-  const R = rng(st * 31 + 7), dr = g.door, cw = g.cowl, w0 = g.win && g.win[0];
-  const skidY = 13, cx0 = g.cross ? g.cross[0] : -5, cx1 = g.cross ? g.cross[1] : 9;
-  if (st === 0) {
-    const fresh = it & 1;
-    sv(c); g.body(c); c.clip();
-    c.fillStyle = vgrad(c, -14, 10, ['rgba(70,50,30,.25)', 'rgba(80,52,26,.35)', 'rgba(46,28,12,.7)']); c.fillRect(-40, -20, 80, 40);
-    if (!fresh) for (let k = 0; k < 11; k++) rust8(c, -15 + R() * 34, -11 + R() * 20, 1.8 + R() * 3.4);
-    c.strokeStyle = 'rgba(110,52,18,.65)'; c.lineWidth = 0.7; c.beginPath(); for (let k = 0; k < 8; k++) { const x = -13 + R() * 30, y = -8 + R() * 6; c.moveTo(x, y); c.lineTo(x + 0.4, y + 5 + R() * 7); } c.stroke();
-    c.strokeStyle = 'rgba(20,14,10,.55)'; c.lineWidth = 0.5; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(-10 + R() * 24, -6 + R() * 12, 1.6 + R(), 0.3, 2.6); c.stroke(); } // bosses
-    rs(c);
-    // porte dépareillée (vert armée délavé) retenue par du fil de fer
-    if (dr) { rr(c, dr[0], dr[1], dr[2], dr[3], 1.2); c.fillStyle = 'rgba(96,112,72,.93)'; c.fill(); c.strokeStyle = 'rgba(30,34,20,.7)'; c.lineWidth = 0.5; c.stroke();
-      rust8(c, dr[0] + dr[2] * 0.7, dr[1] + dr[3] * 0.75, 2.2);
-      c.strokeStyle = '#c9ccd0'; c.lineWidth = 0.45; c.beginPath(); const wx = dr[0] + dr[2], wy = dr[1] + dr[3] * 0.45; c.moveTo(wx - 1.5, wy - 1.5); for (let k = 0; k < 4; k++) c.lineTo(wx + (k & 1 ? 1.6 : -1.6), wy - 1 + k * 0.9); c.stroke(); }
-    // hublot condamné : contreplaqué et ruban
-    if (w0) { rr(c, w0[0], w0[1], w0[2], w0[3], w0[4]); c.fillStyle = '#b48a52'; c.fill(); c.strokeStyle = 'rgba(70,46,20,.7)'; c.lineWidth = 0.35; c.stroke();
-      c.strokeStyle = 'rgba(90,60,30,.5)'; c.beginPath(); for (let k = 1; k < 3; k++) { c.moveTo(w0[0], w0[1] + w0[3] * k / 3); c.lineTo(w0[0] + w0[2], w0[1] + w0[3] * k / 3 + 0.4); } c.stroke();
-      tape8(c, w0[0] + w0[2] / 2, w0[1] + w0[3] / 2, w0[2] * 1.25, 1.1, 0.7, '#9fa4a8'); tape8(c, w0[0] + w0[2] / 2, w0[1] + w0[3] / 2, w0[2] * 1.25, 1.1, -0.7, '#9fa4a8'); }
-    // capot en apprêt rouge oxyde, une tôle bleue rapportée sur la poutre
-    if (cw) { rr(c, cw[0], cw[1], cw[2], cw[3], 1.6); c.fillStyle = '#9a4a30'; c.fill(); rust8(c, cw[0] + cw[2] * 0.3, cw[1] + cw[3] * 0.5, 2.4); }
-    if (g.boom) { const b = g.boom; sv(c); poly(c, b); c.clip(); c.fillStyle = 'rgba(70,50,30,.4)'; c.fillRect(b[2] - 1, b[1] - 3, b[0] - b[2] + 2, 16);
-      c.fillStyle = '#7d98ab'; const x0 = lerp(b[2], b[0], 0.35); c.fillRect(x0, b[1] - 3, 5.5, 16); c.strokeStyle = 'rgba(20,20,20,.5)'; c.lineWidth = 0.3; c.strokeRect(x0, b[1] - 3, 5.5, 16);
-      if (!fresh) { rust8(c, lerp(b[2], b[0], 0.15), (b[3] + b[5]) / 2, 2.2); rust8(c, lerp(b[2], b[0], 0.75), (b[1] + b[7]) / 2, 2.6); } rs(c); }
-    if (g.fin) { sv(c); poly(c, g.fin); c.clip(); rust8(c, g.fin[2] + 1.5, g.fin[3] + 2, 2.6); rs(c); }
-    // pare-brise fendu
-    if (g.ws) { sv(c); g.ws(c); c.clip(); c.fillStyle = 'rgba(120,110,90,.35)'; c.fillRect(-5, -14, 30, 16); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 0.3; c.beginPath(); c.moveTo(8, -9); c.lineTo(10, -6); c.lineTo(9.4, -3); c.moveTo(10, -6); c.lineTo(12.6, -5); rs(c); c.stroke(); }
-    if (g.gear === 's') { c.strokeStyle = '#7a4522'; c.lineWidth = 1; c.beginPath(); c.moveTo(-15, 13); c.lineTo(8, 13); c.stroke(); c.fillStyle = '#3b2a1e'; c.fillRect(1, 12.2, 3, 1.6); }
-  } else if (st === 1) {
-    sv(c); g.body(c); c.clip(); c.fillStyle = 'rgba(90,80,64,.16)'; c.fillRect(-40, -20, 80, 40);
-    for (let k = 0; k < 4; k++) rust8(c, -12 + R() * 28, -2 + R() * 9, 1.1 + R() * 1.2);
-    rs(c);
-    if (dr) { rr(c, dr[0], dr[1], dr[2], dr[3], 1.2); c.fillStyle = 'rgba(160,166,168,.95)'; c.fill(); c.strokeStyle = 'rgba(40,44,48,.5)'; c.lineWidth = 0.4; c.stroke(); }
-    tape8(c, -9 + R() * 3, -3, 6, 2.4, 0.2, '#cfd3d6'); tape8(c, 8, 4.5, 5, 2.2, -0.35, '#cfd3d6'); tape8(c, 2, -9.5, 4.2, 2, 0.1, '#cfd3d6');
-    if (g.boom) { const b = g.boom; tape8(c, lerp(b[2], b[0], 0.5), (b[1] + b[7]) / 2, 5, 2.6, 0.05, '#cfd3d6'); }
-    if (w0) { c.strokeStyle = 'rgba(210,214,216,.95)'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(w0[0], w0[1]); c.lineTo(w0[0] + w0[2], w0[1] + w0[3]); c.stroke(); }
-    if (cw) { rr(c, cw[0] + cw[2] * 0.45, cw[1], cw[2] * 0.55, cw[3], 1.4); c.fillStyle = '#b4532f'; c.fill(); }
-  } else if (st === 2) {
-    sv(c); g.body(c); c.clip(); c.fillStyle = 'rgba(160,165,168,.28)'; c.fillRect(-40, -20, 80, 40); // apprêt mat
-    for (const p of [[-8, -2, 3], [6, 3, 2.6], [12, -4, 2]]) { circ(c, p[0], p[1], p[2]); c.fillStyle = '#c9cdcf'; c.fill(); c.fillStyle = '#6c7378'; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; c.fillRect(p[0] + Math.cos(a) * (p[2] - 0.5) - 0.2, p[1] + Math.sin(a) * (p[2] - 0.5) - 0.2, 0.4, 0.4); } }
-    rs(c);
-    if (cw) { rr(c, cw[0], cw[1], cw[2], cw[3], 1.6); c.fillStyle = 'rgba(190,196,200,.6)'; c.fill(); }
-    // flamme « remove before flight » au tube de Pitot
-    c.fillStyle = '#d3262e'; c.beginPath(); c.moveTo(15, 2.5); c.lineTo(17.2, 6.2); c.lineTo(15.8, 6.6); c.lineTo(14, 3); c.closePath(); c.fill();
-  } else if (st === 4) {
-    if (g.gear === 's') { c.fillStyle = lgrad(c, 0, 10, 0, 12, '#ffffff', '#8d969d'); rr(c, cx0 - 3.4, 10.2, 5, 1.3, 0.5); c.fill(); c.fillStyle = 'rgba(255,255,255,.95)'; c.fillRect(cx0 - 3, 10.3, 4, 0.35); } // marchepied chromé
-  } else if (st >= 5) {
-    if (cw) { // carénage moteur peint, filet doré
-      c.beginPath(); c.moveTo(cw[0] - 2, cw[1] + cw[3] + 0.6); c.bezierCurveTo(cw[0] - 1, cw[1] - 1.6, cw[0] + cw[2] + 1, cw[1] - 2, cw[0] + cw[2] + 4, cw[1] + cw[3] + 0.6); c.closePath();
-      c.fillStyle = vgrad(c, cw[1] - 2, cw[1] + cw[3], st === 7 ? ['#fff8e6', '#e9dcc0', '#b9a47a'] : st === 6 ? ['#ffffff', '#e6e8ec', '#a9b0b8'] : ['#ffffff', '#e8e4dc', '#a8a296']); c.fill();
-      c.strokeStyle = st === 7 ? '#c99a2e' : '#d9b45a'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(cw[0] - 1, cw[1] + cw[3] - 0.3); c.lineTo(cw[0] + cw[2] + 3, cw[1] + cw[3] - 0.3); c.stroke();
-      if (st >= 6) { // bimoteur moderne : deux entrées d'air, deux tuyères
-        c.fillStyle = '#20262b'; rr(c, cw[0] + cw[2] - 4, cw[1] + 0.2, 2.6, 1.6, 0.5); c.fill(); rr(c, cw[0] + cw[2] - 8, cw[1] + 0.4, 2.6, 1.5, 0.5); c.fill();
-        ell(c, g.ex + 3.4, g.ey + 0.4, 1.2, 1.4); c.fillStyle = '#3a3532'; c.fill(); ell(c, g.ex + 3.2, g.ey + 0.4, 0.6, 0.9); c.fillStyle = '#0e0d0c'; c.fill(); }
-    }
-    // feux LED de série : barrette blanche sous le nez, feu de queue
-    c.fillStyle = '#eaf6ff'; rr(c, 12, 6.6, 3.4, 0.8, 0.4); c.fill();
-    if (st >= 6) { sv(c); g.body(c); c.clip(); c.globalCompositeOperation = 'source-atop'; // peinture nacrée : reflets rose et bleu
-      const pg = c.createLinearGradient(-16, -12, 18, 10); pg.addColorStop(0, 'rgba(255,190,220,.22)'); pg.addColorStop(0.45, 'rgba(255,255,255,0)'); pg.addColorStop(0.7, 'rgba(150,210,255,.25)'); pg.addColorStop(1, 'rgba(255,230,180,.2)');
-      c.fillStyle = pg; c.fillRect(-40, -20, 80, 40); rs(c);
-      ell(c, 3, -8.8, 13, 1.2); c.fillStyle = 'rgba(255,255,255,.75)'; c.fill(); ell(c, 4, 1.5, 10, 0.6); c.fillStyle = 'rgba(255,255,255,.45)'; c.fill(); }
-    if (st === 7) { // or et ivoire : patins dorés, cadres de vitrage dorés, étoile sur la dérive
-      if (g.gear === 's') { c.strokeStyle = '#d8a920'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(-15, 13); c.lineTo(15, 13); c.quadraticCurveTo(19, 13, 20, 9.6); c.stroke(); c.strokeStyle = '#fff0a8'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(-14, 12.6); c.lineTo(15, 12.6); c.stroke(); }
-      if (g.win) for (const wv of g.win) { rr(c, wv[0], wv[1], wv[2], wv[3], wv[4]); c.strokeStyle = '#e2b84a'; c.lineWidth = 0.6; c.stroke(); }
-      if (g.ws) { g.ws(c); c.strokeStyle = '#e2b84a'; c.lineWidth = 0.6; c.stroke(); }
-      if (g.fin) { const fx = (g.fin[0] + g.fin[2] + g.fin[4] + g.fin[6]) / 4, fy = (g.fin[1] + g.fin[3] + g.fin[5] + g.fin[7]) / 4; c.fillStyle = '#ffd84d'; star8(c, fx, fy - 1, 2.4); }
-    }
-  }
-  // ---------- équipements ----------
-  if (it & 1 && st >= 3) { sv(c); g.body(c); c.clip(); ell(c, 1, -6.2, 12, 0.9); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill(); ell(c, 6, 5.4, 9, 0.5); c.fillStyle = 'rgba(255,255,255,.4)'; c.fill(); rs(c); } // vernis brillant
-  if (it & 1 && st < 3) { sv(c); g.body(c); c.clip(); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(-40, -20, 80, 40); ell(c, 1, -6.2, 12, 0.9); c.fillStyle = 'rgba(255,255,255,.5)'; c.fill(); rs(c); }
-  if (it & 2 && g.win) for (const wv of g.win) { sv(c); rr(c, wv[0], wv[1], wv[2], wv[3], wv[4]); c.clip(); c.fillStyle = '#9a5a2a'; for (let x = wv[0] + 0.6; x < wv[0] + wv[2] - 1; x += 2.6) { rr(c, x, wv[1] + wv[3] * 0.38, 1.9, wv[3] * 0.7, 0.7); c.fill(); } c.fillStyle = '#c98a4e'; for (let x = wv[0] + 0.6; x < wv[0] + wv[2] - 1; x += 2.6) c.fillRect(x + 0.3, wv[1] + wv[3] * 0.42, 0.5, wv[3] * 0.4); rs(c); } // sièges cuir
-  if ((it & 4 || st === 4) && !(st === 0 && !(it & 4))) { const tint = it & 4 ? 'rgba(14,12,10,.78)' : 'rgba(92,58,22,.62)'; // vitres teintées (fumé) ; état Confort : vitrage solaire bleuté
-    const cover = fn => { sv(c); fn(); c.clip(); c.fillStyle = tint; c.fillRect(-40, -20, 80, 40); c.fillStyle = 'rgba(255,255,255,.4)'; c.beginPath(); c.moveTo(-30, -14); c.lineTo(-27, -14); c.lineTo(-33, 4); c.lineTo(-36, 4); c.fill(); rs(c); };
-    if (g.ws) cover(() => g.ws(c)); if (g.win) for (const wv of g.win) { if (st === 0 && wv === w0) continue; cover(() => rr(c, wv[0], wv[1], wv[2], wv[3], wv[4])); } }
-  if (it & 256 && g.ws) { sv(c); g.ws(c); c.clip(); c.fillStyle = '#0d1a24'; c.fillRect(8, -3.6, 8, 3); c.fillStyle = '#39e0c8'; c.fillRect(8.6, -3.2, 2.4, 1.8); c.fillStyle = '#5fb4ff'; c.fillRect(11.4, -3.2, 2.4, 1.8); c.fillStyle = '#ffcf5a'; c.fillRect(14.2, -3.2, 1.4, 1.8); rs(c); } // glass cockpit
-  if (it & 8) { c.fillStyle = '#e8fbff'; for (let x = -10; x < 14; x += 3) { circ(c, x, 8.4, 0.45); c.fill(); } c.fillStyle = '#8fd8ff'; rr(c, 12.4, 5.6, 3, 0.7, 0.3); c.fill(); } // feux LED
-  if (it & 16) { c.fillStyle = '#3a4248'; rr(c, 7, 8.3, 4.2, 2.2, 0.8); c.fill(); c.fillStyle = '#fffbe0'; circ(c, 11.4, 9.4, 1.2); c.fill(); c.strokeStyle = '#1b2025'; c.lineWidth = 0.35; c.stroke(); } // projecteur de recherche
-  if (it & 32 && g.gear === 's') { rr(c, -14, 10.6, 30, 2.1, 1); c.fillStyle = vgrad(c, 10.6, 12.7, ['#f6e27a', '#d9b62c', '#9e8220']); c.fill(); c.fillStyle = '#d3262e'; rr(c, -9, 10.2, 2.6, 1.4, 0.5); c.fill(); c.strokeStyle = 'rgba(60,50,10,.5)'; c.lineWidth = 0.3; c.beginPath(); for (let x = -10; x < 14; x += 5) { c.moveTo(x, 10.7); c.lineTo(x, 12.6); } c.stroke(); } // flotteurs repliés
-  if (it & 64) { c.strokeStyle = '#3a4248'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-1, 8.4); c.lineTo(-1, 10.4); c.stroke(); c.fillStyle = '#f2c230'; rr(c, -2.6, 10, 3.2, 1.8, 0.5); c.fill(); c.strokeStyle = '#1b2025'; c.lineWidth = 0.5; c.beginPath(); c.arc(-1, 12.4, 0.9, 0, PI); c.stroke(); } // crochet de charge
-  if (it & 128) { c.fillStyle = '#4a535a'; rr(c, -6, -13.8, 9.5, 2.2, 0.8); c.fill(); c.fillStyle = '#ff6a1a'; c.fillRect(-6, -13, 9.5, 0.6); c.fillStyle = '#2b3238'; c.fillRect(2.6, -12.6, 2.6, 1.2); c.strokeStyle = '#2b3238'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(4.6, -11.4); c.lineTo(4.6, -9.2); c.stroke(); c.fillStyle = '#ffb300'; c.fillRect(4, -9.4, 1.2, 1); } // treuil
-  if (it & 512) { if (g.gear === 's') { c.fillStyle = vgrad(c, 7, 13, ['#e8eaec', '#9aa3aa']); for (const x of [cx0, cx1]) { c.beginPath(); c.moveTo(x - 1.6, 7.6); c.quadraticCurveTo(x + 0.4, 9, x - 0.2, 13); c.lineTo(x - 2.6, 13); c.quadraticCurveTo(x - 2.6, 9.5, x - 1.6, 7.6); c.fill(); } rr(c, 14, 11.4, 6.4, 2.2, 1.1); c.fill(); }
-    else if (g.wh) for (const wv of g.wh) { ell(c, wv[0], wv[1] - 0.4, wv[2] * 1.6, wv[2] * 1.05); c.fillStyle = vgrad(c, wv[1] - wv[2], wv[1] + wv[2], ['#f2f4f5', '#9aa3aa']); c.fill(); } } // carénages
-  if (it & 1024) { c.strokeStyle = '#3a4248'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(14.4, 6.6); c.lineTo(15, 8); c.stroke(); circ(c, 15.4, 10, 2.4); c.fillStyle = lgrad(c, 13, 8, 18, 12, '#f4f6f8', '#7d878f'); c.fill(); circ(c, 16.8, 10, 1.1); c.fillStyle = '#16202a'; c.fill(); c.fillStyle = 'rgba(140,200,255,.9)'; circ(c, 17.1, 9.7, 0.35); c.fill(); } // caméra
-  if (it & 2048) { c.strokeStyle = '#d8a920'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-28, -3); c.bezierCurveTo(-12, -1, 0, 7, 17, 0); c.stroke(); c.strokeStyle = '#fff0a8'; c.lineWidth = 0.25; c.stroke(); // livrée signature : filet doré et étoile de dérive
-    if (g.fin) { const fx = (g.fin[0] + g.fin[2] + g.fin[4] + g.fin[6]) / 4, fy = (g.fin[1] + g.fin[3] + g.fin[5] + g.fin[7]) / 4; c.fillStyle = '#ffd84d'; star8(c, fx, fy + 1.2, 1.8); } }
-}
-// sprite de la ligne pour un état donné (st, it) : passe par le cache des sprites (clé étendue)
-function spr8(col, s, spin, ty, reg, liv, st, it, store, bd) {
-  const o0 = STG.on, s0 = STG.st, i0 = STG.it, b0 = STG.bd; STG.on = 1; STG.st = st; STG.it = it; STG.bd = typeof bd === 'string' ? bd : '';
-  const L = liv8(st, livOf(liv) || null, col);
-  const o = heliSprite(col, TIER8[st], s, false, spin, ty, reg, L, store);
-  STG.on = o0; STG.st = s0; STG.it = i0; STG.bd = b0; return o;
-}
-// effets vivants de l'état autour de l'appareil (coordonnées monde)
-function star8(c, x, y, r) { star(c, x, y, r, r * 0.45, 0); c.fill(); }
-const P8 = { x: 0, y: 0 };
-function lp8(sp, x, y, dir, tilt, lx, ly) { const th = dir < 0 ? -tilt : tilt, ca = Math.cos(th), sa = Math.sin(th), s = sp.s; P8.x = x + (lx * s * dir) * ca - ly * s * sa; P8.y = y + (lx * s * dir) * sa + ly * s * ca; return P8; }
-function run8(c, sp, x, y, dir, tilt, air, spin, st, it, clock, seed, i) {
-  const g = sp.g, s = sp.s; if (!g) return;
-  if (st <= 1 && (spin || st === 0)) { // fumée : noire et grasse pour l'épave, grise pour le rafistolé
-    const n = st === 0 ? (spin ? 7 : 2) : 3, P = lp8(sp, x, y, dir, tilt, g.ex - 1, g.ey), ex = P.x, ey = P.y;
-    for (let q = 0; q < n; q++) { const ph = ((clock * (spin ? 0.9 : 0.35)) + q / n + seed * 0.17) % 1, r = (1.6 + ph * (st === 0 ? 7 : 4.5)) * Math.max(0.6, s);
-      c.globalAlpha = (st === 0 ? 0.62 : 0.32) * (1 - ph) * (spin ? 1 : 0.6); c.fillStyle = st === 0 ? (q & 1 ? '#1d1a18' : '#2c2724') : '#8b8784';
-      circ(c, ex - dir * ph * (air ? 26 : 10) * s + Math.sin(clock * 3 + q) * 1.5, ey - ph * (air ? 6 : 16) * s, r); c.fill(); }
-    c.globalAlpha = 1;
-    if (st === 0 && spin && (clock * 2.3 + seed) % 1 < 0.08) { const P2 = lp8(sp, x, y, dir, tilt, g.ex + 2, g.ey + 1); c.fillStyle = '#ffb347'; circ(c, P2.x, P2.y, 0.9 * s + 0.5); c.fill(); } // raté d'allumage
-  }
-  if ((st >= 5 || it & 8) && (clock * 1.6 + seed * 0.3) % 1 < 0.5) { // feux LED (blanc froid, nets)
-    const P = lp8(sp, x, y, dir, tilt, 14, 7); glowAt(c, '#cfefff', P.x, P.y, 4 + 3 * NK, 0.75); }
-  if (it & 16 && air && NK > 0.15) { const P = lp8(sp, x, y, dir, tilt, 11, 9.4); c.globalCompositeOperation = LIGHT_OP; const gr = c.createLinearGradient(P.x, P.y, P.x + dir * 18, P.y + 40); gr.addColorStop(0, 'rgba(255,248,210,' + (0.45 * NK).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,248,210,0)'); c.fillStyle = gr; poly(c, [P.x, P.y, P.x + dir * 4, P.y + 44, P.x + dir * 30, P.y + 40]); c.fill(); c.globalCompositeOperation = 'source-over'; }
-  if (st === 7) { // halo doré au posé, traînée de lumière en vol, paillettes
-    if (!air) { const gy = y + 13 * s; c.globalCompositeOperation = LIGHT_OP; const k = 0.55 + 0.15 * Math.sin(clock * 2.2 + seed); const gr = c.createRadialGradient(x + 2 * s, gy, 0, x + 2 * s, gy, 30 * s); gr.addColorStop(0, 'rgba(255,214,110,' + (0.55 * k).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(255,200,90,0)'); c.fillStyle = gr; ell(c, x + 2 * s, gy, 30 * s, 8 * s); c.fill(); c.globalCompositeOperation = 'source-over'; }
-    const T = TRL8[i & 15] || (TRL8[i & 15] = []);
-    if (air) { const P = lp8(sp, x, y, dir, tilt, g.boom ? g.boom[2] + 3 : -26, -3); T.push(P.x, P.y, clock); }
-    while (T.length && clock - T[2] > 0.7) T.splice(0, 3);
-    if (T.length >= 6) { c.lineCap = 'round'; for (let q = 3; q < T.length; q += 3) { const a = 1 - (clock - T[q + 2]) / 0.7; if (a <= 0) continue; c.strokeStyle = 'rgba(255,220,130,' + (0.5 * a).toFixed(3) + ')'; c.lineWidth = 2.2 * a * s + 0.4; c.beginPath(); c.moveTo(T[q - 3], T[q - 2]); c.lineTo(T[q], T[q + 1]); c.stroke(); } }
-    for (let q = 0; q < 3; q++) { const ph = (clock * 0.7 + q / 3 + seed * 0.11) % 1; if (ph > 0.25) continue; const P = lp8(sp, x, y, dir, tilt, -12 + q * 11, -10 + q * 5); c.fillStyle = 'rgba(255,240,190,' + (1 - ph * 4).toFixed(3) + ')'; star8(c, P.x, P.y, 1.6 + 1.4 * (1 - ph * 4)); }
-  }
-  if (st >= 6 && !tilt) { const u = ((clock + seed * 0.7) % (st === 7 ? 3.2 : 4.4)) / 1.1; if (u < 1) mxSweep(c, sp, x, y - 0 * s, dir, u, st === 7 ? 0.9 : 0.7); } // reflet qui balaie la carrosserie
-}
-// ---------- plots de l'aéroport ----------
-const PADS8 = { k: '', list: [] };
-function pads8(Lo, W) {
-  const a = Lo && Lo.airport, g = AIRG.g; if (!a || !g) { PADS8.list = []; return PADS8.list; }
-  if (Array.isArray(a.pads) && a.pads.length) {
-    const k = 'e' + a.pads.map(p => p && (p.x | 0) + ',' + (p.y | 0) + ',' + (p.r | 0)).join(';'); if (k === PADS8.k) return PADS8.list;
-    PADS8.k = k; PADS8.list = a.pads.map((p, q) => p && isFinite(+p.x) && isFinite(+p.y) ? { i: isFinite(+p.i) ? +p.i : q, x: +p.x, y: +p.y, r: +p.r > 4 ? +p.r : 14, eng: 1 } : null).filter(Boolean); return PADS8.list;
-  }
-  const k = 'f' + W + '|' + g.Y + '|' + g.bot + '|' + g.ax; if (k === PADS8.k) return PADS8.list;
-  // repli : 2 colonnes de 5, à droite de la tour, sous la bande du ciel (≥ 8 px sous « Bases »)
-  const x0 = g.ax + 34, x1 = W - 4, y0 = Math.max(g.Y + 6, 90), y1 = g.bot - 3, nc = 2, nr = 5, cw = (x1 - x0) / nc, ch = (y1 - y0) / nr, r = Math.max(9, Math.min(cw * 0.5 - 3, ch * 0.5 - 1, 20)), L = [];
-  for (let q = 0; q < 10; q++) { const cx = q % nc, cy = Math.floor(q / nc); L.push({ i: q, x: Math.round(x0 + cw * (cx + 0.5)), y: Math.round(y0 + ch * (cy + 0.5)), r }); }
-  PADS8.k = k; PADS8.list = L; return L;
-}
-function padOf8(i) { const L = PADS8.list; for (let q = 0; q < L.length; q++) if (L[q].i === i) return L[q]; return null; }
-// calque statique des plots (béton, cercle, numéro peint)
-function padLayer8(th, W, L, T, onStrip) {
-  if (!L.length) return null;
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of L) { x0 = Math.min(x0, p.x - p.r - 6); y0 = Math.min(y0, p.y - p.r * 0.55 - 6); x1 = Math.max(x1, p.x + p.r + 6); y1 = Math.max(y1, p.y + p.r * 0.55 + 6); }
-  x0 = Math.max(0, Math.floor(x0)); x1 = Math.min(W, Math.ceil(x1)); y0 = Math.floor(y0); y1 = Math.ceil(y1);
-  const o = a76('pad8|' + (onStrip ? 's' : '') + th + '|' + W + '|' + L.map(p => p.x + ',' + p.y + ',' + p.r).join(';'), x1 - x0, y1 - y0, (c) => {
-    c.translate(-x0, -y0);
-    const ap = (T && T.apron) || '#b9b3a8';
-    if (!onStrip) { c.fillStyle = 'rgba(30,22,40,.16)'; rr(c, x0 + 1, y0 + 2, x1 - x0, y1 - y0, 5); c.fill();
-    c.fillStyle = vgrad(c, y0, y1, [shade(ap, 0.1), ap, shade(ap, -0.1)]); rr(c, x0, y0, x1 - x0, y1 - y0, 5); c.fill();
-    texture(c, 0.1, () => c.rect(x0, y0, x1 - x0, y1 - y0), x0, y0, x1 - x0, y1 - y0);
-    c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 0.6; c.beginPath(); for (let y = y0 + 10; y < y1; y += 14) { c.moveTo(x0, y); c.lineTo(x1, y); } c.stroke(); }
-    for (const p of L) {
-      const rx = p.r + 2, ry = (p.r + 2) * 0.52;
-      ell(c, p.x, p.y, rx, ry); c.fillStyle = 'rgba(40,44,50,.22)'; c.fill();
-      ell(c, p.x, p.y, rx, ry); c.strokeStyle = th === 'north' ? '#f2c230' : '#f4f2ec'; c.lineWidth = 1.4; c.stroke();
-      ell(c, p.x, p.y, rx - 2.2, ry - 1.2); c.strokeStyle = '#f2c230'; c.lineWidth = 0.6; c.stroke();
-      c.fillStyle = '#2b3036'; for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; circ(c, p.x + Math.cos(a) * (rx + 1.6), p.y + Math.sin(a) * (ry + 1), 0.8); c.fill(); }
-    }
-  });
-  o.x0 = x0; o.y0 = y0; return o;
-}
-// numéro du plot (peint au sol, aplati) : 1–10
-function padNum8(c, p, col, a) { c.globalAlpha = a; c.fillStyle = col; c.font = '800 ' + Math.round(clamp(p.r * 0.95, 9, 16)) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; sv(c); c.translate(p.x, p.y + 0.5); c.scale(1, 0.62); c.fillText(String(p.i + 1), 0, 0); rs(c); c.globalAlpha = 1; }
-function pscale8(p) { return Math.round(clamp(p.r / 26, 0.34, 0.62) * 100) / 100; }
-const PPK8 = [];
-// bande des plots (airport.strip du moteur) : béton, joints, ligne de roulage, bord vers la 1re ligne
-function stripLayer8(th, W, st, T) {
-  return a76('strip8|' + th + '|' + W + '|' + st.y + '|' + st.h, W, st.h, (c) => {
-    const ap = (T && T.apron) || '#b9b3a8', h = st.h;
-    if (th === 'north') { c.fillStyle = '#4b555e'; c.fillRect(0, 0, W, h); c.fillStyle = 'rgba(20,26,32,.3)'; for (let x = 0; x < W; x += 4) c.fillRect(x, 0, 0.6, h); }
-    else { c.fillStyle = vgrad(c, 0, h, [shade(ap, 0.06), ap, shade(ap, -0.1)]); c.fillRect(0, 0, W, h); texture(c, 0.12, () => c.rect(0, 0, W, h), 0, 0, W, h); }
-    c.fillStyle = 'rgba(30,22,40,.2)'; c.fillRect(0, 0, W, 3); c.fillStyle = 'rgba(255,255,255,.08)'; for (let x = 18; x < W; x += 36) c.fillRect(x, 0, 0.6, h); c.fillRect(0, h * 0.5, W, 0.6);
-    c.fillStyle = '#f2c230'; c.fillRect(0, h * 0.5 - 0.8, W, 1.4); // ligne de roulage jaune entre les deux rangées
-    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, h - 4, W, 4); c.fillStyle = shade(ap, -0.25); c.fillRect(0, h - 1.5, W, 1.5);
-    c.fillStyle = '#2b3036'; for (let x = 8; x < W; x += 22) { circ(c, x, 4.5, 1.1); c.fill(); circ(c, x + 11, h - 6, 1.1); c.fill(); }
-  });
-}
-function padsDraw8(c, G, S, b, Lo, W, th, clock) {
-  const L = PADS8.list; if (!L.length) return;
-  const T = TH78[th] || TH78.sea, a = Lo.airport, bt = a && a.acc && a.acc.btn, strip = a && a.strip && okR(a.strip) ? a.strip : null;
-  if (strip) { const sl = stripLayer8(th, W, strip, T); c.drawImage(tintOf(sl).cv, 0, strip.y, sl.w, sl.h); }
-  const lay = padLayer8(th, W, L, T, !!strip); if (lay) c.drawImage(tintOf(lay).cv, lay.x0, lay.y0, lay.w, lay.h);
-  sv(c); c.beginPath(); c.rect(0, 0, W, 4000); if (bt && okR(bt)) c.rect(bt.x - 3, 0, bt.w + 6, bt.y + bt.h + 3); c.clip('evenodd'); // rien sur la cabine de l'aérogare
-  for (const p of L) {
-    const i = p.i, open = !!(b.rl && b.rl[i] > 0), Q = PS8[i];
-    padNum8(c, p, open ? '#ffffff' : 'rgba(255,255,255,.6)', open ? 0.95 : 0.75);
-    if (!open) { c.fillStyle = '#ff6a1a'; for (const ox of [-p.r * 0.85, p.r * 0.85]) { poly(c, [p.x + ox - 2, p.y + 2, p.x + ox + 2, p.y + 2, p.x + ox, p.y - 4]); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(p.x + ox - 0.9, p.y - 1.4, 1.8, 0.8); c.fillStyle = '#ff6a1a'; } }
-    let occ = 0, swap = 0;
-    if (open && Q.at === 'apt') occ = 1;
-    else if (open && Q.at === 'ferry' && Q.kind === 'swap' && Q.f >= 0.42 && Q.f < 0.58) { occ = 1; swap = (Q.f - 0.42) / 0.16; }
-    if (occ) {
-      const RM = rowModel(G, S, b, i), lv = RM.liv || livForRow(G, S, b, i), M = swap && swap < 0.5 && Q.old ? Q.old : { ty: RM.ty, k: RM.k, reg: RM.reg, liv: lv };
-      st8Read(G, S, b, i);
-      const sp = spr8(HELI_COL[i], Math.round(pscale8(p) * M.k * 100) / 100, false, M.ty, M.reg, M.liv, S8.st[i], S8.it[i]);
-      const gy = p.y + 2, sh = heliShadow(sp.ty || M.ty, sp.s, false); c.globalAlpha = 0.5; c.drawImage(sh.cv, p.x + 3 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
-      if (Q.mx && !swap) mxScene(c, sp, p.x, gy, -1, MX.kind[i] || '', clock, i * 7, 1);
-      else { drawHeli(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, false, clock, i); run8(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, 0, false, S8.st[i], S8.it[i], clock, i, i);
-        if (swap) { const k = 1 - Math.abs(swap - 0.5) * 2; c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#fff4d0', p.x, gy - 6, 22 * k + 2, 0.9 * k); c.globalCompositeOperation = 'source-over'; } }
-    }
-    const P0 = PPK8[i] || (PPK8[i] = { kind: 'pad', id: '', i, bk: 0 }); P0.bk = b.k; P0.i = i;
-    pkAdd(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2, P0);
-  }
-  rs(c);
-}
-function padsNight8(c, clock) {
-  const L = PADS8.list, k = NK; if (!L.length || k <= 0.03) return;
-  c.globalCompositeOperation = LIGHT_OP;
-  for (const p of L) { const on = lastB8 && lastB8.rl && lastB8.rl[p.i] > 0; for (let q = 0; q < 6; q++) { const a = q / 6 * TAU; glowAt(c, on ? '#5d9bff' : '#ffb347', p.x + Math.cos(a) * (p.r + 1.6), p.y + Math.sin(a) * (p.r * 0.5 + 1), 3.2, (on ? 0.8 : 0.45) * k); } glowAt(c, '#ffe9c0', p.x, p.y, p.r * 1.4, 0.12 * k); }
-  c.globalCompositeOperation = 'source-over';
-}
-let lastB8 = null;
-// ---------- suivi des changements : état (séquence « waouh »), équipements, visite (aller-retour à l'aéroport), modèle (échange), ouverture ----------
-function watch8(G, S, b, Lo, clock) {
-  lastB8 = b;
-  const warm = clock - S8.t0 > 1.2;
-  for (const row of Lo.rows) {
-    const i = row.i; if (i >= 10) continue;
-    st8Read(G, S, b, i);
-    const open = b.rl[i] > 0, st = S8.st[i], it = S8.it[i];
-    // état
-    if (S8.seen[i] >= 0 && open && st !== S8.seen[i]) { if (warm && st > S8.seen[i]) startTr8(i, S8.seen[i], st, S8.seenIt[i] < 0 ? it : S8.seenIt[i], clock, row); else TR8[i].on = 0; }
-    S8.seen[i] = open ? st : -1;
-    if (S8.seenIt[i] >= 0 && it !== S8.seenIt[i] && warm && (it & ~S8.seenIt[i])) IFX8[i] = clock;
-    S8.seenIt[i] = it;
-    // visite (moteur v8 : away ; sinon visite en cours)
-    let mx = MX.on[i] ? 1 : 0; const ms = MXS8[i]; if (ms && typeof ms.away === 'boolean') mx = ms.away ? 1 : 0;
-    if (!open) mx = 0;
-    if (S8.mx[i] >= 0 && mx !== S8.mx[i] && warm && !ENG8) { const f = FY8[i]; f.on = 1; f.t0 = clock; f.kind = mx ? 'out' : 'in'; f.dur = mx ? 3.4 : 4.4; f.old = null; }
-    S8.mx[i] = mx;
-    // modèle de la ligne
-    const RM = rowModel(G, S, b, i), m = S8.mdl[i], cur = RM.id + '|' + RM.ty;
-    if (m && open && m.key !== cur && warm && !mx) { const f = FY8[i]; f.old = { ty: m.ty, k: m.k, reg: m.reg, liv: m.liv, t: clock }; if (!ENG8) { f.on = 1; f.t0 = clock; f.kind = 'swap'; f.dur = 7.2; } }
-    S8.mdl[i] = { key: cur, ty: RM.ty, k: RM.k, reg: RM.reg, liv: RM.liv || livForRow(G, S, b, i) };
-    // ouverture : l'appareil part du plot de l'aéroport
-    if (S8.rl[i] === 0 && open && warm && !ENG8) { const f = FY8[i]; f.on = 1; f.t0 = clock; f.kind = 'in'; f.dur = 4.6; f.old = null; }
-    S8.rl[i] = open ? 1 : 0;
-    if (FY8[i].on && since(FY8[i].t0) > FY8[i].dur) FY8[i].on = 0;
-    if (TR8[i].on && since(TR8[i].t0) > 2.9) TR8[i].on = 0;
-    // position de l'appareil : moteur (padState) sinon repli local
-    const Q = PS8[i], E = ENG8 ? ENG8[i] : null; Q.eng = E ? 1 : 0; Q.old = FY8[i].old && clock - FY8[i].old.t < 12 ? FY8[i].old : null;
-    if (E) { Q.at = E.at === 'apt' || E.at === 'ferry' || E.at === 'none' ? E.at : 'line'; Q.mx = E.mx ? 1 : 0; Q.f = E.ferry ? clamp(+E.ferry.f || 0, 0, 1) : 0;
-      Q.kind = E.ferry ? (E.ferry.why === 'model' ? 'swap' : E.ferry.from === 'line' ? 'out' : 'in') : ''; if (E.ferry && E.ferry.why === 'mx') Q.mx = 1; if (!open) Q.at = 'none'; }
-    else { const f = FY8[i]; Q.at = !open ? 'none' : f.on ? 'ferry' : S8.mx[i] === 1 ? 'apt' : 'line'; Q.kind = f.on ? f.kind : ''; Q.f = f.on ? clamp(since(f.t0) / f.dur, 0, 1) : 0; Q.mx = S8.mx[i] === 1 ? 1 : 0; }
-  }
-}
-let ENG8 = null;
-function eng8Read(G, S, b) { const r = gcall(G, 'padState', S, b.k); ENG8 = Array.isArray(r) && r.length >= 10 ? r : null; }
-const MXS8 = [];
-function mxs8Read(G, S, b) { MXS8.length = 0; const r = gcall(G, 'mxState', S, b); if (Array.isArray(r)) for (let k = 0; k < 10; k++) MXS8.push(r[k] || null); }
-function fx8(e, clock) {
-  if (!e || e.bk != null && lastB8 && +e.bk !== lastB8.k) return;
-  const i = +e.i; if (!(i >= 0 && i < 10)) return;
-  if (e.type === 'stage') { const to = clamp(+e.st | 0, 0, 7); if (!TR8[i].on && S8.seen[i] >= 0 && to > S8.seen[i]) { const row = lastLo && lastLo.rows[i]; startTr8(i, S8.seen[i], to, S8.it[i], clock, row); S8.seen[i] = to; S8.st[i] = to; S8.f[i] = FRN; } }
-  else if (e.type === 'item') IFX8[i] = clock;
-  else if (e.type === 'ferry' && !ENG8 && !FY8[i].on) { const f = FY8[i]; f.on = 1; f.t0 = clock; f.kind = e.from === 'line' ? 'out' : 'in'; f.dur = f.kind === 'out' ? 3.4 : 4.4; f.old = null; }
-}
-function startTr8(i, from, to, it0, clock, row) {
-  const t = TR8[i]; t.on = 1; t.t0 = clock; t.from = from; t.to = to; t.it0 = it0;
-  if (!SNAP && row && row.y + RH > lastSY && row.y < lastSY + lastH) { try { const A = window.HTAudio; if (A && typeof A.cue === 'function') A.cue(to >= 7 ? 'rankup' : 'livery'); } catch (_) { /* rien */ } }
-}
-// séquence de transformation (2,8 s) sur l'aire de la ligne : bâche, étincelles, révélation, reflet, confettis dorés
-function trDraw8(c, row, i, sOld, sNew, x, y, clock) {
-  const t = TR8[i], u = since(t.t0), s = sNew.s, top = y - 20 * s, bot = y + 13 * s, l = x - 32 * s, r = x + 24 * s;
-  const tarp = (a, lift, rot) => { sv(c); c.globalAlpha = a; c.translate(x - 4 * s, top + 6 * s - lift); c.rotate(rot);
-    c.beginPath(); c.moveTo(-30 * s, 20 * s); c.bezierCurveTo(-28 * s, -4 * s, -10 * s, -18 * s, 4 * s, -17 * s); c.bezierCurveTo(18 * s, -16 * s, 30 * s, -2 * s, 30 * s, 20 * s); c.closePath();
-    c.fillStyle = vgrad(c, -18 * s, 20 * s, ['#3f6d8f', '#2d5574', '#1d3a52']); c.fill(); c.strokeStyle = 'rgba(10,20,30,.5)'; c.lineWidth = 0.6; c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 0.6; c.beginPath(); for (let k = -2; k <= 2; k++) { c.moveTo(k * 9 * s, -15 * s); c.quadraticCurveTo(k * 11 * s, 2 * s, k * 12 * s, 20 * s); } c.stroke();
-    c.fillStyle = '#f2c230'; for (const ox of [-26, 26]) { circ(c, ox * s, 18 * s, 1.1); c.fill(); } rs(c); c.globalAlpha = 1; };
-  if (u < 0.45) { drawHeli(c, sOld, x, y, 1, 0, false, clock, i); const k = sstep(u / 0.45); tarp(k, (1 - k) * 40, (1 - k) * 0.3); }
-  else if (u < 1.35) { tarp(1, Math.sin(u * 40) * 0.6, Math.sin(u * 23) * 0.02); // étincelles de chantier sous la bâche
-    for (let q = 0; q < 6; q++) { const ph = (u * 3 + q / 6) % 1, sx = lerp(l + 6, r - 4, ((q * 37) % 10) / 10), sy = bot - 2; c.strokeStyle = 'rgba(255,' + (200 + q * 8) + ',120,' + (1 - ph).toFixed(3) + ')'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + (q & 1 ? 1 : -1) * ph * 9, sy - ph * 10 + ph * ph * 8); c.stroke(); } }
-  else { const v = u - 1.35;
-    drawHeli(c, sNew, x, y, 1, 0, false, clock, i);
-    if (v < 1.2) mxSweep(c, sNew, x, y, 1, v / 1.2, 1);
-    if (v < 0.6) tarp(1 - v / 0.6, v * 90, v * 1.4);
-    if (v < 0.35) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, t.to >= 6 ? '#ffe7a0' : '#ffffff', x, y - 2, 40 * s, 1 - v / 0.35); c.globalCompositeOperation = 'source-over'; }
-    if (t.to >= 5 && v < 1.4) { sv(c); c.globalAlpha = 0.5 * (1 - v / 1.4); c.translate(x, y - 2); c.rotate(clock * 0.6); c.fillStyle = '#ffe8a8'; for (let k = 0; k < 10; k++) { c.rotate(TAU / 10); poly(c, [0, -2, 46 * s, -4, 46 * s, 4, 0, 2]); c.fill(); } rs(c); }
-    for (let q = 0; q < 16; q++) { const fall = v * (24 + (q % 5) * 6), cx = x + ((q * 53) % 60 - 30) * s + Math.sin(clock * 5 + q) * 3, cy = top - 8 + fall; if (cy > bot + 6) continue;
-      c.fillStyle = ['#ffd84d', '#f5c518', '#fff2b0', '#e9b949'][q & 3]; sv(c); c.translate(cx, cy); c.rotate(clock * 6 + q); c.fillRect(-1.2, -0.6, 2.4, 1.2); rs(c); }
-    if (v < 0.1 && !t.txt) { t.txt = 1; text(x + 4, row.y + 46, ST8N[t.to], t.to >= 6 ? '#ffd84d' : '#ffffff', true, 30); }
-  }
-  if (u < 0.2) t.txt = 0;
-}
-// vol de transfert aéroport <-> aire de départ de la ligne (au-dessus des lignes, sous l'interface)
-function ferryDraw8(c, G, S, b, Lo, clock) {
-  for (let i = 0; i < 10; i++) {
-    const Q = PS8[i]; if (Q.at !== 'ferry') continue;
-    const row = Lo.rows[i], p = padOf8(i); if (!row || !p || row.locked) continue;
-    let leg, k, old = 0; const f = Q.f;
-    if (Q.kind === 'out') { leg = -1; k = f; }
-    else if (Q.kind === 'swap') { if (f < 0.42) { leg = -1; k = f / 0.42; old = 1; } else if (f < 0.58) continue; else { leg = 1; k = (f - 0.58) / 0.42; } }
-    else { leg = 1; k = f; }
-    const RM = rowModel(G, S, b, i), sc0 = Math.round((0.86 + i * 0.035) * (lastW < 360 ? 0.86 : 1) * 100) / 100;
-    const mk0 = old && Q.old ? Q.old : { ty: RM.ty, k: RM.k, reg: RM.reg, liv: RM.liv || livForRow(G, S, b, i) };
-    const sL = Math.round(sc0 * mk0.k * 100) / 100, sA = Math.round(pscale8(p) * mk0.k * 100) / 100;
-    // trajectoire (sens aller : plot -> ligne) ; décollage vers la droite et le bas, virage, finale sur l'aire de la ligne
-    const w = leg > 0 ? k : 1 - k, P = path8(w, p.x, p.y + 2, row.padX, row.padY, lastW), sNow = lerp(sA, sL, sstep(w)), sQ = Math.round(sNow * 20) / 20;
-    st8Read(G, S, b, i);
-    const sp = spr8(HELI_COL[i], sQ, true, mk0.ty, mk0.reg, mk0.liv, S8.st[i], S8.it[i]);
-    let dir = P.vx >= 0 ? 1 : -1; if (leg < 0) dir = -dir;
-    const air = P.alt > 1 ? 1 : 0, tilt = air ? clamp(Math.abs(P.vx) * 0.0006, 0, 0.16) : 0, gy = P.gy, hy = gy - 12.5 * sQ - P.alt;
-    const sh = heliShadow(mk0.ty, sQ, true); c.globalAlpha = 0.35 * clamp(1 - P.alt / 120, 0.2, 1); c.drawImage(sh.cv, P.x + 4 + P.alt * 0.4 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
-    ROTOV = null; RPMV = 1; drawHeli(c, sp, P.x, hy, dir, tilt + 0.0001, true, clock, i * 3);
-    run8(c, sp, P.x, hy, dir, tilt, air, true, S8.st[i], S8.it[i], clock, i * 3, i);
-    if (P.alt < 8) downwash(c, P.x, gy + 2, 0.7 * (1 - P.alt / 8), 1, 18 * sQ + 6, clock * 30, clock, i, mbMode(curTh), shade('#b0a080', 0.2), 3);
-    const P0 = FLK[i] || (FLK[i] = { kind: 'flying', id: '', i, bk: 0 }); P0.bk = b.k; P0.i = i; // pas de pick « flying » pendant un transfert (suivi impossible)
-  }
-}
-// w : 0 au plot de l'aéroport, 1 posé sur l'aire de la ligne. Renvoie position au sol (x, gy), altitude, vitesse horizontale
-const PT8 = { x: 0, gy: 0, alt: 0, vx: 0 };
-function path8(w, ax, ay, lx, ly, W) {
-  const up = 0.14, dn = 0.84, cr = 46;
-  if (w <= up) { const v = sstep(w / up); PT8.x = ax + v * 4; PT8.gy = ay; PT8.alt = v * cr * 0.55; PT8.vx = 20; return PT8; }
-  if (w >= dn) { const v = sstep((w - dn) / (1 - dn)); PT8.x = lx; PT8.gy = ly; PT8.alt = (1 - v) * cr * 0.6; PT8.vx = -10; return PT8; }
-  const t = (w - up) / (dn - up), e = sstep(t);
-  // courbe de Bézier : vers la droite et le bas, puis grand virage vers l'aire de la ligne
-  const x0 = ax + 4, y0 = ay, x3 = lx, y3 = ly, x1 = Math.min(W - 14, ax + 50), y1 = ay + 70, x2 = Math.min(W - 30, Math.max(lx + 150, ax)), y2 = ly - 30;
-  const m = 1 - e; PT8.x = m * m * m * x0 + 3 * m * m * e * x1 + 3 * m * e * e * x2 + e * e * e * x3; PT8.gy = m * m * m * y0 + 3 * m * m * e * y1 + 3 * m * e * e * y2 + e * e * e * y3;
-  const dx = 3 * m * m * (x1 - x0) + 6 * m * e * (x2 - x1) + 3 * e * e * (x3 - x2); PT8.vx = dx; PT8.alt = cr * (0.55 + 0.45 * Math.sin(PI * t)) - (1 - Math.sin(PI * t)) * 0 ; PT8.alt = t > 0.85 ? lerp(cr, cr * 0.6, (t - 0.85) / 0.15) : t < 0.15 ? lerp(cr * 0.55, cr, t / 0.15) : cr; return PT8;
-}
-// l'aire de la ligne est vide : appareil en visite à l'aéroport ou en transfert
-function away8(i) { return PS8[i].at === 'apt' || PS8[i].at === 'ferry'; }
-// aperçu d'un état pour l'UI (feuille « Hangar de la ligne ») : HTR.stagePreview(canvas, {st, items:[ids]|masque, model, bk, i, t})
-function stagePreview(cv, o) {
-  if (!cv || !cv.getContext) return false; o = o || {};
-  if (o.id != null && F81.byId.has(String(o.id))) { const H = F81.byId.get(String(o.id)); o = Object.assign({ st: H.st, items: H.it, model: H.model || H.ty, reg: H.reg.split('\n')[0], nick: H.nick || '', badges: H.bd || '', i: H.ci }, o); } // v8.1 : aperçu d'un hélico de la flotte
-  const c = cv.getContext('2d'), W = cv.width, H = cv.height; if (!c || W < 4 || H < 4) return false;
-  const d0 = DPR; depth = 0;
-  try {
-    const st = clamp(+o.st | 0, 0, 7); let it = 0; if (Array.isArray(o.items)) for (const e of o.items) it |= typeof e === 'string' ? itBit({ id: e, name: e }) : itBit(e); else it = +o.items | 0;
-    const G = window.HTG, S = lastS; let ty = geoOf(o.model) || 'l', liv = null, kk = 1;
-    if (o.model && MODEL[o.model]) kk = MODEL[o.model].k;
-    if (G && S && o.bk != null && o.i != null && !o.model) { const b = S.bases && S.bases[o.bk]; if (b) { const RM = rowModel(G, S, b, +o.i); ty = RM.ty; liv = RM.liv || livForRow(G, S, b, +o.i); kk = RM.k; } }
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
-    const gk = o.grow === false ? 1 : grow82(st); if (o.grow !== false) ty = growTy82(ty, st); // v8.2 : états 5–7 plus grands
-    const bx0 = (HT[ty] && HT[ty].box) ? HT[ty].box[2] : 64, nk = typeof o.nick === 'string' ? o.nick.trim().slice(0, 18) : '', bd = bd82(o.badges);
-    const s = Math.max(0.4, Math.min(Math.min(W / 78, (H * 0.8) / 42) * gk / kk, W * 0.94 / (bx0 * kk))), x = W / 2 + 4 * s, fy = H * 0.86, y = fy - 13 * s; DPR = 1;
-    if (prevSpr.size > 64) prevSpr.clear();
-    const sp = spr8(HELI_COL[(+o.i || 0) % 10], Math.round(s * 100) / 100, false, ty, (o.reg || 'F-HLEG'), liv, st, it, prevSpr, bd); // surnom : écrit à l'échelle de l'écran (ci-dessous)
-    c.fillStyle = 'rgba(4,10,18,.35)'; ell(c, x + 2 * s, fy + 0.5 * s, 22 * s, 2.6 * s); c.fill();
-    const tt = o.t != null ? +o.t : performance.now() / 1000;
-    if (st === 7) { const gr = c.createRadialGradient(x, fy, 0, x, fy, 34 * s); gr.addColorStop(0, 'rgba(255,214,110,.55)'); gr.addColorStop(1, 'rgba(255,214,110,0)'); c.fillStyle = gr; ell(c, x, fy, 34 * s, 9 * s); c.fill(); }
-    drawHeli(c, sp, x, y, 1, 0, false, tt, 0);
-    run8(c, sp, x, y, 1, 0, 0, st <= 1, st, it, tt, 0, 9);
-    if (nk) nickTag82(c, sp, x, y, 1, nk, Math.max(7, Math.min(11, 2.6 * s)), null); // surnom lisible sur la dérive
-  } catch (e) { if (!errLogged) { errLogged = true; console.error('HTR.stagePreview', e); } }
-  DPR = d0; while (depth > 0) { try { c.restore(); } catch (_) { /* rien */ } depth--; }
-  return true;
-}
-
-/* ===================== v8.1 : la flotte — chaque hélico a son état, ses équipements, son plot d'attache ; on le met sur la ligne qu'on veut =====================
-   Lu dans le moteur (tous facultatifs) : G.fleetList(S, bk) -> [{id, model, lvl, items, reg, name, p?, line?}], G.heliOn(S, bk, i) -> hélico | null,
-   G.padState(S, bk) -> v8.1 : 10 entrées PAR PLOT {p, id|null, at:'apt'|'line', line, ferry:{from, to, f, ...}|null, mx}.
-   Sans fleetList : mode v8.0 inchangé (un hélico par ligne, plot i = ligne i).
-   Position d'un hélico : 'A' (son plot d'attache) ou 'L'+i (aire de départ de la ligne i). Un changement de position (affectation, échange,
-   retour au parking, visite) est animé (~5 s) : aéroport -> ligne, ligne -> aéroport, ligne -> ligne (deux appareils qui se croisent). */
-const F81 = { on: 0, bk: -1, t0: 0, list: [], byId: new Map(), line: new Array(10).fill(null), lid: new Array(10).fill(''), padE: new Array(10).fill(null), padH: new Array(10).fill(null),
-  loc: new Map(), seen: new Set(), anim: new Map(), buy: new Map(), fx: new Map(), lineEmpty: new Uint8Array(10), lineBusy: new Uint8Array(10), LP: [] };
-for (let k = 0; k < 10; k++) F81.LP.push({ on: 0, x: 0, y: 0, s: 1, air: 0 });
-const SEL81 = { id: null, t0: 0 };
-function fin81(v, d) { v = +v; return isFinite(v) ? v : d; }
-function stOfLvl81(G, L) { const T = G && G.CFG && Array.isArray(G.CFG.stages80) ? G.CFG.stages80 : null; let s = 0;
-  if (T && T.length) { for (const e of T) if (e && L >= +e.lvl && isFinite(+e.st)) s = Math.max(s, +e.st | 0); return clamp(s, 0, 7); } return st8Of(L); }
-function itemsMask81(L) { let it = 0; if (Array.isArray(L)) for (const e of L) { if (e && typeof e === 'object' && e.have === false) continue; it |= itBit(e); } else if (isFinite(+L)) it = +L | 0; return it; }
-// lecture de la flotte (chaque image ; calcul léger)
-function fl81Read(G, S, b, Lo, clock) {
-  const fl = AIRM && PADS8.list.length ? gcall(G, 'fleetList', S, b.k) : undefined;
-  if (!Array.isArray(fl)) { if (F81.on) { F81.on = 0; F81.bk = -1; } return; }
-  if (F81.bk !== b.k || !F81.on) { F81.bk = b.k; F81.t0 = clock; F81.loc.clear(); F81.anim.clear(); F81.seen.clear(); F81.buy.clear(); F81.fx.clear(); F81.lid.fill(''); }
-  F81.on = 1; const warm = clock - F81.t0 > 1.2;
-  // plots v8.1 (par plot) si le moteur les donne
-  const ps = gcall(G, 'padState', S, b.k); let v81 = Array.isArray(ps) && ps.length >= 10 && ps.some(e => e && typeof e === 'object' && ('id' in e || 'p' in e));
-  F81.padE.fill(null); F81.padH.fill(null);
-  const pOf = new Map();
-  if (v81) for (let q = 0; q < ps.length; q++) { const e = ps[q]; if (!e || typeof e !== 'object') continue; const p = clamp(fin81(e.p, q) | 0, 0, 9); F81.padE[p] = e; if (e.id != null && e.id !== '') pOf.set(String(e.id), p); }
-  // hélicos
-  F81.list.length = 0; F81.byId.clear(); const used = new Set();
-  for (let q = 0; q < fl.length; q++) { const h = fl[q]; if (!h || typeof h !== 'object' || h.id == null) continue;
-    const id = String(h.id); let p = pOf.has(id) ? pOf.get(id) : isFinite(+h.p) ? +h.p | 0 : isFinite(+h.pad) ? +h.pad | 0 : -1;
-    if (p < 0 || p > 9 || used.has(p)) { p = -1; for (let k = 0; k < 10; k++) if (!used.has(k) && !(F81.padE[k] && F81.padE[k].id != null && String(F81.padE[k].id) !== id)) { p = k; break; } }
-    if (p < 0) continue; used.add(p);
-    const lvl = Math.max(0, fin81(h.lvl != null ? h.lvl : h.L, 1)), st = h.st != null && isFinite(+h.st) ? clamp(+h.st | 0, 0, 7) : h.stage && typeof h.stage === 'object' && isFinite(+h.stage.st) ? clamp(+h.stage.st | 0, 0, 7) : stOfLvl81(G, lvl);
-    const md = String(h.model || h.shape || ''), ty = geoOf(md) || geoOf(h.shape) || heliType(curTh, p), k = MODEL[md] ? MODEL[md].k : RSCALE[md] || RSCALE[h.shape] || 1;
-    const rg0 = typeof h.reg === 'string' ? h.reg : '', nm = typeof h.nick === 'string' ? h.nick : typeof h.name === 'string' && h.name !== rg0 && !/^F-H/.test(h.name) ? h.name : '';
-    const H = { id, p, ci: p, lvl, st, it: itemsMask81(h.items), model: md, ty, k, reg: (typeof h.reg === 'string' && h.reg ? h.reg.slice(0, 8) : regOf(curTh, p)) + (nm ? '\n' + nm.slice(0, 18) : ''),
-      liv: livOf(h.livObj || h.liv) || ROWLIV[p % ROWLIV.length], line: -1, e: F81.padE[p], nick: nm ? nm.slice(0, 18) : '', raw: h, bd: '' };
-    F81.list.push(H); F81.byId.set(id, H); F81.padH[p] = H;
-  }
-  // affectations : heliOn(i) > champ line de l'hélico > plot (at 'line')
-  const open = (i) => !!(b.rl && b.rl[i] > 0);
-  for (let i = 0; i < 10; i++) { F81.line[i] = null; if (!open(i)) continue;
-    const r = gcall(G, 'heliOn', S, b.k, i); let H = null;
-    if (r && typeof r === 'object' && r.id != null) H = F81.byId.get(String(r.id)) || null; else if (typeof r === 'string') H = F81.byId.get(r) || null;
-    if (r === undefined) for (const h of F81.list) { const L = h.e && h.e.line != null ? +h.e.line : NaN; const fl0 = fl.find(x => x && String(x.id) === h.id); const L2 = fl0 && typeof fl0.at === 'number' ? fl0.at : fl0 && typeof fl0.line === 'number' ? fl0.line : NaN; if (L2 === i || (isNaN(L2) && L === i && h.e && h.e.at === 'line')) { H = h; break; } }
-    if (H && H.line < 0) { H.line = i; F81.line[i] = H; } }
-  // position et transferts
-  for (const H of F81.list) {
-    const e = H.e; let loc = H.line >= 0 ? 'L' + H.line : 'A', f = -1, dur = 5;
-    if (e) { const fy = e.ferry && typeof e.ferry === 'object' ? e.ferry : null;
-      const eL = isFinite(+e.line) && +e.line >= 0 && +e.line < 10 ? +e.line | 0 : H.line;
-      if (fy) { const tl = isFinite(+fy.toLine) ? +fy.toLine | 0 : isFinite(+fy.toI) ? +fy.toI | 0 : eL; loc = fy.to === 'apt' ? 'A' : tl >= 0 ? 'L' + tl : loc; f = clamp(fin81(fy.f, -1), -1, 1); dur = clamp(fin81(fy.dur, 5), 1, 12);
-        if (fy.from === 'line' || fy.from === 'apt') { const fl0 = isFinite(+fy.fromLine) ? +fy.fromLine | 0 : isFinite(+fy.fromI) ? +fy.fromI | 0 : -1; H.from81 = fy.from === 'apt' ? 'A' : fl0 >= 0 ? 'L' + fl0 : null; } }
-      else if (e.at === 'apt' || e.mx) loc = 'A';
-      else if (e.at === 'line' && eL >= 0) loc = 'L' + eL; }
-    H.loc = loc; H.mx = !!(e && e.mx && loc === 'A');
-    const prev = F81.loc.get(H.id);
-    if (prev && prev !== loc && warm) { const a0 = F81.anim.get(H.id); const from = H.from81 && H.from81 !== loc ? H.from81 : prev;
-      F81.anim.set(H.id, { from: a0 && from === a0.to ? a0.from : from, to: loc, t0: clock, dur: dur, f: f }); }
-    const a = F81.anim.get(H.id); if (a) { if (a.to !== loc) F81.anim.delete(H.id); else { a.f = f; const u = f >= 0 ? f : (clock - a.t0) / a.dur; if (u >= 1 || (f < 0 && clock - a.t0 > a.dur)) F81.anim.delete(H.id); } }
-    else if (!prev && f >= 0 && f < 1 && H.from81 && H.from81 !== loc) F81.anim.set(H.id, { from: H.from81, to: loc, t0: clock - f * dur, dur, f });
-    F81.loc.set(H.id, loc);
-    if (!F81.seen.has(H.id)) { F81.seen.add(H.id); if (warm && loc === 'A') F81.buy.set(H.id, clock); }
-  }
-  // hélico changé sur une ligne : pas de « waouh » (ce n'est pas une montée d'état), suivi d'état repris à zéro
-  for (let i = 0; i < 10; i++) { const id = F81.line[i] ? F81.line[i].id : ''; if (id !== F81.lid[i]) { F81.lid[i] = id; S8.f[i] = -99; S8.seen[i] = -1; S8.seenIt[i] = -1; S8.mdl[i] = null; TR8[i].on = 0; RMC[i] = null; } }
-  if (SEL81.id && !F81.byId.has(SEL81.id)) SEL81.id = null;
-}
-// après watch8 : l'aire de chaque ligne (occupée / vide / transfert) pour drawRow
-function fl81Post() {
-  F81.lineEmpty.fill(0); F81.lineBusy.fill(0);
-  for (const a of F81.anim.values()) for (const L of [a.from, a.to]) if (L[0] === 'L') F81.lineBusy[+L.slice(1)] = 1;
-  for (let i = 0; i < 10; i++) { const H = F81.line[i], Q = PS8[i]; Q.eng = 1; Q.old = null; Q.kind = ''; Q.f = 0; Q.mx = 0;
-    const here = H && H.loc === 'L' + i && !F81.anim.has(H.id);
-    if (!(lastB8 && lastB8.rl[i] > 0)) Q.at = 'none'; else if (here) Q.at = 'line'; else { Q.at = F81.lineBusy[i] ? 'ferry' : 'apt'; F81.lineEmpty[i] = 1; }
-    if (!here) TR8[i].on = 0; }
-}
-function hc81(i) { const H = F81.on ? F81.line[i] : null; return HELI_COL[H ? H.ci % 10 : i]; }
-function rowModel81(i) { const H = F81.line[i]; let m = RMC[i]; if (!m) m = RMC[i] = {};
-  if (H) { m.bk = F81.bk; m.th = curTh; m.f = FRN; m.id = H.model || TY2MODEL[H.ty] || 'mono5'; m.ty = H.ty; m.k = H.k; m.liv = H.liv; m.rare = !!RSHAPE[H.model]; m.reg = H.reg; m.h81 = H.id; return m; }
-  return null; }
-function hm81(H) { return { ty: H.ty, k: H.k, reg: H.reg, liv: H.liv }; }
-// aire de départ sans appareil : balisage au sol (plots coniques, feux à éclats la nuit), sans texte
-function cone81(c, x, y, s) { c.fillStyle = 'rgba(20,16,12,.3)'; ell(c, x + 0.6, y + 0.4, 3.4 * s, 1.1 * s); c.fill(); c.fillStyle = '#2b2622'; rr(c, x - 3 * s, y - 0.8 * s, 6 * s, 1.4 * s, 0.4); c.fill();
-  c.fillStyle = '#ff6a1a'; poly(c, [x - 2.3 * s, y - 0.6 * s, x + 2.3 * s, y - 0.6 * s, x + 0.5 * s, y - 7.6 * s, x - 0.5 * s, y - 7.6 * s]); c.fill();
-  c.fillStyle = '#f6f2ea'; poly(c, [x - 1.6 * s, y - 3.2 * s, x + 1.6 * s, y - 3.2 * s, x + 1.1 * s, y - 4.8 * s, x - 1.1 * s, y - 4.8 * s]); c.fill(); }
-function emptyAire81(c, row, i, clock) {
-  const x = row.padX, y = row.padY, s = lastW < 360 ? 0.9 : 1;
-  const ui = [row.btn, row.info, row.mx, row.locked ? row.open : null, row.mgr && { x: row.mgr.cx - row.mgr.r, y: row.mgr.cy - row.mgr.r, w: row.mgr.r * 2, h: row.mgr.r * 2 }].filter(Boolean), lit = [];
-  for (const [ox, oy] of [[-27, 0], [-17, 7], [-4, 10], [10, 10]]) { const cx = x + ox * s, cy = y + oy; let hit = false; for (const r of ui) if (cx + 4 > r.x - 2 && cx - 4 < r.x + r.w + 2 && cy + 1 > r.y - 2 && cy - 9 < r.y + r.h + 2) { hit = true; break; }
-    if (!hit) { cone81(c, cx, cy, s); if (ox === -27 || ox === 10) lit.push(cx, cy); } }
-  if (NK > 0.15) { c.globalCompositeOperation = LIGHT_OP; const on = (clock * 1.1 + i * 0.13) % 1 < 0.18; for (let q = 0; q < lit.length; q += 2) glowAt(c, '#ffb347', lit[q], lit[q + 1] - 8, 5, (on ? 0.9 : 0.2) * NK); c.globalCompositeOperation = 'source-over'; }
-}
-// marqueur discret posé sur le plot d'attache : « L2 » (son hélico vole sur la ligne 2), « + » (plot libre)
-function padTag81(c, p, s, a) { c.font = '700 8px ' + FONT; const w = Math.ceil(c.measureText(s).width) + 7, h = 10, x = p.x - w / 2, y = p.y - 10.5;
-  c.globalAlpha = a; c.fillStyle = 'rgba(16,24,34,.62)'; rr(c, x, y, w, h, 6); c.fill(); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 0.6; c.stroke();
-  c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, p.x, y + h / 2 + 0.5); c.globalAlpha = 1; }
-function padPlus81(c, p, a) { const k = clamp(p.r * 0.28, 4, 6); c.globalAlpha = a; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.3; c.lineCap = 'round';
-  c.beginPath(); c.moveTo(p.x - k, p.y - 4); c.lineTo(p.x + k, p.y - 4); c.moveTo(p.x, p.y - 4 - k * 0.62); c.lineTo(p.x, p.y - 4 + k * 0.62); c.stroke(); c.lineCap = 'butt'; c.globalAlpha = 1; }
-function padName81(c, p, col, a) { c.globalAlpha = a; c.fillStyle = col; c.font = '800 ' + Math.round(clamp(p.r * 0.55, 8, 10)) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
-  sv(c); c.translate(p.x, p.y + 5); c.scale(1, 0.62); c.fillText('P' + (p.i + 1), 0, 0); rs(c); c.globalAlpha = 1; }
-function selRing81(c, x, gy, s, clock) { const k = 0.6 + 0.4 * Math.sin(clock * 4); c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#ffe2a0', x, gy - 8 * s, 30 * s, 0.32 * k); c.globalCompositeOperation = 'source-over';
-  ell(c, x, gy, 24 * s + 2 * k, 6.5 * s + 0.8 * k); c.strokeStyle = 'rgba(255,214,120,' + (0.55 + 0.35 * k).toFixed(3) + ')'; c.lineWidth = 1.4; c.stroke(); }
-function padsDraw81(c, G, S, b, Lo, W, th, clock) {
-  const L = PADS8.list; if (!L.length) return;
-  const T = TH78[th] || TH78.sea, a = Lo.airport, bt = a && a.acc && a.acc.btn, strip = a && a.strip && okR(a.strip) ? a.strip : null;
-  if (strip) { const sl = stripLayer8(th, W, strip, T); c.drawImage(tintOf(sl).cv, 0, strip.y, sl.w, sl.h); }
-  const lay = padLayer8(th, W, L, T, !!strip); if (lay) c.drawImage(tintOf(lay).cv, lay.x0, lay.y0, lay.w, lay.h);
-  sv(c); c.beginPath(); c.rect(0, 0, W, 4000); if (bt && okR(bt)) c.rect(bt.x - 3, 0, bt.w + 6, bt.y + bt.h + 3); c.clip('evenodd');
-  for (const p of L) {
-    const k = p.i, H = F81.padH[k], an = H ? F81.anim.get(H.id) : null, home = H && H.loc === 'A' && !an;
-    padName81(c, p, '#ffffff', H ? 0.85 : 0.7);
-    if (!H) padPlus81(c, p, 0.8);
-    else if (!home) { const tgt = an ? an.to : H.loc; if (tgt[0] === 'L') padTag81(c, p, 'L' + (+tgt.slice(1) + 1), 0.92); }
-    if (home) {
-      const sp = spr8(HELI_COL[H.ci % 10], Math.round(pscale8(p) * H.k * gkOf82(H) * 100) / 100, false, growTy82(H.ty, H.st), H.nick ? H.reg.split('\n')[0] : H.reg, H.liv, H.st, H.it, null, H.bd);
-      const gy = p.y + 2, sh = heliShadow(sp.ty || H.ty, sp.s, false);
-      if (SEL81.id === H.id) selRing81(c, p.x, gy, sp.s / 0.62, clock);
-      c.globalAlpha = 0.5; c.drawImage(sh.cv, p.x + 3 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
-      if (H.mx) mxScene(c, sp, p.x, gy, -1, MX.kind[H.line >= 0 ? H.line : 0] || '', clock, k * 7, 1);
-      else { drawHeli(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, false, clock, k); run8(c, sp, p.x, gy - 12.5 * sp.s, -1, 0, 0, false, H.st, H.it, clock, k, k); if (H.nick) nickTag82(c, sp, p.x, gy - 12.5 * sp.s, -1, H.nick, 5.6, p); }
-      const ub = since(F81.buy.get(H.id) != null ? F81.buy.get(H.id) : -99), uf = since(F81.fx.get(H.id) != null ? F81.fx.get(H.id) : -99), u = Math.min(ub, uf);
-      if (u < 1.4) { mxSweep(c, sp, p.x, gy - 12.5 * sp.s, -1, u / 1.4, 1); for (let q = 0; q < 6; q++) { const aa = q * 1.05 + u * 2.6; c.fillStyle = 'rgba(255,226,140,' + (1 - u / 1.4).toFixed(3) + ')'; star8(c, p.x + Math.cos(aa) * (10 + u * 12), gy - 8 + Math.sin(aa) * (5 + u * 6), 1.8); } }
-    }
-    if (H && V82.wk && H.id === V82.wk) flag82(c, p, clock); // v8.2 : fanion doré de l'hélico de la semaine (sur son plot, même s'il vole)
-    const P0 = PPK8[k] || (PPK8[k] = { kind: 'pad', id: null, i: k, p: k, bk: 0 }); P0.bk = b.k; P0.i = k; P0.p = k; P0.id = H ? H.id : null;
-    pkAdd(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2, P0);
-  }
-  rs(c);
-}
-function padsNight81(c, clock) {
-  const L = PADS8.list, k = NK; if (!L.length || k <= 0.03) return;
-  c.globalCompositeOperation = LIGHT_OP;
-  for (const p of L) { const on = !!F81.padH[p.i]; for (let q = 0; q < 6; q++) { const a = q / 6 * TAU; glowAt(c, on ? '#5d9bff' : '#ffb347', p.x + Math.cos(a) * (p.r + 1.6), p.y + Math.sin(a) * (p.r * 0.5 + 1), 3.2, (on ? 0.8 : 0.45) * k); } glowAt(c, '#ffe9c0', p.x, p.y, p.r * 1.4, 0.12 * k); }
-  c.globalCompositeOperation = 'source-over';
-}
-// trajectoire ligne -> ligne : montée, transit en arc (côté différent selon le sens, pour que deux appareils qui s'échangent se croisent), finale
-const PT81 = { x: 0, gy: 0, alt: 0, vx: 0 };
-function path81(w, ax, ay, bx, by, W) {
-  const up = 0.14, dn = 0.84, cr = 46, side = by > ay ? 1 : -1;
-  if (w <= up) { const v = sstep(w / up); PT81.x = ax; PT81.gy = ay; PT81.alt = v * cr * 0.6; PT81.vx = side * 10; return PT81; }
-  if (w >= dn) { const v = sstep((w - dn) / (1 - dn)); PT81.x = bx; PT81.gy = by; PT81.alt = (1 - v) * cr * 0.6; PT81.vx = -side * 6; return PT81; }
-  const t = (w - up) / (dn - up), e = sstep(t), bulge = clamp(56 + Math.abs(by - ay) * 0.12, 56, 110);
-  const x0 = ax, x3 = bx, x1 = clamp(ax + side * bulge, 18, W - 18), x2 = clamp(bx + side * bulge, 18, W - 18), y0 = ay, y3 = by, y1 = lerp(ay, by, 0.3), y2 = lerp(ay, by, 0.7), m = 1 - e;
-  PT81.x = m * m * m * x0 + 3 * m * m * e * x1 + 3 * m * e * e * x2 + e * e * e * x3; PT81.gy = m * m * m * y0 + 3 * m * m * e * y1 + 3 * m * e * e * y2 + e * e * e * y3;
-  PT81.vx = 3 * m * m * (x1 - x0) + 6 * m * e * (x2 - x1) + 3 * e * e * (x3 - x2);
-  PT81.alt = t > 0.85 ? lerp(cr, cr * 0.6, (t - 0.85) / 0.15) : t < 0.15 ? lerp(cr * 0.6, cr, t / 0.15) : cr; return PT81;
-}
-function lineSc81(i) { return Math.round((0.86 + i * 0.035) * (lastW < 360 ? 0.86 : 1) * 100) / 100; }
-// transferts (au-dessus des lignes, sous l'interface) + surbrillance de la sélection et des lignes cibles
-function uiClip81(c, Lo, W) { // découpe : rien ne passe sur les commandes (cabine de l'aérogare, plaques, boutons, chefs, visites)
-  c.beginPath(); c.rect(0, lastSY - 50, W, lastH + 100); const m = 2, R = (r) => { if (r && isFinite(r.x) && isFinite(r.y)) c.rect(r.x - m, r.y - m, r.w + m * 2, r.h + m * 2); };
-  const a = Lo.airport; if (a && a.acc && a.acc.btn) R(a.acc.btn);
-  for (const row of Lo.rows) { if (row.y + RH < lastSY - 20 || row.y > lastSY + lastH + 20) continue; R(row.btn); R(row.info); R(row.mx); if (row.locked) R(row.open);
-    if (row.mgr) c.rect(row.mgr.cx - row.mgr.r - m, row.mgr.cy - row.mgr.r - m, (row.mgr.r + m) * 2, (row.mgr.r + m) * 2); }
-  c.clip('evenodd');
-}
-function ferryDraw81(c, G, S, b, Lo, clock) {
-  const W = lastW; sv(c); uiClip81(c, Lo, W);
-  // lignes ouvertes surlignées pendant une sélection (discret : voile chaud + liseré pointillé autour de l'aire de départ)
-  if (SEL81.id && F81.byId.has(SEL81.id)) { const H = F81.byId.get(SEL81.id), k = 0.55 + 0.45 * Math.sin((clock - SEL81.t0) * 3.2), fa = clamp((clock - SEL81.t0) / 0.25, 0, 1);
-    for (const row of Lo.rows) { if (row.locked || !(b.rl[row.i] > 0) || row.y + RH < lastSY || row.y > lastSY + lastH) continue; const cur = H.line === row.i;
-      c.globalAlpha = fa * (cur ? 0.35 : 1); const g = c.createLinearGradient(0, row.y, 0, row.y + RH); g.addColorStop(0, 'rgba(255,214,130,0)'); g.addColorStop(0.5, 'rgba(255,214,130,' + (0.13 + 0.05 * k).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,214,130,0)');
-      c.fillStyle = g; c.fillRect(0, row.y + 4, W, RH - 8);
-      c.fillStyle = 'rgba(255,200,90,' + (0.5 + 0.3 * k).toFixed(3) + ')'; c.fillRect(0, row.y + 6, 2.5, RH - 12); // liseré à gauche de la ligne
-      c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#ffd27a', row.padX, row.padY - 2, 44, 0.28 + 0.12 * k); c.globalCompositeOperation = 'source-over';
-      ell(c, row.padX, row.padY, 40, 12.5); c.strokeStyle = 'rgba(255,196,84,' + (0.6 + 0.3 * k).toFixed(3) + ')'; c.lineWidth = 2; c.stroke();
-      sv(c); c.setLineDash([5, 4]); c.lineDashOffset = -clock * 10; ell(c, row.padX, row.padY, 44, 14.5); c.strokeStyle = 'rgba(255,250,235,' + (0.55 + 0.3 * k).toFixed(3) + ')'; c.lineWidth = 1.2; c.stroke(); rs(c);
-      c.globalAlpha = 1; }
-    const LP = H.loc[0] === 'L' && !F81.anim.has(H.id) ? F81.LP[+H.loc.slice(1)] : null;
-    if (LP && LP.on) selRing81(c, LP.x, LP.air ? LP.y + 13 * LP.s : LP.y + 12.5 * LP.s, LP.s, clock);
-  }
-  for (const H of F81.list) {
-    const an = F81.anim.get(H.id); if (!an) continue;
-    const u = an.f >= 0 ? an.f : clamp((clock - an.t0) / an.dur, 0, 1);
-    const A = an.from, B = an.to, pad = padOf8(H.p); if (!pad) continue;
-    let P, sNow, dir, legOut = 1;
-    if (A[0] === 'L' && B[0] === 'L') { const ra = Lo.rows[+A.slice(1)], rb = Lo.rows[+B.slice(1)]; if (!ra || !rb) continue;
-      P = path81(u, ra.padX, ra.padY, rb.padX, rb.padY, W); sNow = lerp(lineSc81(ra.i), lineSc81(rb.i), sstep(u)) * H.k; }
-    else { const L = A[0] === 'L' ? A : B, row = Lo.rows[+L.slice(1)]; if (!row) continue; legOut = B[0] === 'L' ? 1 : -1;
-      const w = legOut > 0 ? u : 1 - u; P = path8(w, pad.x, pad.y + 2, row.padX, row.padY, W); const sA = pscale8(pad) * H.k, sL = lineSc81(row.i) * H.k; sNow = lerp(sA, sL, sstep(w)); }
-    const sQ = Math.round(sNow * gkOf82(H) * 20) / 20, sp = spr8(HELI_COL[H.ci % 10], sQ, true, growTy82(H.ty, H.st), H.reg, H.liv, H.st, H.it, null, H.bd); H.fpos = [Math.round(P.x), Math.round(P.gy - P.alt), +u.toFixed(2)];
-    dir = P.vx >= 0 ? 1 : -1; if (legOut < 0) dir = -dir;
-    const air = P.alt > 1 ? 1 : 0, tilt = air ? clamp(Math.abs(P.vx) * 0.0006, 0, 0.16) : 0, gy = P.gy, hy = gy - 12.5 * sQ - P.alt;
-    const sh = heliShadow(H.ty, sQ, true); c.globalAlpha = 0.35 * clamp(1 - P.alt / 120, 0.2, 1); c.drawImage(sh.cv, P.x + 4 + P.alt * 0.4 - sh.ox, gy - sh.oy, sh.w, sh.h); c.globalAlpha = 1;
-    if (SEL81.id === H.id) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#ffe2a0', P.x, hy, 30 * sQ, 0.3); c.globalCompositeOperation = 'source-over'; }
-    ROTOV = null; RPMV = 1; drawHeli(c, sp, P.x, hy, dir, tilt + 0.0001, true, clock, H.p * 3 + 1);
-    run8(c, sp, P.x, hy, dir, tilt, air, true, H.st, H.it, clock, H.p * 3, H.p);
-    if (P.alt < 8) downwash(c, P.x, gy + 2, 0.7 * (1 - P.alt / 8), 1, 18 * sQ + 6, clock * 30, clock, H.p, mbMode(curTh), shade('#b0a080', 0.2), 3);
-  }
-  bapDraw82(c, Lo, clock); // v8.2 : baptême (arche d'eau), sous l'interface
-  rs(c);
-}
-// HTR.pick : cible « ligne » pendant une sélection (tout l'espace de la ligne ouverte, hors commandes de l'interface)
-function inR81(x, y, r, m) { return r && x >= r.x - m && x <= r.x + r.w + m && y >= r.y - m && y <= r.y + r.h + m; }
-function lineTarget81(x, wy) {
-  const Lo = lastLo, b = lastB8; if (!SEL81.id || !Lo || !Lo.rows || !b) return null;
-  for (const row of Lo.rows) { if (row.locked || !(b.rl[row.i] > 0)) continue; if (wy < row.y + 2 || wy > row.y + RH - 2) continue;
-    if (inR81(x, wy, row.btn, 4) || inR81(x, wy, row.info, 4) || inR81(x, wy, row.mx, 4)) return null;
-    if (row.mgr && Math.hypot(x - row.mgr.cx, wy - row.mgr.cy) <= row.mgr.r + 4) return null;
-    return { kind: 'lineTarget', i: row.i, bk: b.k }; }
-  return null;
-}
-function setSel81(o) { const id = o && o.id != null ? String(o.id) : null; if (id !== SEL81.id) SEL81.t0 = nowClock; SEL81.id = id; return true; }
-function fx81(e, clock) { if (!F81.on || !e) return false; const id = e.hid != null ? String(e.hid) : e.heli != null ? String(e.heli) : e.type !== 'ferry' && e.id != null ? String(e.id) : '';
-  if ((e.type === 'stage' || e.type === 'item' || e.type === 'buy') && id && F81.byId.has(id)) { const H = F81.byId.get(id); if (H.line >= 0 && H.loc === 'L' + H.line && e.type !== 'buy') { e.i = H.line; return false; } F81.fx.set(id, clock); return true; }
-  if (e.type === 'ferry' || e.type === 'assign' || e.type === 'buy') return true; // transferts : suivis par la position des appareils
-  return false; }
-
-/* ===================== v8.2 : « une vraie évolution » — caractéristiques visibles, surnom, fanion, écussons, baptême =====================
-   Lu dans le moteur (tous facultatifs, repli local sans erreur) : G.heliStats(S, bk, id) -> {spd (km/h), seats, badges?, week?},
-   champs de fleetList : nick, week/hotw/weekly, badges/ecussons ; G.heliWeek|weekHeli|heliOfWeek(S, bk) -> id | {id} ;
-   FX 'bapteme' | 'baptism' | 'legend' (hid) ou 'stage' vers l'état 7 ; repli : passage local d'un appareil à l'état 7.
-   - Vitesse : la croisière à l'écran raccourcit avec spd (180 km/h = référence lente, 290 = ×1,6) ; la durée d'une rotation ne change pas.
-   - Places : autant de passagers qui débarquent / embarquent que de places.
-   - États 5–7 : silhouette ×1,06 / ×1,12 / ×1,16 et, dès Élite, un gabarit de plus (mono -> mono 7 places -> biturbine -> biturbine moyen). */
-const GROW82 = [1, 1, 1, 1, 1, 1.06, 1.1, 1.15];
-const UPTY82 = { l: 'm7', m7: 't', t: 'o', eco: 'l' };
-function grow82(st) { return GROW82[clamp(st | 0, 0, 7)]; }
-function growTy82(ty, st) { st = st | 0; if (st >= 6 && UPTY82[ty] && HT[UPTY82[ty]]) return UPTY82[ty]; if (st === 5 && ty === 'l' && HT.m7) return 'm7'; return ty; }
-function kf82(X) { if (X && X.spdF > 0) return clamp(1 / X.spdF, 0.6, 1.2); const spd = X ? +X.spd : 0; if (!(spd > 0)) return 1; return clamp(1 / (0.9 + 0.3 * (spd - 160) / 140), 0.8, 1.12); } // durée de croisière relative
-function gkOf82(H) { const e = H ? V82.st.get(H.id) : null; return e && e.scale > 0 ? e.scale : grow82(H ? H.st : 0); }
-const SEATS82 = { mono5: 5, mono7: 7, bi8: 8, ems: 4, bi12: 12, alt: 5, sar: 6, heavy19: 12, vip: 6 }, SEATTY82 = { l: 5, m7: 7, t: 8, o: 12, v: 6, r: 6, ems: 4, h19: 12, al: 5 };
-const SPD82 = { mono5: 215, mono7: 225, bi8: 240, ems: 240, bi12: 255, alt: 210, sar: 245, heavy19: 260, vip: 270 };
-function stats82Local(md, ty, st) { st = clamp(st | 0, 0, 7); const s0 = SEATS82[md] || SEATTY82[ty] || 5, v0 = SPD82[md] || 225;
-  return { spd: clamp(Math.round(v0 - 30 + st * 7), 180, 290), seats: clamp(Math.round(s0 * (0.6 + 0.4 * st / 7)), 3, 12) }; }
-const V82 = { st: new Map(), wk: '', wkF: -99, bk: -1, seen: new Map(), bap: { id: '', t0: -99, last: new Map() }, t0: 0 };
-function stats82(G, S, bk, H) {
-  let e = V82.st.get(H.id); if (e && e.stv === H.st && FRN - e.f < 30 && FRN >= e.f) return e;
-  if (!e) { if (V82.st.size > 120) V82.st.clear(); e = { f: 0, stv: -1, spd: 0, seats: 0, bd: '' }; V82.st.set(H.id, e); }
-  e.f = FRN; e.stv = H.st; const L = stats82Local(H.model, H.ty, H.st); let spd = L.spd, seats = L.seats, bd = '';
-  const r = gcall(G, 'heliStats', S, bk, H.id);
-  e.spdF = 0; e.scale = 0; e.week = 0;
-  if (r && typeof r === 'object') { const v = +r.spd, n = +r.seats; if (isFinite(v) && v > 0) spd = v; if (isFinite(n) && n > 0) seats = n;
-    const lk = r.look && typeof r.look === 'object' ? r.look : null; // api v8.2 : look {spdF, seats, scale, modern}
-    if (lk) { if (+lk.spdF > 0) e.spdF = clamp(+lk.spdF, 0.6, 1.6); if (+lk.seats > 0) seats = +lk.seats; if (+lk.scale > 0) e.scale = clamp(+lk.scale, 1, 1.3); }
-    bd = bd82(r.badges != null ? r.badges : r.lineBadges != null ? r.lineBadges : r.ecussons);
-    if (r.week === true || r.star === true) e.week = 1; }
-  e.spd = clamp(spd, 100, 400); e.seats = clamp(Math.round(seats), 1, 19); e.bd = bd; return e;
-}
-function lineStats82(i) {
-  const H = F81.on ? F81.line[i] : null;
-  if (H && lastG) return stats82(lastG, lastS, F81.bk, H);
-  const m = RMC[i]; return stats82Local(m ? m.id : '', m ? m.ty : 'l', S8.st[i]);
-}
-// écussons : liste -> chaîne de paliers (3 = 10 000 vols, 2 = 1 000, 1 = 100), au plus 3, du plus haut au plus bas
-function tier82(v) { if (v == null) return 0; if (typeof v === 'object') { const t = +(v.tier != null ? v.tier : v.t != null ? v.t : v.lvl != null ? v.lvl : v.rank); if (t >= 1 && t <= 3) return t | 0; v = v.n != null ? v.n : v.flights != null ? v.flights : v.count != null ? v.count : v.vols; }
-  v = +v; if (!isFinite(v) || v <= 0) return 0; if (v >= 10000) return 3; if (v >= 1000) return 2; if (v >= 100) return 1; return v <= 3 ? v | 0 : 0; }
-function bd82(L) {
-  if (L == null) return ''; if (typeof L === 'string') return /^[1-3]{1,3}$/.test(L) ? L : '';
-  const arr = Array.isArray(L) ? L : typeof L === 'object' ? Object.keys(L).map(k => L[k]) : []; const T = [];
-  for (const v of arr) { const t = tier82(v); if (t) T.push(t); } T.sort((a, b) => b - a); return T.slice(0, 3).join('');
-}
-const BDC82 = { 1: ['#e3a06a', '#a8622c', '#6e3a14'], 2: ['#ffffff', '#c3cad1', '#7d8790'], 3: ['#fff2a8', '#f2c84b', '#9c7412'] };
-function badges82(c, g, bd) { // écussons ronds sur la porte (coordonnées locales du gabarit)
-  const d = g.door && g.door[2] > 2 ? g.door : null, n = bd.length, r = 1.3, gap = 2.9;
-  const cx = d ? d[0] + d[2] / 2 : g.win && g.win[0] ? g.win[0][0] + g.win[0][2] / 2 : -3, cy = d ? d[1] + d[3] * 0.64 : g.win && g.win[0] ? g.win[0][1] + g.win[0][3] + 2.6 : 1;
-  for (let k = 0; k < n; k++) { const t = +bd[k], C = BDC82[t] || BDC82[1], x = cx + (k - (n - 1) / 2) * gap, y = cy;
-    c.fillStyle = 'rgba(20,16,12,.35)'; circ(c, x + 0.25, y + 0.35, r + 0.25); c.fill();
-    c.fillStyle = lgrad(c, x - r, y - r, x + r, y + r, C[0], C[2]); circ(c, x, y, r); c.fill();
-    c.fillStyle = C[1]; circ(c, x, y, r * 0.66); c.fill();
-    c.fillStyle = t === 3 ? '#fffbe0' : 'rgba(255,255,255,.9)'; star(c, x, y - 0.05, r * 0.52, r * 0.22, 0); c.fill();
-    c.strokeStyle = 'rgba(30,22,10,.55)'; c.lineWidth = 0.22; circ(c, x, y, r); c.stroke(); }
-}
-// surnom peint dans le gabarit (petit, le long de la dérive)
-function finGeo82(g) { const f = g.fin; const m0x = (f[0] + f[6]) / 2, m0y = (f[1] + f[7]) / 2, m1x = (f[2] + f[4]) / 2, m1y = (f[3] + f[5]) / 2;
-  return { cx: (m0x + m1x) / 2, cy: (m0y + m1y) / 2, len: Math.hypot(m1x - m0x, m1y - m0y), a: Math.atan2(m0y - m1y, m0x - m1x) }; }
-function finNick82(c, g, nick, fc) {
-  const F = finGeo82(g); sv(c); c.translate(F.cx, F.cy); c.rotate(F.a); c.font = 'italic 700 2.2px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillStyle = lum(fc) > 0.6 ? 'rgba(28,32,40,.88)' : 'rgba(255,248,230,.95)'; c.fillText(nick, 0, 0.1, F.len * 0.95); rs(c);
-}
-// surnom lisible à l'écran (plot, aperçu) : posé sur la dérive, écrit à plat, petit
-function nickTag82(c, sp, x, y, dir, nick, px, pad) {
-  const g = sp.g; if (!g || !g.fin) return; const F = finGeo82(g), s = sp.s; let X = x + F.cx * s * dir, Y = y + (F.cy - 0.6) * s;
-  c.font = 'italic 700 ' + px.toFixed(1) + 'px ' + SERIF; const w = c.measureText(nick).width;
-  if (pad) { const lo = pad.x - pad.r * 1.7 + w / 2, hi = pad.x + pad.r * 1.7 - w / 2; if (lo <= hi) X = clamp(X, lo, hi); }
-  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-  c.strokeStyle = 'rgba(12,16,24,.62)'; c.lineWidth = Math.max(1.6, px * 0.32); c.strokeText(nick, X, Y);
-  c.fillStyle = '#fff4d6'; c.fillText(nick, X, Y);
-}
-// fanion doré « hélico de la semaine » : mât planté au bord du plot, flamme qui ondule
-function flag82(c, p, clock) {
-  const s = clamp(p.r / 18, 0.6, 1.1), x = p.x - p.r - 2 * s, gy = p.y + p.r * 0.22, h = 21 * s, w = 12 * s, top = gy - h;
-  c.fillStyle = 'rgba(30,22,40,.25)'; ell(c, x + 2, gy + 0.6, 3 * s, 1 * s); c.fill();
-  c.strokeStyle = '#6b5a3a'; c.lineWidth = 1.1 * s; c.beginPath(); c.moveTo(x, gy); c.lineTo(x, top); c.stroke();
-  c.strokeStyle = 'rgba(255,240,200,.7)'; c.lineWidth = 0.4 * s; c.beginPath(); c.moveTo(x - 0.3 * s, gy - 1); c.lineTo(x - 0.3 * s, top + 1); c.stroke();
-  c.fillStyle = '#ffe9a0'; circ(c, x, top - 0.6 * s, 1.1 * s); c.fill();
-  const N = 8, ph = clock * 4.2 + p.i; c.beginPath(); c.moveTo(x, top + 0.4 * s);
-  for (let q = 1; q <= N; q++) { const u = q / N; c.lineTo(x + w * u, top + 0.4 * s + 3.2 * s * u + Math.sin(ph - u * 3) * 1.2 * s * u); }
-  for (let q = N; q >= 0; q--) { const u = q / N; c.lineTo(x + w * u, top + 7 * s - 0.4 * s * u * 6 + Math.sin(ph - u * 3) * 1.2 * s * u); }
-  c.closePath(); const gr = c.createLinearGradient(x, top, x + w, top + 7 * s); gr.addColorStop(0, '#fff0a0'); gr.addColorStop(0.45, '#f2c230'); gr.addColorStop(1, '#b8860b'); c.fillStyle = gr; c.fill();
-  c.strokeStyle = 'rgba(120,80,10,.55)'; c.lineWidth = 0.4; c.stroke();
-  c.fillStyle = '#ffffff'; star(c, x + w * 0.32, top + 3.3 * s + Math.sin(ph - 1) * 0.4 * s, 1.5 * s, 0.65 * s, 0); c.fill();
-  if ((clock * 0.8 + p.i * 0.3) % 2.4 < 0.22) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#fff2b0', x + w * 0.5, top + 3 * s, 7 * s, 0.6); c.globalCompositeOperation = 'source-over'; }
-}
-// lecture par image : surnoms, écussons, hélico de la semaine, passage à Légendaire
-function v82Read(G, S, b, clock) {
-  if (!F81.on) { V82.wk = ''; return; }
-  if (V82.bk !== b.k) { V82.bk = b.k; V82.seen.clear(); V82.t0 = clock; V82.wkF = -99; V82.bap.id = ''; }
-  const warm = clock - V82.t0 > 1.2; let wk = '';
-  for (const H of F81.list) {
-    const raw = H.raw || {}, X = stats82(G, S, b.k, H);
-    let bd = bd82(raw.badges != null ? raw.badges : raw.ecussons != null ? raw.ecussons : raw.lineBadges); if (!bd && H.e && H.e.badges) bd = bd82(H.e.badges); if (!bd) bd = X.bd || ''; H.bd = bd;
-    if (raw.star === true || raw.week === true || raw.hotw === true || (H.e && H.e.star === true) || X.week) wk = H.id;
-    const bp = H.e && H.e.bapt && typeof H.e.bapt === 'object' ? H.e.bapt : null; // padState()[p].bapt {f, left} : cérémonie en cours côté moteur
-    if (bp && V82.bap.id !== H.id) { const f = clamp(fin81(bp.f, 0), 0, 1); if (f < 0.9 && bapStart82(H.id, clock)) V82.bap.t0 = clock - f * BAP_T; }
-    const p0 = V82.seen.get(H.id); V82.seen.set(H.id, H.st);
-    if (warm && p0 != null && p0 < 7 && H.st === 7) bapStart82(H.id, clock);
-  }
-  if (!wk) { if (FRN - V82.wkF >= 30 || FRN < V82.wkF) { V82.wkF = FRN; let r; for (const fn of ['heliWeek', 'weekHeli', 'heliOfWeek']) { r = gcall(G, fn, S, b.k); if (r != null) break; }
-      V82.wkE = r && typeof r === 'object' ? (r.id != null ? String(r.id) : r.hid != null ? String(r.hid) : '') : typeof r === 'string' || typeof r === 'number' ? String(r) : ''; }
-    wk = V82.wkE || ''; }
-  V82.wk = wk && F81.byId.has(wk) ? wk : '';
-}
-// ---------- baptême : deux camions de pompiers croisent leurs lances au-dessus de l'appareil (3 s) ----------
-const BAP_T = 3;
-function bapStart82(id, clock) { id = String(id || ''); if (!id) return false; const l = V82.bap.last.get(id); if (l != null && clock - l < 8 && clock >= l) return false;
-  V82.bap.last.set(id, clock); V82.bap.id = id; V82.bap.t0 = clock; return true; }
-function fx82(e, clock) {
-  if (!e || !F81.on) return false; const t = String(e.type || ''); const id = e.hid != null ? String(e.hid) : e.id != null ? String(e.id) : '';
-  if (/^(bapt|bapteme|baptême|baptism|christen|legend|legendary)$/.test(t)) { if (e.bk != null && lastB8 && +e.bk !== lastB8.k) return true; bapStart82(id, clock); return true; }
-  if (t === 'stage' && (+e.st === 7 || +e.to === 7) && e.hid != null) bapStart82(String(e.hid), clock);
-  return false;
-}
-function truck82(c, x, gy, s, dir, cl) { // camion de piste (pompiers d'aéroport) de profil, nez vers dir ; renvoie la position de la lance (canon de toit)
-  sv(c); c.translate(x, gy); c.scale(dir * s, s);
-  c.fillStyle = 'rgba(30,22,40,.3)'; ell(c, 0, 0.4, 17, 2.2); c.fill();
-  c.fillStyle = vgrad(c, -11, -2, ['#f0584a', '#d32f2f', '#9a1d1d']); rr(c, -15, -11, 22, 9, 1.2); c.fill(); // caisse
-  c.fillStyle = vgrad(c, -12, -2, ['#f46a5a', '#d63a32', '#a01f1c']); c.beginPath(); c.moveTo(7, -2); c.lineTo(7, -12); c.lineTo(12, -12); c.quadraticCurveTo(15.5, -11.5, 16, -6); c.lineTo(16, -2); c.closePath(); c.fill(); // cabine avancée
-  c.fillStyle = '#1d2c3c'; c.beginPath(); c.moveTo(8.4, -11); c.lineTo(11.8, -11); c.quadraticCurveTo(14.4, -10.6, 14.8, -7); c.lineTo(8.4, -7); c.closePath(); c.fill();
-  c.fillStyle = 'rgba(190,225,255,.45)'; c.fillRect(9, -10.6, 1.2, 3.2);
-  c.fillStyle = '#f6f2ea'; c.fillRect(-15, -5.4, 31, 1.1); c.fillStyle = '#f2c230'; c.fillRect(-15, -4.3, 31, 0.5); // bande blanche, filet jaune
-  c.fillStyle = 'rgba(0,0,0,.2)'; for (let k = 0; k < 3; k++) c.fillRect(-13 + k * 6.6, -10, 0.4, 4); // volets
-  c.fillStyle = '#2b2f36'; rr(c, -15, -3, 31, 1.4, 0.5); c.fill();
-  for (const wx of [-10.5, -3, 11]) { circ(c, wx, -0.6, 2.4); c.fillStyle = '#1b1d22'; c.fill(); circ(c, wx, -0.6, 1); c.fillStyle = '#b9bec4'; c.fill(); }
-  c.fillStyle = cl ? '#5fb4ff' : '#2f6db0'; rr(c, 8.6, -13.4, 4.4, 1.4, 0.6); c.fill(); // gyrophares
-  c.fillStyle = '#c9cdd2'; rr(c, -1, -13.6, 3.2, 2.6, 0.6); c.fill(); c.strokeStyle = '#c9cdd2'; c.lineWidth = 1.1; c.lineCap = 'round'; c.beginPath(); c.moveTo(0.6, -13); c.lineTo(4.4, -15.4); c.stroke(); // canon de toit
-  rs(c); return [x + dir * 4.6 * s, gy - 15.6 * s];
-}
-function bapDraw82(c, Lo, clock) {
-  const B = V82.bap; if (!B.id) return; const t = clock - B.t0; if (t < 0 || t > BAP_T) { if (t > BAP_T) B.id = ''; return; }
-  const H = F81.byId.get(B.id); if (!H) { B.id = ''; return; }
-  // lieu : son plot (parking) ; s'il vole sur sa ligne, l'aire de départ de la ligne
-  let x, gy, s, top; const an = F81.anim.get(H.id);
-  if (H.loc === 'A' && !an) { const p = padOf8(H.p); if (!p) return; s = pscale8(p) * H.k * gkOf82(H); x = p.x; gy = p.y + 2; top = gy - 30 * s; }
-  else if (H.line >= 0 && Lo.rows[H.line]) { const row = Lo.rows[H.line], LP = F81.LP[H.line]; s = lineSc81(H.line) * H.k * gkOf82(H); x = row.padX; gy = row.padY + 2; top = LP && LP.on ? Math.min(gy - 30 * s, LP.y - 20 * s) : gy - 30 * s; }
-  else return;
-  const fin = clamp((BAP_T - t) / 0.45, 0, 1), inn = sstep(t / 0.5), a = Math.min(fin, 1), ts = clamp(s * 1.35, 0.5, 0.95);
-  const off = 30 * s + 15 * ts / 0.5 + 6, slide = (1 - inn) * 16 * s, blink = (clock * 3) % 1 < 0.5;
-  c.globalAlpha = a;
-  // au bord de l'écran, le camion se gare devant le plot (plus bas), jamais hors champ
-  const hl = 17 * ts + 2, W0 = lastW; let xL = x - off - slide, yL = gy + 3 * s, xR = x + off + slide, yR = yL;
-  if (xL < hl) { xL = hl; yL += 16 * ts + 6; } if (xR > W0 - hl) { xR = W0 - hl; yR += 16 * ts + 6; }
-  const nL = truck82(c, xL, yL, ts, 1, blink), nR = truck82(c, xR, yR, ts, -1, !blink);
-  c.globalAlpha = 1;
-  if (NK > 0.1) { c.globalCompositeOperation = LIGHT_OP; glowAt(c, blink ? '#5fb4ff' : '#9fd0ff', xL + 10.8 * ts, yL - 13 * ts, 7, 0.7 * a * NK); glowAt(c, blink ? '#9fd0ff' : '#5fb4ff', xR - 10.8 * ts, yR - 13 * ts, 7, 0.7 * a * NK); c.globalCompositeOperation = 'source-over'; }
-  // arche : deux jets paraboliques qui se rejoignent au-dessus de l'appareil
-  const w = sstep((t - 0.45) / 0.55) * fin; if (w <= 0.01) return;
-  const peakY = Math.max(top - 16 * s - 6, lastSY + 4), cxm = x;
-  for (const [N, sg] of [[nL, 1], [nR, -1]]) {
-    const x0 = N[0], y0 = N[1], x1 = cxm + sg * 3, y1 = peakY + 4, kx = lerp(x0, x1, 0.55), ky = peakY - 10 * s - 6; // contrôle (Bézier quadratique)
-    const qa = (u) => { const m = 1 - u; return [m * m * x0 + 2 * m * u * kx + u * u * x1, m * m * y0 + 2 * m * u * ky + u * u * y1]; };
-    const end = clamp(w * 1.05, 0, 1);
-    for (let L = 0; L < 3; L++) { c.beginPath(); for (let q = 0; q <= 18; q++) { const u = q / 18 * end, P = qa(u); if (q) c.lineTo(P[0], P[1] + L * 0.9); else c.moveTo(P[0], P[1] + L * 0.9); }
-      c.strokeStyle = L === 0 ? 'rgba(255,255,255,' + (0.85 * w).toFixed(3) + ')' : 'rgba(190,225,250,' + (0.45 * w).toFixed(3) + ')'; c.lineWidth = (L === 0 ? 1.5 : 2.6) * clamp(s / 0.5, 0.7, 1.4); c.lineCap = 'round'; c.stroke(); }
-    // gouttes qui filent le long du jet
-    c.fillStyle = 'rgba(255,255,255,' + (0.9 * w).toFixed(3) + ')';
-    for (let q = 0; q < 7; q++) { const u = ((clock * 1.3 + q / 7) % 1) * end, P = qa(u); circ(c, P[0] + Math.sin(q * 7.3) * 0.8, P[1] + Math.cos(q * 3.1) * 0.8, 0.7); c.fill(); }
-  }
-  // pluie fine qui retombe sur l'appareil, embrun lumineux et arc-en-ciel discret
-  if (w > 0.6) { const k = (w - 0.6) / 0.4; c.fillStyle = 'rgba(230,244,255,' + (0.75 * k).toFixed(3) + ')';
-    for (let q = 0; q < 22; q++) { const ph = (clock * 0.9 + q * 0.137) % 1, dx = (((q * 37) % 23) / 23 - 0.5) * 34 * s; c.fillRect(cxm + dx, peakY + 4 + ph * (gy - peakY - 4), 0.6, 1.8); }
-    c.globalCompositeOperation = LIGHT_OP; glowAt(c, '#e8f6ff', cxm, peakY + 4, 18 * s + 8, 0.35 * k); c.globalCompositeOperation = 'source-over';
-    const RB = ['rgba(255,90,90,', 'rgba(255,200,80,', 'rgba(120,220,120,', 'rgba(90,160,255,'];
-    for (let q = 0; q < 4; q++) { c.beginPath(); c.ellipse(cxm, peakY + 10 + 6 * s, 24 * s + 10 - q * 1.3, 12 * s + 6 - q * 1.3, 0, PI * 1.08, PI * 1.92); c.strokeStyle = RB[q] + (0.22 * k).toFixed(3) + ')'; c.lineWidth = 1.2; c.stroke(); }
-    for (let q = 0; q < 4; q++) { const ph = (clock * 0.8 + q / 4) % 1; c.fillStyle = 'rgba(255,236,170,' + (1 - ph).toFixed(3) + ')'; star8(c, cxm + Math.cos(q * 1.7 + clock) * 20 * s, peakY + 8 + ph * 18 * s, 1.6); }
-  }
-}
-
 let lastG = null;
 const TCC = new Map(); let TCCk = -1;
 function tintCol(col) { if (GQ <= 0 || !TINT) return col; const ek = GQ * 2 + LT.eve; if (ek !== TCCk) { TCC.clear(); TCCk = ek; } let v = TCC.get(col); if (!v) { const a = rgbOf(col), m = rgbOf(mix(gradeAt(GQ, LT.eve).mid, '#ffffff', 0.12)); v = 'rgb(' + Math.round(a[0] * m[0] / 255) + ',' + Math.round(a[1] * m[1] / 255) + ',' + Math.round(a[2] * m[2] / 255) + ')'; TCC.set(col, v); } return v; }
 const ACCPK = { kind: 'acc', id: '', i: -1, bk: 0, allow: 'kioskAccueil' };
 
 window.HTR = { mxVisible: () => !!MX.vis, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
-  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v8.2-evolution', bapteme: (id) => bapStart82(id, nowClock), bapOn: () => !!(V82.bap.id && nowClock - V82.bap.t0 < BAP_T), heliWeek: () => V82.wk || null, lineStats: (i) => { const X = lineStats82(+i | 0); return { spd: X.spd, seats: X.seats }; }, setSel: setSel81, sel: () => SEL81.id, fleetView: () => F81.on ? F81.list.map(H => ({ id: H.id, p: H.p, st: H.st, loc: H.loc, line: H.line, ferry: F81.anim.has(H.id), pos: F81.anim.has(H.id) ? H.fpos || null : null })) : null, stagePreview, stageNames: ST8N.slice(), pads: () => PADS8.list.map(p => ({ i: p.i, x: p.x, y: p.y, r: p.r })), stageOf: (i) => S8.st[i] | 0, miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
+  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.6-parcours', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
   // bandes d'écran (px CSS) où le décor reste calme : aucun texte canvas (gains, bulles, pastilles de mission) ; l'UI y écrit l'argent (haut) et y pose ses objets (bas)
   safeTop: SAFE.top, safeBottom: SAFE.bottom }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
 })();
