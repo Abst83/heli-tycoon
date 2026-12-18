@@ -5178,13 +5178,12 @@ function rowModel(G, S, b, i) {
   return m;
 }
 
-/* ===================== v7.7 tranche C2 « vie » : plus de monde animé, réserve garée, hélisurface VIP =====================
+/* ===================== v7.7 tranche C2 « vie » : plus de monde animé, hélisurface VIP =====================
    Personnes ajoutées (toutes animées ou assises, sprites en cache via drawFig/seatedFig, nombre réduit
    sur petit écran) : voyageurs qui traversent le hall de chaque étage-porte, visiteurs sur la terrasse,
-   agent de piste qui fait sa ronde sur l'aire, enfant/visiteur qui regarde les appareils, mécanicien
-   qui inspecte la réserve. Réserve : au-delà de 4 appareils visibles sur une ligne, les suivants sont
-   garés nez au vent sur une aire de réserve marquée au sol, en bande avant de l'aire (sous le trafic,
-   devant aucun bâtiment) ; 5 places dessinées, plaque « RÉSERVE » et compteur « ×n » si davantage. */
+   agent de piste qui fait sa ronde sur l'aire, enfant/visiteur qui regarde les appareils.
+   (Build -46 : l'aire de réserve garée sous les lignes a été retirée à la demande de Julien ;
+   c'était purement décoratif, aucun bonus ni donnée de sauvegarde.) */
 const PP = [0, 1, 0]; // aller-retour avec pauses : [position 0..1, sens, en marche ?]
 function pingPong(clock, period, phase) {
   if (REDUCED) { PP[0] = 0.5; PP[1] = 1; PP[2] = 0; return PP; }
@@ -5194,39 +5193,6 @@ function pingPong(clock, period, phase) {
   else if (u < 0.88) { PP[0] = 1 - sstep((u - 0.5) / 0.38); PP[1] = -1; PP[2] = 1; }
   else { PP[0] = 0; PP[1] = -1; PP[2] = 0; }
   return PP;
-}
-const RES_SPOTS = [130, 153, 176, 199, 222]; // centres des places de réserve (bande avant de l'aire)
-function reserveDraw(c, row, n, tier, ty, reg, lv, i, clock, W) {
-  const res = n - 4; if (res <= 0) return;
-  const gy = row.y + 126, s = W < 360 ? 0.32 : 0.36, show = Math.min(res, RES_SPOTS.length);
-  // aire de réserve marquée au sol : bandeau, ligne jaune discontinue, places cerclées
-  c.fillStyle = 'rgba(18,22,28,.22)'; rr(c, 86, gy - 14, 154, 16, 3); c.fill();
-  c.strokeStyle = 'rgba(242,191,58,.75)'; c.lineWidth = 1; c.setLineDash([5, 4]);
-  c.beginPath(); c.moveTo(88, gy - 13.4); c.lineTo(238, gy - 13.4); c.stroke(); c.setLineDash([]);
-  const rsp = heliSprite(HELI_COL[i], tier, s, false, false, ty, reg, lv);
-  for (let k = 0; k < show; k++) {
-    const x = RES_SPOTS[k];
-    ell(c, x, gy - 0.6, 13, 2.4); c.strokeStyle = 'rgba(251,250,244,.4)'; c.lineWidth = 0.8; c.stroke();
-    ell(c, x + 2, gy + 0.4, 12, 2); c.fillStyle = 'rgba(8,10,14,.32)'; c.fill();
-    drawHeli(c, rsp, x, gy - 12.5 * s, 1, 0, false, clock, i * 3 + k);
-    // cales de roue jaunes et ruban « remove before flight » qui flotte au nez
-    c.fillStyle = '#f2bf3a'; poly(c, [x - 8, gy, x - 5.4, gy, x - 6.7, gy - 2]); c.fill();
-    poly(c, [x + 4.6, gy, x + 7.2, gy, x + 5.9, gy - 2]); c.fill();
-    const fl = Math.sin(clock * 6 + k * 1.7 + i) * 1.1;
-    c.strokeStyle = '#d3262e'; c.lineWidth = 1.1; c.lineCap = 'round'; c.beginPath();
-    c.moveTo(x + 8.4, gy - 6.4); c.quadraticCurveTo(x + 10.4, gy - 5 + fl * 0.4, x + 11.6, gy - 3.4 + fl); c.stroke();
-  }
-  // plaque émaillée de l'aire + compteur du total en réserve quand les places ne suffisent plus
-  const pw = 34, px = 87, py = gy - 12;
-  rr(c, px, py, pw, 12, 2.5); c.fillStyle = 'rgba(18,30,52,.92)'; c.fill();
-  c.strokeStyle = 'rgba(205,178,122,.8)'; c.lineWidth = 0.8; rr(c, px + 0.5, py + 0.5, pw - 1, 11, 2); c.stroke();
-  c.fillStyle = '#e3cf9f'; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = '700 6.4px ' + FONT; spc(c, '0.6px');
-  c.fillText(res > show ? 'RÉS. ×' + res : 'RÉSERVE', px + pw / 2 + 0.3, py + 6.4); spc(c, '0px');
-  lbAdd(px, py, pw, 12, 'reserve' + i, 1);
-  // mécanicien d'inspection : ronde le long de la réserve, caisse à outils, pause à chaque bout
-  const pp = pingPong(clock, 16, i * 0.23), mx = lerp(RES_SPOTS[0] - 4, RES_SPOTS[show - 1] + 10, pp[0]);
-  drawFig(c, STAFF.mech, pp[2] ? 'walk' : 'idle', pp[2] ? (clock * 1.35 + i * 0.3) % 1 : (clock / 3.4 + i * 0.2) % 1, 8, mx, gy + 1.4, PH, pp[2] ? pp[1] : (pp[0] > 0.5 ? -1 : 1), 0.82);
 }
 // vie sur l'aire : agent de piste en ronde (guidage, pauses face aux appareils) + visiteur qui regarde
 function apronLife(c, row, i, clock, W) {
@@ -5275,7 +5241,7 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   }
   { const Wd = windRead(G, S, b, now); if (NOTERM) sock2(c, padX - 38, y + 74, 21, Wd.side, WX.hold[i] && (WX.fx === 'gust' || WX.fx === 'gale' || WX.fx === 'willi') ? 1 : Wd.tense, Wd.fore, Wd.gust, clock, i * 1.7, dh('manche') ? ['#2f8f9d', '#f2c230', '#d1495b', '#ffffff'] : ['#ff6a1a', '#ffffff']); }
   const crewWave = traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstMode, dustCol, clock, hold);
-  if (ACCM) { reserveDraw(c, row, n, tier, ty, reg, lv, i, clock, W); apronLife(c, row, i, clock, W); } // C2 : réserve garée + ronde de piste
+  if (ACCM) apronLife(c, row, i, clock, W); // C2 : ronde de piste
   if (hold === 1) holdDress(c, padX, padY - cyOff, sc, clock, i, WX.fx, y);
   if (ACCM && hold) { // descente de l'appareil arrêté (rotor au sol) et retour par la passerelle : 3 passagers + pilote
     for (let k = 0; k < 4; k++) { const t = clock - STOPAT[i] - k * 0.75, T = 4.6; if (t < 0 || t > T) continue;

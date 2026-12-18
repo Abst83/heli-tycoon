@@ -2715,7 +2715,7 @@ body.u72tuto #photoBtn{display:none}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-base-vivante-45">
+<meta name="ht-build" content="v77-base-vivante-46">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -4870,7 +4870,7 @@ function planSec(){
      <div class="pl-acts">${plan.pool.length?`<button data-planpool="${l.i}">Déplacer ici</button>`:''}
      <button data-planrec="1"><i class="plq-lamp" aria-hidden="true"></i>Recruter${plan.candPilots?`<small>${plan.candPilots} candidature${plan.candPilots>1?'s':''}</small>`:''}</button></div></div>`;
   return `<div class="pl-line"><div class="pl-lh"><b>${esc(l.name)}</b><small>${esc(l.mission)}</small></div>${pilot}<div class="pl-cr">${chef}</div></div>`}).join('')+'</div>';
- if(plan.pool.length)h+=plqSec('Réserve',plan.pool.length+'')+'<div class="pl-lines">'+plan.pool.map(p=>`<div class="pl-line">${planPerson(p,p.rest?'au repos':'prêt à voler')}${planPickRow(p,plan)}</div>`).join('')+'</div>';
+ if(plan.pool.length)h+=plqSec('Pilotes disponibles',plan.pool.length+'')+'<div class="pl-lines">'+plan.pool.map(p=>`<div class="pl-line">${planPerson(p,p.rest?'au repos':'prêt à voler')}${planPickRow(p,plan)}</div>`).join('')+'</div>';
  h+=plqSec('Atelier',plan.meca.length+' mécanicien'+(plan.meca.length>1?'s':''));
  h+=`<p class="plq-note">${LI('wrench')}${esc(plan.mxTxt)}${plan.mechChief?' · visites auto':''}</p>`;
  if(plan.meca.length)h+='<div class="pl-lines">'+plan.meca.map(p=>`<div class="pl-line">${planPerson(p,'visites plus courtes')}</div>`).join('')+'</div>';

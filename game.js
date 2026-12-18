@@ -1790,7 +1790,7 @@ const EVD = [
     start(S, c, b, now) { runFor(c, now, 240); evM(S, c, 'vip', 3, 240, -1, now); fx({ type: 'vipNow', bk: b.k, lvl: 1 }); } },
   { id: 'aide', tone: 'pos', w: 1.5, title: 'Aide régionale à l\'emploi', text: 'Embauches subventionnées : améliorations −30 % pendant 3 min.', scene: 'Panneau « On recrute » au bord des aires, candidats avec CV', acts: {},
     start(S, c, b, now) { runFor(c, now, 180); evM(S, c, 'cost', 0.7, 180, -1, now); } },
-  { id: 'renfort', tone: 'pos', w: 2, title: 'Pilote de réserve', text: 'Une pilote chevronnée en renfort : {ligne} ×5 pendant 2 min.', scene: 'Pilote en combinaison, casque sous le bras, rejoint l\'hélisurface {ligne}', acts: {}, pick: 'weak',
+  { id: 'renfort', tone: 'pos', w: 2, title: 'Pilote en renfort', text: 'Une pilote chevronnée en renfort : {ligne} ×5 pendant 2 min.', scene: 'Pilote en combinaison, casque sous le bras, rejoint l\'hélisurface {ligne}', acts: {}, pick: 'weak',
     cond: (S, b) => openRoutes(b) >= 3, start(S, c, b, now) { runFor(c, now, 120); evM(S, c, 'r', 5, 120, c.i, now); } },
   { id: 'fidele', tone: 'pos', w: 1.5, title: 'Client fidèle', text: 'Un habitué propose un contrat express (récompense ×2). Touche pour l\'accepter.', scene: 'Homme d\'affaires souriant au comptoir avec un dossier', acts: { ok: 'Accepter le contrat' },
     start(S, c, b, now) { c.st = 'offer'; c.exp = now + 90000; c.def = 'no'; },
@@ -4880,7 +4880,7 @@ function trainCost(S, id) {
   return fin(Math.max(400 * CFG.baseF[b.k], refIncCache(S, b) * CFG.team.trainSec) * CFG.team.trainGrow ** ((m.lv || 1) - 1));
 }
 const CHEF_N = ['Marco', 'Elsa', 'Laurent', 'Sarah', 'Anouk', 'Chloé', 'Paoli', 'Lina', 'Bastien', 'Romane']; // chefs de ligne (mêmes prénoms que l'interface)
-// planning d'une base : lignes (pilote, chef de ligne, bonus en €/s), réserve, atelier, alertes en mots
+// planning d'une base : lignes (pilote, chef de ligne, bonus en €/s), pilotes disponibles, atelier, alertes en mots
 function teamPlan(S, bk) {
   S = S || curS; bk = bkOf(S, bk); const b = S.bases[bk], ref = Date.now() + 1e12;
   const at = crewAt(S, bk), cabin = {}; for (const p of at) if (p.post === 'cabin') cabin[p.i] = p;
