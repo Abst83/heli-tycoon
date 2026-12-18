@@ -7,6 +7,26 @@ const FONT = '-apple-system, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto
 const TAU = Math.PI * 2, PI = Math.PI;
 const GY = 74, LY = 62, RH = 128;          // rep\u00e8res locaux d'une ligne : sol, atterrissage destination, hauteur
 let DPR = 1, errLogged = false, depth = 0;
+// tranche D : mode batterie/qualité + marque de la compagnie (lus depuis S à chaque frame)
+let QLT = { anim: 1, pers: 1, part: 1, canv: 2 }, BRAND = null;
+function brandOf() { const br = lastS && lastS.co && lastS.co.brand; return br && br.set ? br : null; }
+function brandKey() { const br = brandOf(); return br ? br.name + '|' + br.logo + '|' + br.c1 + '|' + br.c2 : ''; }
+function setQuality(q) { if (q && typeof q === 'object') QLT = { anim: q.anim ? 1 : 0, pers: q.pers ? 1 : 0, part: q.part ? 1 : 0, canv: +q.canv || 2 }; return QLT; }
+// blason de la compagnie, dessiné (rotor, aile, montagne, vague, étoile, bouclier)
+function brandLogo(c, id, x, y, r, c1, c2) {
+  c.save(); c.translate(x, y);
+  c.fillStyle = c2; circ(c, 0, 0, r); c.fill();
+  c.strokeStyle = c1; c.lineWidth = Math.max(1, r * 0.14); c.beginPath(); c.arc(0, 0, r - c.lineWidth / 2, 0, TAU); c.stroke();
+  c.fillStyle = '#f8f6f0'; c.strokeStyle = '#f8f6f0'; c.lineCap = 'round';
+  const u = r / 10;
+  if (id === 'aile') { poly(c, [-7 * u, 3 * u, 7 * u, -5 * u, 5 * u, 1 * u, 7 * u, 1 * u, 3 * u, 5 * u, -4 * u, 5 * u]); c.fill(); }
+  else if (id === 'montagne') { poly(c, [-7 * u, 5 * u, -2 * u, -5 * u, 1 * u, 0, 3.5 * u, -3.5 * u, 7 * u, 5 * u]); c.fill(); }
+  else if (id === 'vague') { c.lineWidth = 2 * u; for (const dy of [-2.6, 1.4]) { c.beginPath(); for (let k = 0; k <= 8; k++) { const xx = (-6.5 + k * 1.625) * u, yy = (dy + Math.sin(k / 8 * TAU) * 1.7) * u; k ? c.lineTo(xx, yy) : c.moveTo(xx, yy); } c.stroke(); } }
+  else if (id === 'etoile') { c.beginPath(); for (let k = 0; k < 10; k++) { const a = -PI / 2 + k * PI / 5, rr2 = (k % 2 ? 3 : 7) * u; k ? c.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2) : c.moveTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } c.closePath(); c.fill(); }
+  else if (id === 'bouclier') { c.beginPath(); c.moveTo(0, -7 * u); c.lineTo(5.5 * u, -4.5 * u); c.lineTo(5.5 * u, 1 * u); c.quadraticCurveTo(5.5 * u, 5.5 * u, 0, 7.5 * u); c.quadraticCurveTo(-5.5 * u, 5.5 * u, -5.5 * u, 1 * u); c.lineTo(-5.5 * u, -4.5 * u); c.closePath(); c.fill(); c.fillStyle = c1; circ(c, 0, 0, 2.2 * u); c.fill(); }
+  else { c.lineWidth = 2 * u; for (let k = 0; k < 3; k++) { const a = k * TAU / 3 - PI / 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * 6.5 * u, Math.sin(a) * 6.5 * u); c.stroke(); } circ(c, 0, 0, 2 * u); c.fill(); }
+  c.restore();
+}
 /* v7.2 : sans minibus (HTG.CFG.noBus === true, relu à chaque image). Plus de minibus, de voie de service, d'abribus, de parking
    ni de marquage « BUS » : une allée piétonne à tapis roulant mène les passagers débarqués jusqu'à l'Accueil, et la place libérée
    sert au décor (jardins, équipage au repos, chariots à bagages). Avec un ancien moteur (noBus absent), le rendu v7.1 est intact. */
@@ -123,16 +143,29 @@ const TH = { // v6.4 « golden hour » nette : ciel bleu franc -> horizon lumine
   city:  { sky: ['#2f7cc2', '#85bce2', '#f1dfbd', '#ffcf8a'], far: '#b0825c', far2: '#d8b990', ground: '#f0cf92', ground2: '#d29e56', grass: '#86ad48', water: ['#16c8bf', '#07688c'], sand: '#f4d592', rock: '#bb7c44', accent: '#d99a2a', sun: '#ffc870', kind: 'desert', wx: 'sand' },
   north: { sky: ['#2f5c88', '#7ea2c4', '#d2dee8', '#f5d4b4'], far: '#4e6984', far2: '#88a1b7', ground: '#a6aeb5', ground2: '#7c858d', grass: '#76997b', water: ['#2a7696', '#0c314e'], sand: '#d8dcdf', rock: '#5a6672', accent: '#ea7f34', sun: '#ffd2a8', kind: 'ocean', wx: 'snow2' },
   south: { sky: ['#324fa0', '#7f95d6', '#e9c9bb', '#ffb98a'], far: '#655f94', far2: '#a29cca', ground: '#c9a85e', ground2: '#9c7e3c', grass: '#a0aa50', water: ['#30b4c6', '#105884'], sand: '#e8d9b0', rock: '#786a62', accent: '#7656b8', sun: '#ffbf8c', kind: 'land', wx: 'wind' },
-  peak:  { sky: ['#1650b8', '#4f8ee6', '#c9def6', '#ffe2c4'], far: '#66739f', far2: '#a9b7da', ground: '#b49674', ground2: '#8a6f50', grass: '#97a95a', water: ['#3296d6', '#0f4c8a'], sand: '#e5dbca', rock: '#74685e', accent: '#d23c4c', sun: '#ffd8a8', kind: 'land', wx: 'snow' }
+  peak:  { sky: ['#1650b8', '#4f8ee6', '#c9def6', '#ffe2c4'], far: '#66739f', far2: '#a9b7da', ground: '#b49674', ground2: '#8a6f50', grass: '#97a95a', water: ['#3296d6', '#0f4c8a'], sand: '#e5dbca', rock: '#74685e', accent: '#d23c4c', sun: '#ffd8a8', kind: 'land', wx: 'snow' },
+  // v7.7 tranche C : mêmes géométries (coast/land/desert), palettes propres
+  ice:   { sky: ['#2a5f96', '#6ea3c8', '#c4dcea', '#ffe0c0'], far: '#4c6478', far2: '#93aec0', ground: '#5c6658', ground2: '#414a40', grass: '#7d9a5e', water: ['#2e8aa8', '#103e5c'], sand: '#3a3f42', rock: '#33383c', accent: '#e4580b', sun: '#ffd9ae', kind: 'coast', wx: 'snow2' },
+  japan: { sky: ['#2a6cb4', '#6fa8dc', '#cfe4f4', '#ffe4c8'], far: '#5a7292', far2: '#9db4cc', ground: '#7fae56', ground2: '#59823c', grass: '#8fc25e', water: ['#2e9ec4', '#0f5c86'], sand: '#efe0c4', rock: '#7a7268', accent: '#d23c4c', sun: '#ffdcae', kind: 'land', wx: 'gull' },
+  canyon:{ sky: ['#2a74c4', '#7ab2e2', '#f2ddba', '#ffc890'], far: '#a8664a', far2: '#cc9678', ground: '#d99a68', ground2: '#b47444', grass: '#a8a458', water: ['#2ea8b8', '#0f6a7c'], sand: '#eec898', rock: '#a85c3c', accent: '#c8502e', sun: '#ffc078', kind: 'desert', wx: 'sand' },
+  safari:{ sky: ['#2f7cc0', '#82b6e0', '#f0dcba', '#ffc890'], far: '#8a7a5c', far2: '#b8a67e', ground: '#cba85e', ground2: '#a8883e', grass: '#b0a852', water: ['#3aa8a0', '#14605e'], sand: '#ecd9a8', rock: '#8a6c4e', accent: '#d97c2e', sun: '#ffc878', kind: 'land', wx: 'wind' },
+  carib: { sky: ['#1f74c4', '#54a8e4', '#b8e4f4', '#ffe8bc'], far: '#4a86a4', far2: '#8fc0d4', ground: '#f2dcab', ground2: '#dec088', grass: '#5fae5c', water: ['#16c8c4', '#077a96'], sand: '#f8e8bc', rock: '#b08a68', accent: '#e45c7c', sun: '#ffda8c', kind: 'coast', wx: 'gull' },
+  aus:   { sky: ['#2468b8', '#5e9edc', '#c2dcf2', '#ffe2b4'], far: '#96684e', far2: '#c09a7a', ground: '#d88a58', ground2: '#b0683c', grass: '#9aa452', water: ['#18b8c0', '#0a6a8c'], sand: '#f0d4a0', rock: '#a85c38', accent: '#e0643f', sun: '#ffd088', kind: 'coast', wx: 'sand' }
 };
-const THK = ['sea', 'mount', 'city', 'north', 'south', 'peak'];
+const THK = ['sea', 'mount', 'city', 'north', 'south', 'peak', 'ice', 'japan', 'canyon', 'safari', 'carib', 'aus'];
 const LMK = {
   sea:   ['beach', 'island', 'casino', 'yacht', 'gorge', 'island', 'cliff', 'lighthouse', 'beach', 'cruise'],
   mount: ['peak', 'chalet', 'glacier', 'village', 'lake', 'chalet', 'horn', 'spires', 'observatory', 'refuge'],
   city:  ['tower', 'palm', 'marina', 'dunes', 'mosque', 'island', 'oasis', 'ring', 'yacht', 'tower'],
   north: ['rig', 'rig', 'turbine', 'ship', 'harbor', 'harbor', 'lighthouse', 'rig', 'tanker', 'polar'],
   south: ['spires', 'glacier', 'harbor', 'spires', 'lighthouse', 'lake', 'island', 'glacier', 'whale', 'polar'],
-  peak:  ['stupa', 'village', 'camp', 'peak', 'lake', 'horn', 'village', 'peak', 'stupa', 'flagpeak']
+  peak:  ['stupa', 'village', 'camp', 'peak', 'lake', 'horn', 'village', 'peak', 'stupa', 'flagpeak'],
+  ice:   ['harbor', 'lake', 'gorge', 'peak', 'gorge', 'beach', 'glacier', 'horn', 'island', 'cliff'],
+  japan: ['marina', 'peak', 'stupa', 'tower', 'chalet', 'beach', 'harbor', 'spires', 'island', 'refuge'],
+  canyon:['cliff', 'gorge', 'gorge', 'gorge', 'spires', 'lake', 'spires', 'cliff', 'dunes', 'cliff'],
+  safari:['village', 'village', 'peak', 'camp', 'island', 'lake', 'gorge', 'dunes', 'village', 'village'],
+  carib: ['harbor', 'beach', 'tower', 'palm', 'island', 'island', 'island', 'beach', 'island', 'yacht'],
+  aus:   ['harbor', 'island', 'dunes', 'tower', 'dunes', 'island', 'tower', 'harbor', 'island', 'dunes']
 };
 const WATERY = { beach: 1, island: 1, yacht: 1, cruise: 1, gorge: 1, cliff: 1, lighthouse: 1, palm: 1, marina: 1, rig: 1, turbine: 1, ship: 1, tanker: 1, whale: 1 };
 const HELI_COL = ['#c8553d', '#d99a4e', '#3f8f88', '#35608f', '#6d5a8f', '#b5656e', '#4f7d5c', '#d4a24a', '#2f7f9e', '#d9774e'];
@@ -239,6 +272,11 @@ function backVeg(c, th, P, R, x0, x1) {
     else if (th === 'city') { if (v === 0) palm(c, x, gy, 24 + R() * 6, (R() - 0.5) * 8); else shrub(c, x, gy, 3.8, '#6f8f3c', v === 1 ? '#f08ab0' : '#f6f0e6', R); }
     else if (th === 'south') { if (v === 0) pine(c, x, gy, 15 + R() * 5, '#3f5f3a', false); else shrub(c, x, gy, 3.8 + R() * 2, ['#7a6a34', '#8a4a2c', '#5f7036'][k % 3], null, R); }
     else if (th === 'peak') shrub(c, x, gy, 3 + R() * 1.5, '#6a7440', null, R);
+    else if (th === 'ice') { if (v === 0) shrub(c, x, gy, 3.4, '#5e7a4a', '#c86aa0', R); else rock(c, [x - 5, gy, x - 2, gy - 7 - R() * 4, x + 3, gy - 6, x + 6, gy], P.rock); }
+    else if (th === 'japan') { if (v === 0) shrub(c, x, gy, 4.6, '#e8a8bc', '#f6d4e0', R); else if (v === 1) pine(c, x, gy, 15 + R() * 6, '#2f5f42', false); else shrub(c, x, gy, 3.8, '#4f8a4a', null, R); }
+    else if (th === 'canyon' || th === 'aus') { if (v === 0) shrub(c, x, gy, 3.2, '#8a9645', null, R); else rock(c, [x - 6, gy, x - 3, gy - 9 - R() * 5, x + 4, gy - 7, x + 7, gy], P.rock); }
+    else if (th === 'safari') { if (v === 0) { c.strokeStyle = '#6b4a2c'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x, gy); c.lineTo(x + 1, gy - 12); c.moveTo(x + 1, gy - 12); c.lineTo(x - 5, gy - 17); c.moveTo(x + 1, gy - 12); c.lineTo(x + 7, gy - 16); c.stroke(); ell(c, x + 1, gy - 18, 11, 2.6); c.fillStyle = '#6f8a3c'; c.fill(); } else shrub(c, x, gy, 3.6, '#8a9645', null, R); }
+    else if (th === 'carib') { if (v === 0) palm(c, x, gy, 23 + R() * 6, (R() - 0.5) * 8); else shrub(c, x, gy, 3.8, '#4f9a4a', '#e45c7c', R); }
   }
   if (th === 'peak' && w > 40) { // guirlande de drapeaux de prières
     const fx0 = x0 + 4, fx1 = x1 - 4; c.strokeStyle = 'rgba(60,50,40,.7)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(fx0, gy - 16); c.quadraticCurveTo((fx0 + fx1) / 2, gy - 8, fx1, gy - 14); c.stroke();
@@ -740,34 +778,192 @@ function buildFar(W, th, P, i, R) {
   const hz = P.kind === 'coast' || P.kind === 'ocean' ? 64 : GY;
   if (P.kind === 'land') { // trois plans de crêtes, de plus en plus fondus dans le ciel avec la distance
     const snowy = th !== 'south' || i % 2 === 0;
-    ridge(c, W, GY - 18, 28 + R() * 14, mix(P.far2, P.far, 0.25), hzC, R, snowy, GY + 12);
-    ridge(c, W, GY - 6, 18 + R() * 10, mix(P.far, '#34465e', 0.12), hzC, R, snowy && th === 'peak', GY + 12);
-    ridge(c, W, GY + 2, 8 + R() * 6, mix(mix(P.far, P.grass, 0.4), '#2c3e50', 0.3), hzC, R, false, GY + 12);
-    c.fillStyle = vgrad(c, GY - 12, GY + 2, [hexA(hzC, 0), hexA(hzC, 0.3)]); c.fillRect(0, GY - 12, W, 22);
+    ridge(c, W, GY - 14, 40 + R() * 16, mix(P.far, '#2c4266', 0.22), hzC, R, snowy, GY + 12);
+    ridge(c, W, GY - 4, 26 + R() * 12, mix(P.far, '#24344e', 0.3), hzC, R, snowy && th === 'peak', GY + 12);
+    ridge(c, W, GY + 2, 13 + R() * 7, mix(mix(P.far, P.grass, 0.45), '#22344a', 0.32), hzC, R, false, GY + 12);
+    c.fillStyle = vgrad(c, GY - 12, GY + 2, [hexA(hzC, 0), hexA(hzC, 0.14)]); c.fillRect(0, GY - 12, W, 22);
   } else if (P.kind === 'desert') {
-    ridge(c, W, GY - 6, 10 + R() * 6, mix(P.far2, hzC, 0.45), hzC, R, false, GY + 12);
-    const cx0 = 90 + R() * (W - 230), tc = mix('#7f9cb8', P.sky[2], 0.35);
+    ridge(c, W, GY - 4, 16 + R() * 8, mix(P.far2, P.far, 0.35), hzC, R, false, GY + 12);
+    const cx0 = 112 + R() * Math.max(30, W - 300), tc = mix('#7f9cb8', P.sky[2], 0.35);
     for (let k = 0; k < 7; k++) { const bx = cx0 + k * 19 + R() * 8, bh = 8 + R() * 24, ty0 = GY - 8 - bh, bw = 7;
       c.fillStyle = vgrad(c, ty0, GY, [mix(tc, '#ffe2b0', 0.25), tc]); c.fillRect(bx, ty0, bw, bh + 20);
       c.fillStyle = 'rgba(30,50,90,.22)'; c.fillRect(bx + bw * 0.55, ty0, bw * 0.45, bh + 20);
       c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(bx, ty0, 0.7, bh + 20);
       c.fillStyle = 'rgba(255,255,255,.16)'; for (let yy = ty0 + 3; yy < GY - 6; yy += 3) c.fillRect(bx, yy, bw, 0.5);
       if (k === 3) { c.fillStyle = tc; poly(c, [bx + 2.5, ty0, bx + 4.5, ty0, bx + 3.5, ty0 - 14]); c.fill(); } }
-    c.fillStyle = vgrad(c, GY - 20, GY + 2, [hexA(hzC, 0), hexA(hzC, 0.5)]); c.fillRect(0, GY - 20, W, 22);
-    ridge(c, W, GY, 5 + R() * 4, mix(P.far2, P.sand, 0.5), hzC, R, false, GY + 12);
+    c.fillStyle = vgrad(c, GY - 20, GY + 2, [hexA(hzC, 0), hexA(hzC, 0.22)]); c.fillRect(0, GY - 20, W, 22);
+    ridge(c, W, GY, 9 + R() * 5, mix(P.far, P.sand, 0.35), hzC, R, false, GY + 12);
   } else { // côte au large en couches atmosphériques (une ligne sur deux), îlots voilés
-    if (i % 2 === 0 || R() < 0.4) { VL = o.vl = []; coastFar(c, W, hz, P, R, (i >> 1) % 2 ? -1 : 1, 0.9, P.kind === 'ocean', RD1 - 30); VL = null; }
-    for (let k = 0; k < 1; k++) {
-      const cx = 60 + R() * (W - 120), rw = 40 + R() * 50, rh = 5 + R() * 7, col = mix(P.far2, hzC, 0.25 + k * 0.15);
+    { VL = o.vl = []; coastFar(c, W, hz, P, R, (i >> 1) % 2 ? -1 : 1, 1.15, P.kind === 'ocean', RD1 - 30); VL = null; }
+    for (let k = 0; k < 2; k++) {
+      const cx = 110 + k * (W * 0.42) + R() * 60, rw = 46 + R() * 54, rh = 8 + R() * 8, col = mix(P.far, hzC, 0.12 + k * 0.14);
       c.beginPath(); c.moveTo(cx - rw, hz + 1);
       for (let x = -rw; x <= rw; x += 3) { const e = Math.pow(1 - (x / rw) * (x / rw), 0.7); c.lineTo(cx + x, hz + 1 - rh * e * (0.75 + 0.25 * Math.sin(x * 0.21 + k * 3))); }
       c.lineTo(cx + rw, hz + 1); c.closePath(); c.fillStyle = col; c.fill();
     }
   }
+  farLandmark(c, W, th, P, i, hz);
   return o;
 }
+// repère lointain propre à chaque base, posé dans la fenêtre que le terminal (à gauche) et la destination
+// (à droite) laissent libre : c'est lui qui rend le décor de la base lisible derrière chaque ligne.
+function farLandmark(c, W, th, P, i, hz) {
+  const R = rng(i * 131 + THK.indexOf(th) * 17 + 3);
+  const cx = Math.min(W - 120, 142 + (i % 4) * 36), by = (P.kind === 'coast' || P.kind === 'ocean' ? hz + 2 : GY + 3);
+  const dk = mix(P.far, '#1f3049', 0.35), md = mix(P.far, '#2c4266', 0.15);
+  if (th === 'sea') { // village perché et phare, en grand dans la fenêtre libre : terminal x<84, destination x>0,6W, aire y>74
+    const x0 = 84, x1 = Math.round(W * 0.6) - 4, vx = x0 + (x1 - x0) * 0.42 + (i % 3 - 1) * 7;
+    mountain(c, x0, x1, vx, by - 54, by + 2, mix('#2e6b4f', '#1c3a4a', 0.3), false); // colline verte contrastée, pas un lointain pâle
+    mountain(c, x0 + 34, x1, vx + 52, by - 38, by + 2, mix('#3f7a58', '#24424a', 0.25), false);
+    const cols = ['#ef6f5e', '#f2c14e', '#f4e3c2', '#e88ca0', '#ffffff', '#f28c4e'];
+    for (let k = 0; k < 6; k++) house(c, x0 + 18 + k * 17, by - 2 - (k % 3) * 6, 15, 13 + (k % 3) * 3.4, cols[k], '#9c3f28');
+    c.fillStyle = '#f4e3c2'; c.fillRect(vx - 3, by - 40, 7, 22); // clocher du village
+    c.fillStyle = '#9c3f28'; poly(c, [vx - 5, by - 40, vx + 6, by - 40, vx + 0.5, by - 50]); c.fill();
+    c.fillStyle = '#2b3a46'; c.fillRect(vx - 1.4, by - 36, 3.4, 5);
+    stonePine(c, x1 - 34, by, 40, R); cypress(c, x0 + 9, by, 34); cypress(c, x1 - 20, by, 28);
+    const lx = x1 - 9; // phare rouge et blanc, impossible à manquer
+    c.fillStyle = '#f8f3e8'; c.fillRect(lx - 4, by - 44, 8, 44); c.fillStyle = '#d02f26';
+    c.fillRect(lx - 4, by - 36, 8, 7); c.fillRect(lx - 4, by - 22, 8, 7); c.fillRect(lx - 4, by - 8, 8, 6);
+    c.fillStyle = '#2b3a46'; c.fillRect(lx - 5.4, by - 48, 10.8, 4.4);
+    c.fillStyle = '#ffe98a'; c.fillRect(lx - 2.6, by - 47, 5.2, 3);
+    c.fillStyle = 'rgba(255,240,180,.35)'; poly(c, [lx + 3, by - 47, lx + 34, by - 54, lx + 34, by - 38]); c.fill();
+  } else if (th === 'mount') { // chalet, épicéas et télécabine
+    mountain(c, cx - 70, cx + 66, cx + 6, by - 46, by + 2, md, true);
+    pine(c, cx - 44, by, 30, '#2c5a3c', true); pine(c, cx - 30, by, 22, '#35684a', false); pine(c, cx + 44, by, 26, '#2c5a3c', true);
+    house(c, cx + 8, by, 26, 15, '#a8754a', '#5a3c22');
+    c.strokeStyle = 'rgba(40,52,66,.75)'; c.lineWidth = 0.9; c.beginPath(); c.moveTo(cx - 58, by - 34); c.lineTo(cx + 60, by - 22); c.stroke();
+    const gx = cx - 16 + (i % 3) * 14, gy = by - 31 + (gx - (cx - 58)) * 0.1;
+    c.fillStyle = '#d1495b'; rr(c, gx - 5, gy + 3, 10, 8, 1.6); c.fill(); c.fillStyle = '#bfe0ee'; c.fillRect(gx - 3.6, gy + 4.6, 7.2, 3.2);
+    c.strokeStyle = '#3c454c'; c.lineWidth = 1; c.beginPath(); c.moveTo(gx, gy + 3); c.lineTo(gx, gy); c.stroke();
+  } else if (th === 'city') { // grande aiguille et palmiers
+    const tc = mix('#7f9cb8', P.sky[2], 0.2);
+    c.fillStyle = tc; poly(c, [cx - 10, by, cx + 10, by, cx + 5, by - 34, cx + 2, by - 56, cx + 0.6, by - 74, cx - 0.6, by - 74, cx - 2, by - 56, cx - 5, by - 34]); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.4)'; poly(c, [cx - 10, by, cx - 3, by, cx - 1, by - 56, cx - 0.6, by - 74, cx - 2, by - 56, cx - 5, by - 34]); c.fill();
+    for (let k = 0; k < 4; k++) { const bx = cx - 46 + k * 26 + (k > 1 ? 22 : 0), bh = 16 + ((k * 7 + i * 3) % 14);
+      c.fillStyle = mix(tc, '#ffe2b0', 0.18); c.fillRect(bx, by - bh, 13, bh); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(bx, by - bh, 4, bh);
+      c.fillStyle = 'rgba(255,240,200,.6)'; for (let yy = by - bh + 3; yy < by - 3; yy += 4) c.fillRect(bx + 6, yy, 5, 1.2); }
+    palm(c, cx - 56, by + 1, 26, -4); palm(c, cx + 54, by + 1, 22, 4);
+  } else if (th === 'north') { // plateforme et navire de ravitaillement au large
+    const rig = (x, s) => { c.fillStyle = dk;
+      for (const lx of [-11, -4, 4, 11]) c.fillRect(x + lx * s - 0.8, by - 10 * s, 1.6, 10 * s + 2);
+      c.fillRect(x - 15 * s, by - 14 * s, 30 * s, 4 * s); c.fillRect(x - 12 * s, by - 19 * s, 15 * s, 5 * s);
+      poly(c, [x + 5 * s, by - 14 * s, x + 8 * s, by - 32 * s, x + 9.4 * s, by - 32 * s, x + 11 * s, by - 14 * s]); c.fill();
+      c.fillStyle = '#e0a800'; c.fillRect(x - 15 * s, by - 14 * s, 30 * s, 1.6 * s);
+      c.fillStyle = '#ffe9b0'; for (let k = 0; k < 4; k++) c.fillRect(x - 11 * s + k * 6 * s, by - 17.4 * s, 2 * s, 1.4 * s); };
+    rig(cx - 18, 1.15); rig(cx + 44, 0.8);
+    c.fillStyle = '#2f4858'; poly(c, [cx - 62, by - 4, cx - 34, by - 4, cx - 38, by + 1, cx - 58, by + 1]); c.fill();
+    c.fillStyle = '#eef2f5'; c.fillRect(cx - 44, by - 10, 9, 6); c.fillStyle = '#e0a800'; c.fillRect(cx - 60, by - 7, 13, 2.4);
+  } else if (th === 'south') { // aiguilles de granit et lengas
+    mountain(c, cx - 66, cx + 62, cx - 14, by - 52, by + 2, md, true);
+    mountain(c, cx - 6, cx + 58, cx + 26, by - 38, by + 2, dk, true);
+    pine(c, cx - 48, by, 22, '#3f5f3a', false); pine(c, cx + 50, by, 18, '#46603a', false);
+    shrub(c, cx - 30, by - 1, 5, '#5a6b3a', '#f2c230', R); shrub(c, cx + 38, by - 1, 4.4, '#6b7440', null, R);
+  } else if (th === 'peak') { // géants enneigés, chorten et drapeaux de prières
+    mountain(c, cx - 72, cx + 40, cx - 18, by - 56, by + 2, md, true);
+    mountain(c, cx - 4, cx + 68, cx + 32, by - 42, by + 2, dk, true);
+    const x = cx + 2; c.fillStyle = '#efe9dc'; c.fillRect(x - 7, by - 8, 14, 8); c.fillRect(x - 5, by - 15, 10, 7);
+    poly(c, [x - 4, by - 15, x + 4, by - 15, x, by - 24]); c.fill(); c.fillStyle = '#c9a24a'; c.fillRect(x - 0.7, by - 29, 1.4, 5);
+    const FL = ['#2f6fd4', '#f4f2ec', '#d1495b', '#3f9e55', '#e8c32a'];
+    c.strokeStyle = '#4a4036'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x, by - 24); c.quadraticCurveTo(cx - 30, by - 12, cx - 52, by - 16); c.stroke();
+    c.beginPath(); c.moveTo(x, by - 24); c.quadraticCurveTo(cx + 32, by - 12, cx + 54, by - 15); c.stroke();
+    for (let k = 0; k < 8; k++) { const u = (k + 0.5) / 8;
+      c.fillStyle = FL[k % 5]; c.fillRect(x - u * 52 - 1.4, by - 24 + u * 8 + Math.sin(u * PI) * 5, 2.8, 3.6);
+      c.fillStyle = FL[(k + 2) % 5]; c.fillRect(x + u * 54 - 1.4, by - 24 + u * 9 + Math.sin(u * PI) * 5, 2.8, 3.6); }
+  } else if (th === 'ice') { // volcan, glacier et maisons colorées
+    mountain(c, cx - 64, cx + 30, cx - 20, by - 40, by + 2, md, true);
+    c.fillStyle = mix(P.rock, '#5a6c7a', 0.3); poly(c, [cx + 2, by + 1, cx + 22, by - 34, cx + 36, by - 34, cx + 56, by + 1]); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.9)'; poly(c, [cx + 18, by - 27, cx + 22, by - 34, cx + 36, by - 34, cx + 40, by - 27]); c.fill();
+    c.fillStyle = 'rgba(255,140,60,.9)'; ell(c, cx + 29, by - 34, 5, 1.5); c.fill();
+    const cols = ['#c84a3c', '#e8b83c', '#3c7ab8', '#f2eee4', '#4a9a5c'];
+    for (let k = 0; k < 5; k++) house(c, cx - 48 + k * 12, by, 10, 9, cols[k], '#3a3f46');
+  } else if (th === 'japan') { // Fuji, pagode et torii
+    c.fillStyle = mix('#5a7292', '#33465e', 0.2); poly(c, [cx - 58, by + 1, cx - 12, by - 44, cx + 12, by - 44, cx + 58, by + 1]); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.95)'; poly(c, [cx - 18, by - 34, cx - 12, by - 44, cx + 12, by - 44, cx + 18, by - 34, cx + 8, by - 30, cx, by - 34, cx - 8, by - 30]); c.fill();
+    const px = cx - 52; c.fillStyle = '#8a3c34';
+    for (let k = 0; k < 4; k++) { const w = 17 - k * 3, y = by - k * 8; c.fillRect(px - w / 2 + 2, y - 5, w - 4, 5); poly(c, [px - w / 2, y - 5, px, y - 9.6, px + w / 2, y - 5]); c.fill(); }
+    const tx = cx + 52; c.fillStyle = '#c83c34'; c.fillRect(tx - 11, by - 24, 22, 2.6); c.fillRect(tx - 8, by - 17, 16, 1.8);
+    c.fillRect(tx - 8.6, by - 22, 2.4, 22); c.fillRect(tx + 6.2, by - 22, 2.4, 22);
+    shrub(c, cx - 34, by - 1, 6, '#e8a8bc', '#f6d4e0', R); shrub(c, cx + 36, by - 1, 5.4, '#e8a8bc', '#ffffff', R);
+  } else if (th === 'canyon') { // mesas en strates rouges
+    const mesa = (x, w, h) => { const cols = ['#b4744e', '#c98a5c', '#a85c3c', '#d99a68'];
+      for (let k = 0; k < 4; k++) { const yy = by - h + k * h / 4, ww = w * (1 - k * 0.07);
+        c.fillStyle = cols[k]; poly(c, [x - ww / 2, yy + h / 4, x - ww / 2 + 4, yy, x + ww / 2 - 4, yy, x + ww / 2, yy + h / 4]); c.fill(); } };
+    mesa(cx - 26, 74, 40); mesa(cx + 38, 52, 28); mesa(cx - 62, 40, 20);
+    shrub(c, cx - 44, by - 1, 4.4, '#8a9645', null, R); shrub(c, cx + 56, by - 1, 4, '#7d8a3c', null, R);
+  } else if (th === 'safari') { // Kilimandjaro et acacias
+    c.fillStyle = mix('#7a6c58', '#4c4234', 0.25); poly(c, [cx - 64, by + 1, cx - 18, by - 38, cx + 18, by - 38, cx + 64, by + 1]); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.95)'; poly(c, [cx - 22, by - 32, cx - 18, by - 38, cx + 18, by - 38, cx + 22, by - 32]); c.fill();
+    for (const ax of [cx - 50, cx + 48]) { c.strokeStyle = '#6b4a2c'; c.lineWidth = 2; c.beginPath();
+      c.moveTo(ax, by); c.lineTo(ax + 2, by - 16); c.moveTo(ax + 2, by - 16); c.lineTo(ax - 12, by - 23); c.moveTo(ax + 2, by - 16); c.lineTo(ax + 16, by - 22); c.stroke();
+      ell(c, ax + 2, by - 25, 22, 4.4); c.fillStyle = '#6f8a3c'; c.fill(); ell(c, ax - 6, by - 27.4, 12, 2.6); c.fillStyle = '#84a34c'; c.fill(); }
+  } else if (th === 'carib') { // île verte, phare et voiliers
+    mountain(c, cx - 62, cx + 58, cx - 6, by - 30, by + 2, mix('#3f7a5c', '#274a3a', 0.25), false);
+    palm(c, cx - 36, by, 28, -4); palm(c, cx + 30, by, 24, 4); palm(c, cx + 46, by, 19, 3);
+    c.fillStyle = '#f6f1e6'; c.fillRect(cx - 56, by - 26, 5, 26); c.fillStyle = '#d0453a';
+    c.fillRect(cx - 56, by - 21, 5, 4.4); c.fillRect(cx - 56, by - 12, 5, 4.4); c.fillRect(cx - 57, by - 29, 7, 3);
+    for (const bx of [cx + 62, cx - 72]) { c.fillStyle = 'rgba(255,255,255,.95)'; poly(c, [bx, by - 2, bx, by - 16, bx + 8, by - 2]); c.fill();
+      c.fillStyle = '#8a5a3c'; c.fillRect(bx - 5, by - 2, 15, 2.2); }
+  } else { // Australie : Uluru et voiles blanches
+    c.fillStyle = mix('#b85c38', '#7a3c22', 0.2); c.beginPath(); c.moveTo(cx - 8, by + 1);
+    c.quadraticCurveTo(cx - 4, by - 26, cx + 16, by - 30); c.lineTo(cx + 44, by - 30);
+    c.quadraticCurveTo(cx + 62, by - 24, cx + 64, by + 1); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,220,180,.4)'; c.beginPath(); c.moveTo(cx - 2, by + 1);
+    c.quadraticCurveTo(cx, by - 22, cx + 16, by - 30); c.lineTo(cx + 26, by - 30);
+    c.quadraticCurveTo(cx + 14, by - 12, cx + 12, by + 1); c.closePath(); c.fill();
+    const sx = cx - 58; c.fillStyle = 'rgba(250,248,242,.97)';
+    for (let k = 0; k < 3; k++) { const h = 24 - k * 6, x = sx + k * 11;
+      c.beginPath(); c.moveTo(x, by); c.quadraticCurveTo(x + 1.6, by - h, x + 9, by); c.closePath(); c.fill(); }
+    shrub(c, cx - 26, by - 1, 4.4, '#8a9645', null, R);
+  }
+}
+
 function hexA(h, a) { const [r, g, b] = rgbOf(h); return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; }
 function tuft(c, x, y, col) { c.fillStyle = col; c.globalAlpha = 0.55; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(x - 1.2 + k * 2, y); c.quadraticCurveTo(x + k * 2.6, y - 2.5, x + k * 3.4, y - 4.5 + Math.abs(k)); c.quadraticCurveTo(x + k * 1.6, y - 2, x + 1.2 + k * 2, y); c.fill(); } c.globalAlpha = 1; }
+// liseré de nature au premier plan de la ligne : plage et écume, eau du large, dune ou herbe selon la base.
+// Dessiné dans le cache, donc derrière les boutons et les personnages animés ; aucun toucher ajouté.
+function rowVerge(c, W, th, P, i) {
+  const R = rng(i * 97 + THK.indexOf(th) * 13 + 41), yT = P.kind === 'coast' ? RH - 16 : RH - 9; // plage franche, pas un liseré
+  const top = x => yT + Math.sin(x * 0.045 + i * 1.7) * 1.8;
+  const band = (dy) => { c.beginPath(); c.moveTo(-2, RH + 2); for (let x = -2; x <= W + 2; x += 6) c.lineTo(x, top(x) + dy); c.lineTo(W + 2, RH + 2); c.closePath(); };
+  if (P.kind === 'coast') {
+    band(0); c.fillStyle = vgrad(c, yT, RH, [shade(P.sand, 0.16), P.sand, shade(P.sand, -0.08)]); c.fill();
+    band(8.6); c.fillStyle = vgrad(c, RH - 8, RH, [mix(P.water[0], '#c8fff2', 0.3), P.water[0], mix(P.water[0], P.water[1], 0.45)]); c.fill(); // mer turquoise bien visible
+    c.strokeStyle = 'rgba(255,252,244,.98)'; c.lineWidth = 2.2; c.beginPath();
+    for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 8.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2; c.beginPath();
+    for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 12.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
+    // parasols de plage plantés dans le sable, hors des boutons (cabine x255-311, détails x317+, y80-122)
+    for (const [px, pc] of [[104, '#e0453a'], [206, '#1f8fbf'], [W - 16, '#f2a81d']]) {
+      c.strokeStyle = '#7a5a3c'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(px, RH - 3); c.lineTo(px + 1.6, yT + 1.6); c.stroke();
+      c.fillStyle = pc; c.beginPath(); c.moveTo(px - 11, yT + 4.6); c.quadraticCurveTo(px + 1.6, yT - 4.4, px + 14, yT + 4.6);
+      c.quadraticCurveTo(px + 8, yT + 2.4, px + 1.6, yT + 4.4); c.quadraticCurveTo(px - 5, yT + 2.4, px - 11, yT + 4.6); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.85)'; poly(c, [px + 1.6, yT - 3.4, px + 7.6, yT + 3.8, px + 3.4, yT + 4.2]); c.fill();
+      c.fillStyle = pc; c.fillRect(px - 8, RH - 4.6, 13, 2.2); } // serviette assortie
+    for (let k = 0; k < 10; k++) tuft(c, 90 + R() * (W - 100), yT + 4.6 + R() * 2.6, shade(P.grass, -0.3));
+    if (th === 'carib' || th === 'sea') for (let k = 0; k < 8; k++) { c.fillStyle = ['#e45c7c', '#f2c230', '#ffffff'][k % 3]; circ(c, 96 + R() * (W - 110), yT + 3.4 + R() * 3, 1.1); c.fill(); }
+  } else if (P.kind === 'ocean') {
+    band(0); c.fillStyle = vgrad(c, yT, RH, [mix(P.water[0], P.sky[3], 0.25), P.water[0], P.water[1]]); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 1.4; c.beginPath();
+    for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 0.6; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < 12; k++) c.fillRect(88 + R() * (W - 96), yT + 3 + R() * 5, 5 + R() * 9, 0.8);
+  } else if (P.kind === 'desert') {
+    band(0); c.fillStyle = vgrad(c, yT, RH, [shade(P.sand, 0.12), P.sand, shade(P.sand, -0.14)]); c.fill();
+    c.strokeStyle = 'rgba(255,245,220,.55)'; c.lineWidth = 1; c.beginPath();
+    for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 0.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
+    c.lineWidth = 0.8; for (let k = 0; k < 8; k++) { const xx = 92 + R() * (W - 110), yy = yT + 4 + R() * 4;
+      c.strokeStyle = 'rgba(140,90,40,.3)'; c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + 9, yy - 1.6, xx + 18, yy); c.stroke(); }
+    for (let k = 0; k < 7; k++) tuft(c, 94 + R() * (W - 104), yT + 3.6 + R() * 2.4, '#8a9645');
+  } else {
+    const snowy = th === 'peak' || th === 'mount';
+    band(0); c.fillStyle = vgrad(c, yT, RH, [shade(P.grass, 0.16), P.grass, shade(P.grass, -0.22)]); c.fill();
+    if (snowy) for (let k = 0; k < 4; k++) { ell(c, 100 + R() * (W - 120), yT + 4 + R() * 3.4, 9 + R() * 13, 1.9); c.fillStyle = 'rgba(252,253,255,.88)'; c.fill(); }
+    for (let k = 0; k < 14; k++) tuft(c, 90 + R() * (W - 100), yT + 3.2 + R() * 3, shade(P.grass, -0.34));
+    const fl = th === 'japan' ? ['#f6d4e0', '#ffffff'] : ['#ffffff', '#ffe066', '#c79be8', '#ff8aa0'];
+    for (let k = 0; k < 12; k++) { c.fillStyle = fl[k % fl.length]; circ(c, 94 + R() * (W - 108), yT + 2.4 + R() * 3.4, 0.85); c.fill(); }
+    for (let k = 0; k < 3; k++) { const rx = 104 + R() * (W - 130); rock(c, [rx, RH - 1, rx + 3, RH - 5.4, rx + 8, RH - 5, rx + 10, RH - 1], P.rock); }
+  }
+}
+
 function buildRow(W, th, P, i, nm) {
   const R = rng(THK.indexOf(th) * 97 + i * 13 + 7), A = [];
   const far = buildFar(W, th, P, i, R);
@@ -872,7 +1068,7 @@ function buildRow(W, th, P, i, nm) {
   if (ACCM) { const r0 = lastLo && lastLo.rows && lastLo.rows[i]; destStatic(c, W, P, th, lk, rng(i * 61 + 9), r0 ? destGeo(r0, W) : { x: Math.round(W * 0.6) }); }
   padRec = { x: W - 46, y: LY, r: 13 }; (LM[lk] || LM.island)(c, W - 46, P, R, W, A); rowPad[i] = padRec; padRec = null;
   texture(c, 0.12, () => c.rect(W - 130, 0, 130, GY + 4), W - 130, 0, 130, GY + 4);
-  apronStatic(c, g, P, th, R);
+  apronStatic(c, g, P, th, R, i);
   paintName(c, g.inf, nm, rng(i * 31 + 7));
   if (g.mx) mxPost(c, g.mx.x + g.mx.w / 2 - 4, g.mx.y + 4, g.mx.y + g.mx.h - 2);
   kioskBody(c, g.bt.x, g.bt.y, g.bt.w, g.bt.h, P.accent, th);
@@ -880,6 +1076,7 @@ function buildRow(W, th, P, i, nm) {
   // ombres longues des volumes de la ligne (abri, cabine) + lumière rasante sur le sol
   if (!NOBUS) longShadow(c, SHEL.x + 2, SHEL.gy + 0.5, SHEL.w - 2, SHEL.gy - SHEL.top, 0.16, 0.5);
   if (!(NOTERM && i === 0)) { c.fillStyle = vgrad(c, 0, 8, ['rgba(30,20,40,.22)', 'rgba(30,20,40,0)']); c.fillRect(0, 0, W, 8); }
+  if (NOTERM) rowVerge(c, W, th, P, i); // décor de premier plan, par-dessus le bas de l'aire
   rowAnim[i] = A;
   gradeLayer(far, W, RH + 2 * PM, true); gradeLayer(o, W, RH, false);
   return o;
@@ -1172,6 +1369,21 @@ function buildHead(W, th, P, Lo) {
     c.fillStyle = 'rgba(255,240,200,.7)'; for (const lx of [x0 + 12, x0 + 30]) { c.fillRect(lx, cy0 + 3.6, 4, 0.9); } // spots
     c.fillStyle = vgrad(c, cy0 + 3.6, cy0 + 12, ['rgba(10,20,30,.25)', 'rgba(10,20,30,0)']); c.fillRect(T.x + 1, cy0 + 3.6, x1 - T.x - 1, 8);
   }
+
+  // v7.7 : le bâtiment du haut devient le QG de la base — enseigne, vitrine boutique/change
+  { const qx = T.x + T.w * 0.52, qw = T.w * 0.44;
+    rr(c, qx, T.y + tp.roofH + 2, qw, 13, 3); c.fillStyle = 'rgba(10,24,40,.92)'; c.fill();
+    c.fillStyle = '#f3c463'; c.font = '800 9px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    { const br = brandOf();
+      if (br) { c.fillStyle = br.c1; c.fillRect(qx, T.y + tp.roofH + 2, qw, 2.4); brandLogo(c, br.logo, qx + 8, T.y + tp.roofH + 8.5, 5, br.c1, br.c2);
+        c.fillStyle = '#f8f6f0'; c.fillText((br.name || 'QG').toUpperCase(), qx + qw / 2 + 5, T.y + tp.roofH + 8.5, qw - 22); }
+      else c.fillText('QG · BOUTIQUE · CHANGE', qx + qw / 2, T.y + tp.roofH + 8.5, qw - 6); }
+    // auvent rayé de la boutique au rez-de-chaussée
+    const ay = T.y + T.h - 22;
+    for (let k = 0; k < 8; k++) { c.fillStyle = k % 2 ? '#f4ead2' : '#c8552e'; poly(c, [qx + k * qw / 8, ay, qx + (k + 1) * qw / 8, ay, qx + (k + 1) * qw / 8 + 2, ay + 5, qx + k * qw / 8 + 2, ay + 5]); c.fill(); }
+    c.fillStyle = 'rgba(255,214,140,.85)'; c.fillRect(qx + 3, ay + 6, qw - 6, 12); // vitrine éclairée
+    c.fillStyle = 'rgba(90,55,20,.8)'; for (let k = 0; k < 4; k++) c.fillRect(qx + 6 + k * qw / 4, ay + 9, qw / 5, 6); // présentoirs
+  }
   headStageFront(c, g, W, th, P, Lo, tvH);
   gradeLayer(o, W, H + 30, true); gradeLayer(o.fg, W, H, false);
   return o;
@@ -1228,6 +1440,17 @@ HT.hyd = Object.assign({}, HT.l, { flt: 1 });
 HT.feu = Object.assign({}, HT.t, { tank: 1, base: 't' });
 HT.pol = Object.assign({}, HT.t, { ski: 1, base: 't' });
 HT.pro = Object.assign({}, HT.v, { pro: 1, base: 'v' });
+/* client VIP attrapable : biturbine d'affaires haut de gamme dédié — fuselage allongé et fuselé, nez fin,
+   trois hublots ovales teintés, fenestron cerclé, train rentrant (carénages fermés, rien ne pend en vol). */
+HT.vx = { base: 'v', vipx: 1, tint: 1,
+  body: c => { c.beginPath(); c.moveTo(-17, -2.5); c.bezierCurveTo(-17, -9.5, -11, -12.4, -2, -12.6); c.bezierCurveTo(8, -12.8, 17, -9.5, 22.5, -4); c.bezierCurveTo(25.5, -0.5, 24, 4.5, 18, 7.2); c.bezierCurveTo(12, 9.2, 2, 9.4, -6, 9); c.lineTo(-11, 8.6); c.bezierCurveTo(-15.5, 8.2, -17, 3.5, -17, -2.5); c.closePath(); },
+  boom: [-15.5, -8.2, -39, -6.4, -39, -2.4, -15.5, 1.2], fin: [-35.5, -6.2, -42, -17.6, -38.4, -17.9, -32.5, -6.6], vfin: [-37.5, -2.6, -40.5, 1.6, -38.6, 1.8, -35.6, -2.4],
+  stab: [-33.5, -3.4, 7.5, 1.4], ep: 1, cowl: [-11.5, -15.2, 20, 3.8], hx: 0, hy: -17.6, R: 27, tr: null, fen: [-39.2, -4.4, 5.2], ex: -13, ey: -13.2,
+  gear: 'r', wh: [], bx: -3, by: -15.8, b2x: 4, b2y: 9.2, sx: -41.8, sy: -17.4, gx: -25, gy: -3.2, rx: -26.5, ry: -4.9,
+  ws: c => { c.beginPath(); c.moveTo(6, -12); c.bezierCurveTo(13, -11.8, 19.5, -8, 22.8, -2.6); c.lineTo(13.5, -1.2); c.bezierCurveTo(11, -4.5, 8.5, -8.5, 6, -12); c.closePath(); },
+  chin: c => { c.beginPath(); c.moveTo(23.4, -0.6); c.bezierCurveTo(24.2, 2.6, 22.4, 5.6, 19.4, 6.8); c.lineTo(18.4, 0.4); c.closePath(); },
+  win: [[-14.2, -8.6, 5.2, 4.6, 2.3], [-8.2, -8.8, 5.6, 4.8, 2.4], [-1.8, -8.8, 5.6, 4.8, 2.4]], door: [-9.2, -9.8, 8.6, 17.6], seams: [5.2, -15.6],
+  box: [50, 23, 88, 42] };
 HT.eco = Object.assign({}, HT.l, { base: 'l', win: [], ws: c => { c.beginPath(); c.moveTo(-1, -10.4); c.bezierCurveTo(8, -11.6, 15.6, -7, 17, -1); c.lineTo(8.6, 0.6); c.bezierCurveTo(5, -3, 1, -6, -1, -10.4); c.closePath(); } });
 HT.coax = Object.assign({}, HT.t, { base: 't', tr: null, fen: null, boom: [-11, -8.6, -27, -7.6, -27, -4.6, -11, -2.4], fin: [-24, -6.8, -28, -14.6, -25.8, -14.8, -22.4, -7.2],
   vfin: [-25, -4.6, -28, 0.6, -26.2, 0.8, -23.6, -4.4], stab: [-28, -7.4, 6, 1.6], ep: 1, rot: [[0.5, -16.6, 21, -15.2], [0.5, -21.2, 21, -16.6]], box: [36, 24, 64, 41], by: -22.6, sx: -28, sy: -14.4 });
@@ -1264,7 +1487,7 @@ HT.grue = { base: 't', hook: 1,
   win: [[8.6, -10.6, 4, 5.4, 1.2], [5.6, -4, 2.6, 2.6, 0.8]], door: [8, -11, 5.4, 13], seams: [-6, 2] };
 // modèles de flotte (ids moteur) -> géométrie, échelle et livrée d'usine
 const MODEL = { mono5: { g: 'l', k: 0.96 }, mono7: { g: 'm7', k: 1 }, bi8: { g: 't', k: 1 }, bi12: { g: 'o', k: 1.04 }, ems: { g: 'ems', k: 1 }, heavy19: { g: 'h19', k: 1.14 },
-  sar: { g: 'r', k: 1.04 }, alt: { g: 'al', k: 0.98 }, vip: { g: 'v', k: 1.02 } };
+  sar: { g: 'r', k: 1.04 }, alt: { g: 'al', k: 0.98 }, vip: { g: 'v', k: 1.02 }, ecole2: { g: 'eco', k: 0.9 }, cargoBi: { g: 't', k: 1.05 }, grandTour: { g: 'v', k: 1.08 } };
 // silhouettes des appareils d'exception (champ shape du moteur, ou id)
 const RSHAPE = { ambu: 'ems', camera: 'cam', sar: 'r', garde: 'r', lourd: 'h19', feu: 'feu', bombardier: 'feu', altitude: 'al', polaire: 'pol', vip: 'v', grue: 'grue', heritage: 'l',
   piston: 'pis', coax: 'coax', proto: 'pro', gyro: 'gyro', tandem: 'tan', ecole: 'eco', hydro: 'hyd' };
@@ -1287,7 +1510,7 @@ function heliType(th, i) {
 // immatriculation fictive (F-H + 3 lettres), stable par base et par ligne
 function regOf(th, i) { const R = rng(THK.indexOf(th) * 131 + i * 17 + 5); let s = 'F-H'; for (let k = 0; k < 3; k++) s += String.fromCharCode(65 + ((R() * 26) | 0)); return s; }
 
-function glassFill(c) { return vgrad(c, -12, 8, ['#cfe9f7', '#5d8db4', '#1c3554', '#0a1220']); }
+function glassFill(c, tint) { return tint ? vgrad(c, -12, 8, ['#7d97ad', '#2c4258', '#101e2e', '#060d16']) : vgrad(c, -12, 8, ['#cfe9f7', '#5d8db4', '#1c3554', '#0a1220']); }
 /* ---------- livrées : {id, pat, a, b, c} normalisée depuis l'objet du moteur (G.livFor) ; null = couleurs d'origine */
 const HEX6 = /^#[0-9a-f]{6}$/i, livNorm = new Map();
 function livOf(l) {
@@ -1310,8 +1533,12 @@ const ROWLIV = [['#f8f6f0', '#e0442e', '#1d2433', 'swoosh'], ['#e8792b', '#fbf6e
   ['#1d4f9a', '#fbf6ea', '#ee7b5b', 'swoosh'], ['#f8f6f0', '#0f9d94', '#1d2433', 'chevron']].map((v, k) => ({ id: 'ligne' + k, a: v[0], b: v[1], c: v[2], pat: v[3], key: '|D' + k }));
 function livForRow(G, S, b, i) { // i = -1 : navette
   const d = i >= 0 ? ROWLIV[i % ROWLIV.length] : null;
-  if (!G || typeof G.livFor !== 'function') return d;
-  try { return livOf(G.livFor(S, b.k, i)) || d; } catch (_) { return d; }
+  let eq = null;
+  if (G && typeof G.livFor === 'function') { try { eq = livOf(G.livFor(S, b.k, i)); } catch (_) { eq = null; } }
+  if (eq) return eq; // livrée équipée : prioritaire
+  const br = S && S.co && S.co.brand && S.co.brand.set ? S.co.brand : BRAND;
+  if (br) return ['#f8f6f0', br.c1, br.c2, 'band']; // couleurs de la compagnie
+  return d;
 }
 function livForRow0(G, S, b, i) {
   if (!G || typeof G.livFor !== 'function') return null;
@@ -1322,7 +1549,7 @@ function livBody(c, L, ty) {
   const yb = ty === 'o' ? 1.2 : 0.8; // haut de la bande, sous les vitrages
   if (L.pat === 'band') { c.fillStyle = L.b; c.fillRect(-36, yb, 60, 3.4); c.fillStyle = L.c; c.fillRect(-36, yb - 1, 60, 0.8); }
   else if (L.pat === 'cheat') { c.fillStyle = L.b; c.fillRect(-36, -1.9, 60, 1.7); c.fillStyle = L.c; c.fillRect(-36, 0.3, 60, 0.7); c.fillRect(-36, 6.2, 60, 0.6); }
-  else if (L.pat === 'split') { c.fillStyle = L.b; c.fillRect(-36, yb + 0.6, 60, 14); c.fillStyle = L.c; c.fillRect(-36, yb - 0.3, 60, 0.9); }
+  else if (L.pat === 'split') { c.fillStyle = L.b; c.fillRect(-40, yb + 0.6, 72, 14); c.fillStyle = L.c; c.fillRect(-40, yb - 0.3, 72, 0.9); }
   else if (L.pat === 'chevron') {
     c.fillStyle = L.c; poly(c, [-12, -14, -9, -14, -1, -1, -9, 12, -12, 12, -4, -1]); c.fill();
     c.fillStyle = L.b; poly(c, [-7, -14, -1.5, -14, 6.5, -1, -1.5, 12, -7, 12, 1, -1]); c.fill();
@@ -1353,17 +1580,18 @@ function heliSprite(col, tier, s, gold, spin, ty, reg, liv, store) {
 function heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store) {
   ty = HT[ty] ? ty : 'l'; reg = reg || ''; store = store || spr;
   const L = gold ? null : livOf(liv);
-  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin ? 's' : '') + ty + reg + (L ? L.key : '');
+  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin === 2 ? 'T' : spin ? 's' : '') + ty + reg + (L ? L.key : '') + '|p' + (window.HT_PARTS | 0) + '|L' + (window.HT_LVLSIG || '');
   let o = store.get(key); if (o) return o;
   const bx = HT[ty].box, ox = bx ? bx[0] : 36, oy = bx ? bx[1] : 19, w = bx ? bx[2] : 64, h = bx ? bx[3] : 36;
   o = mk(w * s, h * s); const c = o.c; c.scale(s, s); c.translate(ox, oy);
+  o.prm = { col, tier, s, gold, ty, reg, liv, store }; // pour reconstruire le flanc sans disque (virage en volume)
   if (gold) col = '#f5c518';
-  o.ox = ox * s; o.oy = oy * s; o.s = s; o.g = HT[ty]; o.ty = ty;
+  o.ox = ox * s; o.oy = oy * s; o.s = s; o.g = HT[ty]; o.ty = ty; o.col = gold ? '#f5c518' : (L ? L.a : col); o.liv = L; o.tier = tier; o.gold = gold;
   heliBody(c, col, tier, gold, ty, spin, reg, L); punch(o.cv, 1.12);
   store.set(key, o); return o;
 }
 function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
-  const g = HT[ty0], ty = g.base || ty0, gt = tier >= 3 || gold, trim = gt ? '#d9c38a' : L && L.pat !== 'solid' && L.c.toLowerCase() === '#ffffff' ? L.b : '#ffffff';
+  const g = HT[ty0], ty = g.base || ty0, gt = tier >= 3 || gold, trim = g.vipx && L ? L.c : gt ? '#d9c38a' : L && L.pat !== 'solid' && L.c.toLowerCase() === '#ffffff' ? L.b : '#ffffff';
   col = L ? L.a : mix(col, '#7b8187', 0.1); // peinture réelle : un peu moins saturée
   const up = L ? L.a : ty === 'o' ? '#eef1f3' : ty === 'v' ? shade(col, -0.12) : col, low = L ? L.a : ty === 'o' ? col : ty === 'v' ? '#c4c9ce' : g.hv ? '#f1f3f4' : col;
   const paint = (cl, y0, y1) => vgrad(c, y0, y1, [shade(cl, 0.5), shade(cl, 0.14), cl, shade(cl, -0.24), shade(cl, -0.48)]);
@@ -1374,10 +1602,10 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
     c.moveTo(-15, 13); c.lineTo(15, 13); c.quadraticCurveTo(19, 13, 20, 9.6); c.stroke();
     c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 0.45; c.beginPath(); c.moveTo(-14, 12.5); c.lineTo(15, 12.5); c.stroke();
     c.fillStyle = '#4a535a'; c.fillRect(g.cross[0] - 2.6, 10.6, 3.4, 0.8); // marchepied
-  } else {
+  } else if (g.gear === 'w') {
     c.strokeStyle = '#3a4248'; c.lineWidth = 1; c.beginPath();
     for (const wv of g.wh) { c.moveTo(wv[0], g.sy0 == null ? 6.5 : g.sy0); c.lineTo(wv[0], wv[1]); } c.stroke();
-  }
+  } // gear 'r' : train rentrant fermé, carénages dessinés dans heliExtras
   // ---- poutre de queue
   const bc = L ? up : ty === 'o' ? '#eef1f3' : up;
   if (g.truss) { // poutre en treillis (appareil de collection) : tubes et croisillons, pas de tôle
@@ -1433,7 +1661,7 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
   else if (low !== up) { c.fillStyle = paint(low, -4, 10); c.fillRect(-16, ty === 'v' ? 1.6 : 3, 40, 10); if (g.hv) { c.fillStyle = '#c8ef1e'; c.fillRect(-16, 1.4, 40, 1.8); } }
   if (ty === 'v' && !L) { c.fillStyle = '#f6f8fa'; c.fillRect(-16, 0.9, 40, 0.7); }
   if ((tier >= 1 || gold) && !L) { c.fillStyle = trim; c.fillRect(-16, ty === 'o' ? 1.4 : 2.4, 40, 1.4); if (tier >= 2 || gold) { c.fillStyle = gt ? '#fff2b0' : shade(col, -0.5); c.fillRect(-16, ty === 'o' ? 3.4 : 4.4, 40, 0.8); } }
-  if (L && (tier >= 1 || gold)) { c.fillStyle = gt ? '#ffd84d' : trim; c.fillRect(-16, 7.2, 40, 0.7); if (tier >= 2) c.fillRect(-16, -12.2, 40, 0.6); }
+  if (L && (tier >= 1 || gold)) { c.fillStyle = gt ? '#ffd84d' : trim; c.fillRect(g.vipx ? -17 : -16, 7.2, g.vipx ? 42 : 40, 0.7); if (tier >= 2 && !g.vipx) c.fillRect(-16, -12.2, 40, 0.6); }
   c.fillStyle = vgrad(c, 4, 9.5, ['rgba(0,0,0,0)', 'rgba(0,0,0,.32)']); c.fillRect(-16, 4, 40, 6);             // ventre dans l'ombre
   c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(-16, 7.4, 40, 0.6);                                       // lumière réfléchie du sol
   ell(c, 2, -8.6, 12, 1.5); c.fillStyle = 'rgba(255,255,255,.42)'; c.fill();                                  // reflet spéculaire
@@ -1445,15 +1673,25 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
   c.strokeStyle = 'rgba(255,255,255,.25)'; rr(c, g.door[0] + 0.4, g.door[1] + 0.4, g.door[2], g.door[3], 1.2); c.stroke();
   rs(c);
   // ---- vitrages teintés avec reflets du ciel
-  const glass = fn => { fn(c); c.fillStyle = glassFill(c); c.fill(); c.strokeStyle = 'rgba(15,20,25,.55)'; c.lineWidth = 0.45; c.stroke(); };
+  const glass = fn => { fn(c); c.fillStyle = glassFill(c, g.tint); c.fill(); c.strokeStyle = 'rgba(15,20,25,.55)'; c.lineWidth = 0.45; c.stroke(); };
   glass(g.ws); if (g.chin) glass(g.chin);
   { const pl = PILOT[ty0] || PILOT[ty] || PILOT.l; sv(c); g.ws(c); c.clip(); // v7 : pilote derrière la verrière (casque, visière, épaules), reflet de l'horizon
     ell(c, pl[0] - 0.6, pl[1] + 4.4, 3.4, 2.6); c.fillStyle = '#2a3541'; c.fill();
     circ(c, pl[0], pl[1], 1.95); c.fillStyle = '#d9dee3'; c.fill(); ell(c, pl[0] + 1, pl[1] + 0.25, 1.25, 0.8); c.fillStyle = '#16202a'; c.fill();
     c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(pl[0] - 1.2, pl[1] - 1.5, 1, 0.5);
-    g.ws(c); c.globalAlpha = 0.42; c.fillStyle = glassFill(c); c.fill(); c.globalAlpha = 1;
+    g.ws(c); c.globalAlpha = g.tint ? 0.3 : 0.42; c.fillStyle = glassFill(c, g.tint); c.fill(); c.globalAlpha = 1;
     c.fillStyle = 'rgba(255,232,200,.38)'; c.fillRect(-20, pl[1] + 2.2, 50, 0.55); c.fillStyle = 'rgba(30,40,30,.22)'; c.fillRect(-20, pl[1] + 2.75, 50, 3); rs(c); }
-  for (const wv of g.win) { rr(c, wv[0], wv[1], wv[2], wv[3], wv[4]); c.fillStyle = glassFill(c); c.fill(); c.strokeStyle = 'rgba(15,20,25,.5)'; c.lineWidth = 0.4; c.stroke(); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(wv[0] + 0.6, wv[1] + 0.5, 0.8, wv[3] - 1.2); }
+  for (let wi = 0; wi < g.win.length; wi++) { const wv = g.win[wi];
+    rr(c, wv[0], wv[1], wv[2], wv[3], wv[4]); c.fillStyle = glassFill(c, g.tint); c.fill();
+    if (wv[2] > 2.6 && wv[3] > 2.6) { // passager assis dans la cabine : tête, épaules, casque parfois
+      const pv = PAX[(wi * 5 + 3) % PAX.length], cx = wv[0] + wv[2] / 2, cy = wv[1] + wv[3] * 0.52, r = Math.min(wv[2], wv[3]) * 0.24;
+      c.save(); rr(c, wv[0], wv[1], wv[2], wv[3], wv[4]); c.clip();
+      c.fillStyle = pv.tc || '#556677'; ell(c, cx, wv[1] + wv[3] + r * 0.4, r * 1.5, r * 1.1); c.fill();
+      c.fillStyle = pv.sk; circ(c, cx, cy, r); c.fill();
+      c.fillStyle = pv.hr || '#3a2a20'; c.beginPath(); c.arc(cx, cy - r * 0.25, r, PI, TAU); c.fill();
+      if (wi % 2 === 0) { c.strokeStyle = '#1d2228'; c.lineWidth = Math.max(0.3, r * 0.32); c.beginPath(); c.arc(cx, cy, r * 1.05, PI * 1.05, PI * 1.95); c.stroke(); }
+      c.fillStyle = 'rgba(190,225,250,.22)'; c.fillRect(wv[0], wv[1], wv[2], wv[3]); c.restore(); }
+    rr(c, wv[0], wv[1], wv[2], wv[3], wv[4]); c.strokeStyle = 'rgba(15,20,25,.5)'; c.lineWidth = 0.4; c.stroke(); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(wv[0] + 0.6, wv[1] + 0.5, 0.8, wv[3] - 1.2); }
   sv(c); g.ws(c); c.clip(); c.fillStyle = 'rgba(255,255,255,.55)'; const wx = g.ws === HT.o.ws ? 11 : 7; poly(c, [wx, -13, wx + 2.2, -13, wx + 7, 0, wx + 4.8, 0]); c.fill(); rs(c);
   // ---- extras secours : treuil au-dessus de la porte + phare
   if (g.winch) {
@@ -1464,7 +1702,8 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
   // ---- roues (devant le fuselage)
   if (g.gear === 'w') for (const wv of g.wh) { c.fillStyle = '#1b2025'; circ(c, wv[0], wv[1], wv[2]); c.fill(); c.fillStyle = '#9aa3aa'; circ(c, wv[0], wv[1], wv[2] * 0.42); c.fill(); }
   // ---- capot moteur (métal brut), entrée d'air, tuyère
-  const cw = g.cowl; rr(c, cw[0], cw[1], cw[2], cw[3], 1.6); c.fillStyle = vgrad(c, cw[1], cw[1] + cw[3], ['#f4f6f8', '#c2c9cf', '#7d8790']); c.fill();
+  const cw = g.cowl; rr(c, cw[0], cw[1], cw[2], cw[3], 1.6); c.fillStyle = g.vipx ? vgrad(c, cw[1], cw[1] + cw[3], ['#4a586c', '#232f42', '#101826']) : vgrad(c, cw[1], cw[1] + cw[3], ['#f4f6f8', '#c2c9cf', '#7d8790']); c.fill();
+  if (g.vipx) { c.strokeStyle = 'rgba(205,178,122,.8)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(cw[0] + 1, cw[1] + cw[3] - 0.4); c.lineTo(cw[0] + cw[2] - 1, cw[1] + cw[3] - 0.4); c.stroke(); }
   c.strokeStyle = 'rgba(30,36,42,.35)'; c.lineWidth = 0.4; c.beginPath(); c.moveTo(cw[0] + cw[2] * 0.45, cw[1] + 0.4); c.lineTo(cw[0] + cw[2] * 0.45, cw[1] + cw[3] - 0.3); c.stroke();
   c.fillStyle = '#2b3238'; rr(c, cw[0] + cw[2] - 3.6, cw[1] + 0.9, 2.4, 1.6, 0.5); c.fill();
   c.fillStyle = '#4a535a'; for (let k = 0; k < 3; k++) c.fillRect(cw[0] + 1.6 + k * 1.4, cw[1] + 1, 0.6, cw[3] - 1.8);
@@ -1477,11 +1716,12 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
   c.fillStyle = '#3a4248'; c.fillRect(hx - 0.9, hy, 1.8, mb - hy + 0.5);
   c.fillStyle = '#5c666e'; rr(c, hx - 2.2, mb - 1.3, 4.4, 1.2, 0.5); c.fill();
   // ---- rotor principal : disque flou (en vol) ou pales à l'arrêt (affaissées en bout, corde visible)
-  if (spin) {
+  // spin === 2 : flanc pour le virage en volume, sans disque (le disque en ellipse est dessiné à part, selon le cap)
+  if (spin && spin !== 2) {
     sv(c); c.translate(hx, hy); c.scale(1, 2.6 / R); c.fillStyle = rg(c, 0, 0, R, ['rgba(40,48,56,.26)', 'rgba(40,48,56,.12)', 'rgba(60,70,80,.07)', 'rgba(60,70,80,.16)']); circ(c, 0, 0, R); c.fill(); rs(c);
     ell(c, hx, hy, R * 0.985, 2.3); c.strokeStyle = 'rgba(255,255,255,.34)'; c.lineWidth = 0.5; c.stroke();
     ell(c, hx, hy + 0.3, R * 0.97, 2.1); c.strokeStyle = 'rgba(20,26,32,.16)'; c.lineWidth = 0.4; c.stroke();
-  } else {
+  } else if (!spin) {
     c.fillStyle = '#272d32';
     c.beginPath(); c.moveTo(hx, hy - 0.45); c.lineTo(hx + R * 0.97, hy + 0.9); c.lineTo(hx + R * 0.97, hy + 1.6); c.lineTo(hx, hy + 0.55); c.closePath(); c.fill();
     c.beginPath(); c.moveTo(hx, hy - 0.45); c.lineTo(hx - R * 0.97, hy + 0.9); c.lineTo(hx - R * 0.97, hy + 1.6); c.lineTo(hx, hy + 0.55); c.closePath(); c.fill();
@@ -1493,7 +1733,7 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
   }
   // ---- feux de position fixes : vert (tribord, côté visible) et blanc en bout de queue
   c.fillStyle = '#7dff8a'; circ(c, g.gx, g.gy, 0.55); c.fill(); c.fillStyle = '#ffffff'; circ(c, g.sx, g.sy + 0.8, 0.45); c.fill();
-  heliExtras(c, g, spin, L, col);
+  heliExtras(c, g, spin, L, col); shopParts(c, g, spin === 2);
   if (nick && g.win && g.win.length) { // surnom peint à la main sous les hublots
     const wv = g.win[0]; c.font = 'italic 600 2.3px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = (L ? lum(L.a) > 0.62 : lum(up) > 0.62) ? 'rgba(30,36,42,.8)' : 'rgba(255,250,236,.9)'; c.fillText(nick, wv[0] + wv[2] / 2 - 1, wv[1] + wv[3] + 2.1, 22);
@@ -1539,7 +1779,97 @@ function heliExtras(c, g, spin, L, col) {
     for (let k = 0; k < 14; k++) { c.fillStyle = k & 1 ? '#f2d21b' : '#1f8a5b'; c.fillRect(-11 + k * 2.1, 3.4, 2.1, 2.1); }
   }
   if (g.ems) { const sx = -7.8, sy = -4.2; c.fillStyle = L ? L.b : '#1f5fb8'; for (let k = 0; k < 3; k++) { sv(c); c.translate(sx, sy); c.rotate(k * PI / 3); c.fillRect(-0.55, -2, 1.1, 4); rs(c); } c.fillStyle = '#ffffff'; c.fillRect(sx - 0.15, sy - 1.3, 0.3, 2.6); }
+  if (g.vipx) { // finitions d'affaires : carénages de train fermés, blason champagne, antenne lame, pitot, feux
+    const navy = '#16233a', champ = '#cdb27a';
+    for (const fx of [-6.5, 11.5]) { // trappes de train rentrant, affleurantes sous le ventre bleu nuit
+      c.beginPath(); c.moveTo(fx - 4.6, 8.2); c.quadraticCurveTo(fx, 10.6, fx + 4.6, 8.2); c.quadraticCurveTo(fx, 9.4, fx - 4.6, 8.2); c.closePath();
+      c.fillStyle = vgrad(c, 8, 10.6, ['#2a3a56', navy]); c.fill(); c.strokeStyle = 'rgba(205,178,122,.55)'; c.lineWidth = 0.4; c.stroke();
+      c.strokeStyle = 'rgba(6,10,18,.7)'; c.beginPath(); c.moveTo(fx - 3.4, 9.1); c.lineTo(fx + 3.4, 9.1); c.stroke(); }
+    // blason sur la dérive bleu nuit : losange champagne cerclé, filet le long du bord d'attaque
+    c.strokeStyle = 'rgba(205,178,122,.85)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-41.4, -17.2); c.lineTo(-35.8, -6.6); c.stroke();
+    sv(c); c.translate(-37.6, -12.4); c.rotate(PI / 4); c.strokeStyle = champ; c.lineWidth = 0.55; c.strokeRect(-1.7, -1.7, 3.4, 3.4);
+    c.fillStyle = champ; c.fillRect(-0.55, -0.55, 1.1, 1.1); rs(c);
+    // cerclage champagne du fenestron
+    c.strokeStyle = 'rgba(205,178,122,.8)'; c.lineWidth = 0.6; circ(c, g.fen[0], g.fen[1], g.fen[2] - 0.2); c.stroke();
+    // poignée de porte affleurante + marchepied rentré
+    c.strokeStyle = 'rgba(22,35,58,.75)'; c.lineWidth = 0.55; c.beginPath(); c.moveTo(-2.6, -0.6); c.lineTo(0.4, -0.6); c.stroke();
+    c.fillStyle = navy; rr(c, -7.5, 8.9, 6, 1, 0.5); c.fill();
+    // antenne lame sur le dos, pitot au nez, feu de position champagne sous le ventre
+    poly(c, [-13.5, -11.8, -11.8, -14.6, -10.6, -11.9]); c.fillStyle = navy; c.fill();
+    c.strokeStyle = '#8d97a3'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(24.6, 1.8); c.lineTo(27.4, 1.2); c.stroke();
+    c.fillStyle = '#ffe9b0'; circ(c, 16.5, 7.6, 0.7); c.fill();
+  }
   if (g.pro) { c.fillStyle = 'rgba(80,200,255,.85)'; c.fillRect(-11, 6.6, 28, 0.6); circ(c, g.fen[0], g.fen[1], g.fen[2] * 0.3); c.fillStyle = 'rgba(120,220,255,.7)'; c.fill(); }
+}
+// pièces de la Boutique montées sur l'appareil (HT_PARTS + HT_LVL, posés par l'UI).
+// CHAQUE niveau change le dessin : l'élément grandit et gagne une marque (voyant/liseré) ;
+// tous les 10 niveaux, matériau de prestige (acier, orange, carbone, or, platine, glacé, irisé).
+const PARTBIT = { rev: 1, off: 2, vip: 4, radio: 8, spd: 16, bst: 32, hq: 64, winch: 128, hook: 256, float: 512, ski: 1024, cam: 2048, seat: 4096, radar: 8192, filter: 16384 };
+const PRESTIGE = ['#8d979e', '#e85d04', '#2b2f36', '#d4af37', '#e5e4e2', '#7fd1ff', '#c39be0'];
+const prestCol = L => PRESTIGE[Math.min(PRESTIGE.length - 1, Math.floor((Math.max(1, L) - 1) / 10))];
+const prestStep = L => ((Math.max(1, L) - 1) % 10) + 1; // 1..10 dans le cycle
+function lvlPips(c, x, y, L, col) { const n = prestStep(L); c.fillStyle = col || prestCol(L);
+  for (let k = 0; k < n; k++) { circ(c, x + k * 1.7, y, 0.55); c.fill(); } }
+function shopParts(c, g, noDisc) {
+  const p = window.HT_PARTS | 0; if (!p) return;
+  const LV = window.HT_LVL || {}, lv = id => Math.max(1, LV[id] | 0);
+  if (p & 1) { const L = lv('rev'), col = prestCol(L), n = prestStep(L);
+    c.fillStyle = '#2e3339'; rr(c, -12.5, -7.2, 5.4 + n * 0.22, 3, 1); c.fill();
+    for (let k = 0; k < Math.min(5, 1 + Math.floor(n / 2)); k++) { c.strokeStyle = col; c.lineWidth = 0.55; c.beginPath(); c.moveTo(-11.6 + k * 1.5, -7.2); c.lineTo(-11.6 + k * 1.5, -4.2); c.stroke(); }
+    c.fillStyle = '#15181c'; circ(c, -12.2, -5.7, 1.15); c.fill(); c.fillStyle = 'rgba(255,140,40,.95)'; circ(c, -12.2, -5.7, 0.35 + n * 0.05); c.fill();
+    lvlPips(c, -12.4, -3.2, L, col); }
+  if ((p & 2) && !g.tank) { const L = lv('off'), col = prestCol(L), n = prestStep(L);
+    rr(c, -7, 9.4, 15 + n * 0.5, 2.7, 1.3); c.fillStyle = '#565d64'; c.fill(); c.fillStyle = col; c.fillRect(-7, 10.4, 15 + n * 0.5, 0.8);
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.4; c.stroke(); lvlPips(c, -6.6, 13.2, L, col); }
+  if (p & 4) { const L = lv('vip'), col = prestCol(L), n = prestStep(L);
+    c.fillStyle = '#2e3339'; rr(c, 7.5, 9.4, 3.6 + n * 0.18, 2.1, 0.7); c.fill();
+    c.fillStyle = 'rgba(255,243,196,' + (0.22 + n * 0.05) + ')'; circ(c, 11.4, 10.5, 1.7 + n * 0.22); c.fill();
+    c.fillStyle = '#fff3c4'; circ(c, 11.4, 10.5, 1); c.fill(); lvlPips(c, 7.6, 13.1, L, col); }
+  if (p & 8) { const L = lv('radio'), col = prestCol(L), n = prestStep(L);
+    c.strokeStyle = '#22262b'; c.lineWidth = 0.7; c.lineCap = 'round'; c.beginPath(); c.moveTo(-13, 1.5); c.lineTo(-14.5, 6); c.stroke();
+    c.fillStyle = '#d64545'; circ(c, -14.5, 6.4, 0.55); c.fill();
+    c.strokeStyle = col; c.lineWidth = 0.45; for (let k = 0; k < Math.min(4, 1 + Math.floor(n / 3)); k++) { c.beginPath(); c.arc(-14.5, 6.4, 1.6 + k * 1.5, -0.7, 0.9); c.stroke(); }
+    lvlPips(c, -15.6, 9.6, L, col); }
+  if ((p & 16) && !noDisc) { const L = lv('spd'), col = prestCol(L), n = prestStep(L), hx = g.hx, hy = g.hy, R = g.R;
+    c.fillStyle = col; c.fillRect(hx + R * 0.97 - 1 - n * 0.35, hy + 0.85, 1 + n * 0.35, 0.8); c.fillRect(hx - R * 0.97, hy + 0.85, 1 + n * 0.35, 0.8);
+    for (let k = 0; k < n; k++) { c.fillRect(hx + 4 + k * 2.2, hy + 0.9, 0.9, 0.7); c.fillRect(hx - 4.9 - k * 2.2, hy + 0.9, 0.9, 0.7); } }
+  if (p & 32) { const L = lv('bst'), col = prestCol(L), n = prestStep(L);
+    ell(c, -3, -12.6, 2.6 + n * 0.16, 1.5); c.fillStyle = '#2b3542'; c.fill(); c.strokeStyle = col; c.lineWidth = 0.5; c.stroke();
+    lvlPips(c, -5.4, -10.4, L, col); }
+  if (p & 64) { const L = lv('hq'), col = prestCol(L), n = prestStep(L);
+    rr(c, -8.5, -13.6, 10 + n * 0.4, 3.4, 1.4); c.fillStyle = '#454e57'; c.fill(); c.fillStyle = col; c.fillRect(-8.5, -11.2, 10 + n * 0.4, 0.7);
+    lvlPips(c, -8.2, -9.4, L, col); }
+  if (p & 128) { const L = lv('winch'), col = prestCol(L), n = prestStep(L);
+    c.fillStyle = '#4a535a'; rr(c, -5, -13.8, 8 + n * 0.4, 2.2, 0.8); c.fill(); c.fillStyle = col; c.fillRect(-5, -12.6, 8 + n * 0.4, 0.6);
+    c.strokeStyle = '#2b3238'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(3.4 + n * 0.4, -11.6); c.lineTo(3.4 + n * 0.4, -8.6); c.stroke();
+    c.fillStyle = '#ffb300'; c.fillRect(2.8 + n * 0.4, -8.8, 1.2, 1); lvlPips(c, -4.8, -10.6, L, col); }
+  if (p & 256) { const L = lv('hook'), col = prestCol(L), n = prestStep(L);
+    c.strokeStyle = '#3a4248'; c.lineWidth = 0.55; c.beginPath(); c.moveTo(0, 8.6); c.lineTo(0, 11.6 + n * 0.22); c.stroke();
+    c.fillStyle = col; rr(c, -1.5, 11.4 + n * 0.22, 3, 2.2, 0.6); c.fill();
+    c.strokeStyle = '#2b3238'; c.lineWidth = 0.6; c.beginPath(); c.arc(0, 14.4 + n * 0.22, 0.95, 0, PI); c.stroke(); lvlPips(c, 2.2, 12.6, L, col); }
+  if (p & 512) { const L = lv('float'), col = prestCol(L), n = prestStep(L);
+    ell(c, 1, 12.4, 15 + n * 0.5, 2.1); c.fillStyle = vgrad(c, 10.4, 14.6, ['#fbfcfc', '#aeb9c1']); c.fill();
+    c.strokeStyle = col; c.lineWidth = 0.6; c.beginPath(); c.moveTo(-13 - n * 0.4, 12.4); c.lineTo(15 + n * 0.6, 12.4); c.stroke(); lvlPips(c, -6, 15.6, L, col); }
+  if (p & 1024) { const L = lv('ski'), col = prestCol(L), n = prestStep(L);
+    c.strokeStyle = '#3a4248'; c.lineWidth = 0.6; c.strokeRect(-11, 5.6, 15 + n * 0.5, 2.6);
+    const SC = ['#ffd23f', '#3fa7ff', '#ff4f6d', '#ffffff', col];
+    for (let k = 0; k < Math.min(5, 1 + Math.floor(n / 2)); k++) { c.fillStyle = SC[k % SC.length]; c.fillRect(-10 + k * 3.4, 6.1, 2.4, 0.8); }
+    lvlPips(c, -10.8, 9.6, L, col); }
+  if (p & 2048) { const L = lv('cam'), col = prestCol(L), n = prestStep(L);
+    c.strokeStyle = '#3a4248'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(14.2, 6.4); c.lineTo(15, 8.2); c.stroke();
+    circ(c, 15.4, 10, 2 + n * 0.14); c.fillStyle = lgrad(c, 13, 8, 18, 12, '#f4f6f8', '#8d969d'); c.fill();
+    circ(c, 16.7, 10, 0.95); c.fillStyle = '#1b2530'; c.fill(); c.fillStyle = col; circ(c, 17, 9.7, 0.34); c.fill(); lvlPips(c, 12.8, 13.4, L, col); }
+  if (p & 4096) { const L = lv('seat'), col = prestCol(L), n = prestStep(L);
+    c.strokeStyle = col; c.lineWidth = 0.55 + n * 0.06;
+    for (const wv of (g.win || [])) { rr(c, wv[0] - 0.4, wv[1] - 0.4, wv[2] + 0.8, wv[3] + 0.8, 1.1); c.stroke(); }
+    c.fillStyle = col; c.fillRect(-13, 6.4, 30, 0.55 + n * 0.08); lvlPips(c, -12.8, 8.6, L, col); }
+  if (p & 8192) { const L = lv('radar'), col = prestCol(L), n = prestStep(L);
+    ell(c, -13.5, -10.6, 2.4 + n * 0.22, 1.7); c.fillStyle = '#e9edf0'; c.fill(); c.strokeStyle = col; c.lineWidth = 0.55; c.stroke();
+    c.fillStyle = col; circ(c, -13.5, -10.6, 0.5 + n * 0.06); c.fill(); lvlPips(c, -15.8, -8, L, col); }
+  if (p & 16384) { const L = lv('filter'), col = prestCol(L), n = prestStep(L);
+    rr(c, -14.6, -3.4, 4.6 + n * 0.3, 5.4, 1); c.fillStyle = '#3c4349'; c.fill(); c.strokeStyle = col; c.lineWidth = 0.5; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < Math.min(6, 2 + Math.floor(n / 2)); k++) c.fillRect(-14 + k * 1.15, -2.8, 0.55, 4.2);
+    lvlPips(c, -14.4, 3.2, L, col); }
 }
 // ombre portée douce (silhouette floutée) ; disc : ombre légère du disque rotor en vol
 function heliShadow(ty, s, disc) {
@@ -1789,11 +2119,13 @@ function ntHaze(P) { return mix(P.sky[2], P.sky[3], 0.3); } // brume lumineuse d
 let skyCache = null, coinAll = -9, lastCoin = new Float32Array(10).fill(-9);
 // lointain propre à chaque base, posé sur l'horizon du ciel (coordonnées du calque, base des reliefs noyée dans la brume)
 function skyHorizon(c, W, th, P, R, hz, H, o) {
-  const hzc = ntHaze(P), A = mix(P.far2, hzc, 0.42), B = mix(P.far, hzc, 0.3), bot = H + 30, VLs = o.vl = [], BL = o.blink = [];
-  if (th === 'sea') { // Esterel et caps de la Riviera, villages perchés, phare sur la pointe
-    ridge(c, W, hz + 8, 20 + R() * 6, mix(A, '#b9879a', 0.12), hzc, R, false, bot);
-    VL = VLs; coastFar(c, W, hz + 14, P, R, 1, 1.05, false); coastFar(c, W, hz + 16, P, R, -1, 0.8, false); VL = null;
-    const lx = W * 0.86; c.fillStyle = '#f2eee6'; c.fillRect(lx - 1.2, hz + 2, 2.4, 9); c.fillStyle = '#d0453a'; c.fillRect(lx - 1.2, hz + 5, 2.4, 1.4); c.fillStyle = '#fff4c8'; c.fillRect(lx - 1.2, hz + 1, 2.4, 1.2); BL.push(lx, hz + 1.6, 1);
+  const hzc = ntHaze(P), A = mix(P.far2, hzc, 0.2), B = mix(P.far, hzc, 0.12), bot = H + 30, VLs = o.vl = [], BL = o.blink = [];
+  if (th === 'sea') { // Esterel et caps de la Riviera en grand : reliefs hauts et contrastés, village et phare lisibles
+    ridge(c, W, hz + 10, 36 + R() * 8, mix('#7a5a72', '#4a3a5c', 0.3), hzc, R, false, bot);
+    VL = VLs; coastFar(c, W, hz + 16, P, R, 1, 1.6, false); coastFar(c, W, hz + 18, P, R, -1, 1.25, false); VL = null;
+    const lx = W * 0.86, ly = hz + 16; c.fillStyle = '#f8f3e8'; c.fillRect(lx - 3, ly - 27, 6, 27); c.fillStyle = '#d02f26';
+    c.fillRect(lx - 3, ly - 21, 6, 5); c.fillRect(lx - 3, ly - 11, 6, 5); c.fillRect(lx - 4.2, ly - 30.4, 8.4, 3.6);
+    c.fillStyle = '#ffe98a'; c.fillRect(lx - 1.8, ly - 29.6, 3.6, 2.2); BL.push(lx, ly - 28.6, 1);
   } else if (th === 'mount') { // Mont-Blanc et aiguilles enneigées, deux plans
     ridge(c, W, hz + 4, 34 + R() * 8, A, hzc, R, true, bot);
     ridge(c, W, hz + 16, 20 + R() * 6, B, hzc, R, true, bot);
@@ -1828,6 +2160,37 @@ function skyHorizon(c, W, th, P, R, hz, H, o) {
       c.fillStyle = 'rgba(255,255,255,.55)'; poly(c, [x - w * 0.5, by - h * 0.45, x - w * 0.15, by - h * 0.92, x + w * 0.05, by - h * 0.5]); c.fill(); };
     sp(W * 0.3, 50, 22); sp(W * 0.55, 38, 16); sp(W * 0.8, 30, 14);
     ridge(c, W, hz + 22, 8 + R() * 4, mix(B, P.ground, 0.25), hzc, R, false, bot);
+  } else if (th === 'ice') { // volcans et glacier, maisons colorées au bord de l'eau
+    ridge(c, W, hz + 10, 24 + R() * 6, B, hzc, R, true, bot);
+    const vx = W * 0.72; c.fillStyle = mix(P.rock, hzc, 0.25); poly(c, [vx - 26, hz + 16, vx - 6, hz - 16, vx + 6, hz - 16, vx + 26, hz + 16]); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.75)'; poly(c, [vx - 9, hz - 10, vx - 6, hz - 16, vx + 6, hz - 16, vx + 9, hz - 10]); c.fill();
+    c.fillStyle = 'rgba(255,140,60,.8)'; ell(c, vx, hz - 16, 4, 1.2); c.fill();
+    for (let k = 0; k < 6; k++) { const x = W * 0.08 + k * 9, col = ['#c84a3c', '#e8b83c', '#3c7ab8', '#f2eee4', '#4a9a5c', '#e4783c'][k]; c.fillStyle = mix(col, hzc, 0.3); c.fillRect(x, hz + 9, 6, 5); poly(c, [x - 0.6, hz + 9, x + 3, hz + 5.6, x + 6.6, hz + 9]); c.fillStyle = mix('#3a3f46', hzc, 0.3); c.fill(); VLs.push(x + 3, hz + 11.4); }
+  } else if (th === 'japan') { // Fuji enneigé, pagode, torii rouge
+    ridge(c, W, hz + 14, 16 + R() * 5, B, hzc, R, false, bot);
+    const fx = W * 0.62; c.fillStyle = mix('#5a7292', hzc, 0.3); poly(c, [fx - 44, hz + 16, fx - 8, hz - 26, fx + 8, hz - 26, fx + 44, hz + 16]); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.9)'; poly(c, [fx - 13, hz - 18, fx - 8, hz - 26, fx + 8, hz - 26, fx + 13, hz - 18, fx + 6, hz - 15, fx, hz - 18, fx - 6, hz - 15]); c.fill();
+    const px = W * 0.2; c.fillStyle = mix('#8a3c34', hzc, 0.3); for (let k = 0; k < 4; k++) { const w = 12 - k * 2.2, y = hz + 12 - k * 6; c.fillRect(px - w / 2 + 1.6, y - 4, w - 3.2, 4); poly(c, [px - w / 2, y - 4, px, y - 7.4, px + w / 2, y - 4]); c.fill(); }
+    const tx = W * 0.88; c.fillStyle = mix('#c83c34', hzc, 0.25); c.fillRect(tx - 8, hz - 2, 16, 2); c.fillRect(tx - 6, hz + 3, 12, 1.4); c.fillRect(tx - 6.4, hz, 1.8, 13); c.fillRect(tx + 4.6, hz, 1.8, 13);
+  } else if (th === 'canyon') { // strates rouges en terrasses
+    for (let k = 0; k < 4; k++) { const y = hz - 8 + k * 8, col = mix(['#b4744e', '#c98a5c', '#a85c3c', '#d99a68'][k], hzc, 0.3); c.fillStyle = col; c.beginPath(); c.moveTo(0, bot); c.lineTo(0, y + 6);
+      for (let x = 0; x <= W; x += 18) c.lineTo(x, y + ((x / 18 + k) % 3) * 2.4); c.lineTo(W, bot); c.closePath(); c.fill(); }
+    const mx = W * 0.78; c.fillStyle = mix('#9a5034', hzc, 0.25); poly(c, [mx - 16, hz + 14, mx - 10, hz - 12, mx + 10, hz - 12, mx + 16, hz + 14]); c.fill();
+  } else if (th === 'safari') { // Kilimandjaro, acacias, girafes au loin
+    ridge(c, W, hz + 16, 10 + R() * 4, B, hzc, R, false, bot);
+    const kx = W * 0.3; c.fillStyle = mix('#7a6c58', hzc, 0.35); poly(c, [kx - 52, hz + 16, kx - 14, hz - 18, kx + 14, hz - 18, kx + 52, hz + 16]); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.9)'; poly(c, [kx - 17, hz - 14, kx - 14, hz - 18, kx + 14, hz - 18, kx + 17, hz - 14]); c.fill();
+    for (const ax of [W * 0.66, W * 0.84]) { c.strokeStyle = mix('#5a4630', hzc, 0.3); c.lineWidth = 1.4; c.beginPath(); c.moveTo(ax, hz + 14); c.lineTo(ax + 1, hz + 2); c.moveTo(ax + 1, hz + 2); c.lineTo(ax - 8, hz - 3); c.moveTo(ax + 1, hz + 2); c.lineTo(ax + 9, hz - 2); c.stroke(); ell(c, ax + 1, hz - 4, 14, 3); c.fillStyle = mix('#6f8a3c', hzc, 0.3); c.fill(); }
+  } else if (th === 'carib') { // îles vertes, phare, voiliers
+    ridge(c, W, hz + 12, 14 + R() * 5, mix(B, '#3f7a5c', 0.3), hzc, R, false, bot);
+    VL = VLs; coastFar(c, W, hz + 16, P, R, -1, 0.8, false); VL = null;
+    const lx = W * 0.14; c.fillStyle = '#f2eee6'; c.fillRect(lx - 1.2, hz + 2, 2.4, 10); c.fillStyle = '#d0453a'; c.fillRect(lx - 1.2, hz + 5, 2.4, 1.6); c.fillRect(lx - 1.2, hz + 9, 2.4, 1.6); BL.push(lx, hz + 1.6, 1);
+    for (const bx of [W * 0.5, W * 0.72]) { c.fillStyle = 'rgba(255,255,255,.9)'; poly(c, [bx, hz + 8, bx, hz - 2, bx + 6, hz + 8]); c.fill(); c.fillStyle = mix('#8a5a3c', hzc, 0.3); c.fillRect(bx - 4, hz + 8, 11, 1.6); }
+  } else if (th === 'aus') { // Uluru et voiles de Sydney
+    ridge(c, W, hz + 16, 8 + R() * 4, B, hzc, R, false, bot);
+    const ux = W * 0.66; c.fillStyle = mix('#b85c38', hzc, 0.25); c.beginPath(); c.moveTo(ux - 34, hz + 15); c.quadraticCurveTo(ux - 30, hz - 6, ux - 12, hz - 9); c.lineTo(ux + 16, hz - 9); c.quadraticCurveTo(ux + 32, hz - 4, ux + 34, hz + 15); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(255,220,180,.35)'; c.beginPath(); c.moveTo(ux - 30, hz + 15); c.quadraticCurveTo(ux - 28, hz - 4, ux - 12, hz - 9); c.lineTo(ux - 2, hz - 9); c.quadraticCurveTo(ux - 12, hz + 2, ux - 14, hz + 15); c.closePath(); c.fill();
+    const sx = W * 0.2; c.fillStyle = 'rgba(250,248,242,.95)'; for (let k = 0; k < 3; k++) { const h = 14 - k * 3.4, x = sx + k * 7; c.beginPath(); c.moveTo(x, hz + 13); c.quadraticCurveTo(x + 1, hz + 13 - h, x + 5.4, hz + 13); c.closePath(); c.fill(); }
   } else { // Himalaya : géants enneigés, drapeaux de prières sur un col
     ridge(c, W, hz + 2, 44 + R() * 8, A, hzc, R, true, bot);
     ridge(c, W, hz + 18, 22 + R() * 6, B, hzc, R, true, bot);
@@ -1851,7 +2214,7 @@ function buildSky(W, th, P, Lo) {
   for (let k = 0; k < 4; k++) { const cx = R() * W, cy = 14 + R() * (hz - 50), L = 40 + R() * 60; c.lineWidth = 0.7 + R() * 1.2; c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + L * 0.5, cy - 2 - R() * 3, cx + L, cy + 1); c.stroke(); }
   for (let k = 0; k < 3; k++) goldCloud(c, W * (0.32 + k * 0.27) + R() * 16, hz - 8 + R() * 6, 0.32 + R() * 0.12, R, NSKY ? 0.35 : 0.7, P.sky[2], mix('#ffffff', P.sun, 0.25));
   skyHorizon(c, W, th, P, R, hz, H, o);
-  if (!NSKY) { c.fillStyle = vgrad(c, hz - 2, H, [hexA(hzc, 0), hexA(hzc, 0.3), hexA(hzc, 0.95)]); c.fillRect(0, hz - 2, W, H - hz + 2); c.fillStyle = hzc; c.fillRect(0, H, W, 30); }
+  if (!NSKY) { c.fillStyle = vgrad(c, hz + 8, H, [hexA(hzc, 0), hexA(hzc, 0.08), hexA(hzc, 0.34)]); c.fillRect(0, hz + 8, W, H - hz - 8 + 2); c.fillStyle = hzc; c.fillRect(0, H, W, 30); } // brume légère : elle ne doit plus noyer le décor de l'horizon
   punch(o.cv, 1.12, 1);
   return o;
 }
@@ -1961,6 +2324,24 @@ function ntRowStatic(c, P, R, i, g, th) {
   } else if (th === 'south') { // steppe patagonne : lengas couchées par le vent, calafates, rochers
     pine(c, 20 + v * 8, 86, 26, '#3f5f3a', false); shrub(c, 52, 84, 5, '#5a6b3a', '#f2c230', R); if (v !== 1) pine(c, 64, 85, 18, '#46603a', false);
     shrub(c, 12, 118, 4, '#6b7440', '#f2c230', R); rock(c, [ax - 30, 124, ax - 26, 117, ax - 17, 116, ax - 13, 124], P.rock); shrub(c, 40, 124, 3, '#6b7440', null, R);
+  } else if (th === 'ice') { // lave noire, mousse, chute d'eau au loin
+    rock(c, [6, 88, 12, 74, 26, 72, 34, 88], P.rock); rock(c, [ax - 30, 124, ax - 24, 114, ax - 14, 113, ax - 9, 124], P.rock);
+    shrub(c, 46, 84, 4.2, '#5e7a4a', '#c86aa0', R); shrub(c, 16, 120, 3.8, '#6a8a52', null, R); shrub(c, 58, 122, 3.2, '#5e7a4a', '#ffffff', R);
+    c.fillStyle = 'rgba(200,232,245,.85)'; c.fillRect(70, 66, 3.4, 20); c.fillStyle = 'rgba(255,255,255,.7)'; ell(c, 71.7, 87, 5, 1.6); c.fill();
+  } else if (th === 'japan') { // cerisiers, pins, lanterne de pierre
+    shrub(c, 22 + v * 8, 84, 6.4, '#e8a8bc', '#f6d4e0', R); pine(c, 58 - v * 6, 85, 26, '#2f5f42', false); shrub(c, 14, 120, 4, '#e8a8bc', '#ffffff', R); shrub(c, ax - 20, 122, 3.4, '#4f8a4a', null, R);
+    const lx = 42; c.fillStyle = '#9a968e'; c.fillRect(lx - 1, 108, 2, 8); c.fillRect(lx - 3.4, 104, 6.8, 4); poly(c, [lx - 4.6, 104, lx, 99.4, lx + 4.6, 104]); c.fill(); c.fillStyle = '#ffe9b0'; c.fillRect(lx - 1.4, 105.2, 2.8, 2);
+  } else if (th === 'canyon' || th === 'aus') { // roche rouge en strates, buissons secs
+    for (let k = 0; k < 3; k++) { c.fillStyle = ['#b4744e', '#c98a5c', '#a85c3c'][k]; c.fillRect(0, 80 + k * 5, ax, 3.4); }
+    rock(c, [10, 88, 16, 76, 30, 74, 38, 88], P.rock); shrub(c, 56, 84, 4, '#8a9645', null, R); shrub(c, 16, 120, 3.6, '#7d8a3c', null, R); rock(c, [ax - 28, 124, ax - 22, 115, ax - 13, 114, ax - 8, 124], P.rock);
+  } else if (th === 'safari') { // acacia parapluie, herbes hautes
+    const axx = 30 + v * 10; c.strokeStyle = '#6b4a2c'; c.lineWidth = 2; c.beginPath(); c.moveTo(axx, 88); c.lineTo(axx + 2, 68); c.moveTo(axx + 2, 68); c.lineTo(axx - 12, 60); c.moveTo(axx + 2, 68); c.lineTo(axx + 16, 61); c.stroke();
+    ell(c, axx + 2, 58, 24, 4.6); c.fillStyle = '#6f8a3c'; c.fill(); ell(c, axx - 6, 55.4, 13, 2.6); c.fillStyle = '#84a34c'; c.fill();
+    shrub(c, 12, 120, 4, '#8a9645', null, R); shrub(c, ax - 18, 122, 3.6, '#7d8a3c', '#f2c230', R);
+    c.strokeStyle = 'rgba(190,160,80,.8)'; c.lineWidth = 0.7; for (let k = 0; k < 16; k++) { const x = R() * ax, y = 108 + R() * 18; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (R() - 0.5) * 3, y - 4 - R() * 3); c.stroke(); }
+  } else if (th === 'carib') { // palmiers et fleurs
+    palm(c, 20 + v * 10, 86, 34 - v * 3, -3); if (v !== 2) palm(c, 60, 84, 23, 4);
+    shrub(c, 14, 120, 3.8, '#4f9a4a', '#e45c7c', R); shrub(c, ax - 18, 122, 3.4, '#5fae5c', '#f2c230', R);
   } else { // haute vallée : rochers, genévriers, chorten blanc et drapeaux de prières
     rock(c, [6, 88, 10, 76, 22, 72, 30, 80, 32, 88], shade(P.rock, 0.05)); rock(c, [ax - 34, 124, ax - 28, 112, ax - 16, 110, ax - 10, 124], P.rock);
     shrub(c, 44, 84, 4.6, '#5d6b3a', null, R); shrub(c, 16, 120, 4, '#6a7440', '#e9b949', R);
@@ -1977,7 +2358,9 @@ function ntRowAnim(c, row, clock) {
   const i = row.i, y = row.y, L = CW.ln[i] || [];
   let n = 0;
   const one = (f, k) => { const s = CSLOT[n++], x = s[0], fy = y + s[1], dir = x > 40 ? -1 : 1;
-    drawFig(c, f, 'idle', (clock / (3.6 + (k % 3) * 0.3) + k * 0.29 + i * 0.17) % 1, 8, x, fy, PH, dir, 0.95); crewSeen(f, x, fy, 0.95); nameQ(f, x, fy, 2, 81); };
+    drawFig(c, f, 'idle', (clock / (3.6 + (k % 3) * 0.3) + k * 0.29 + i * 0.17) % 1, 8, x, fy, PH, dir, 0.95); crewSeen(f, x, fy, 0.95); nameQ(f, x, fy, 2, 81);
+    if (f.rest || f.fat >= 85) { c.font = '700 7px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(38,49,62,.75)'; c.fillText('Zzz', x + 7, fy - PH - 4 + Math.sin(clock * 2 + k) * 1.2); } // v7.7 tranche B : pilote au repos ou très fatigué
+    else if (f.fat >= 70) { c.font = '800 8px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#e07a2e'; c.fillText('!', x + 7, fy - PH - 4); } };
   for (let k = 0; k < L.length && n < CSLOT.length; k++) one(L[k], k);
   if (CW.hangarF && CW.hangarI === i && CW.hangarAt < FRN - 1 && n < CSLOT.length) one(CW.hangarF, 9); // atelier pas à l'écran : à son coin
 }
@@ -2026,7 +2409,7 @@ function addP(x, y, vx, vy, life, kind, col, size) {
   let k = pn < PMAX ? pn++ : (Math.random() * PMAX) | 0;
   px[k] = x; py[k] = y; pvx[k] = vx; pvy[k] = vy; pl[k] = life; pm[k] = life; pk[k] = kind; pc[k] = col; psz[k] = size;
 }
-function burst(x, y, kind) {
+function burst(x, y, kind) { if (!QLT.part) return;
   if (kind === 'coins') for (let k = 0; k < 14; k++) { const a = -PI / 2 + (Math.random() - 0.5) * 2.2, v = 90 + Math.random() * 120; addP(x, y, Math.cos(a) * v, Math.sin(a) * v, 0.9 + Math.random() * 0.4, 0, 0, 3.5 + Math.random() * 2); }
   else if (kind === 'confetti' || kind === 'beacon') beacon(x, y + 6, 26, 0); // plus de confettis : balisage qui s'allume en séquence
   else if (kind === 'tier') beacon(x, y, 24, 1);
@@ -2038,7 +2421,7 @@ function burst(x, y, kind) {
    mode 0 : retour d'embauche / ouverture ; mode 1 : palier ×2 sur le feu de l'hélisurface (deux tours, ambre puis vert) */
 const BEAC = []; for (let k = 0; k < 8; k++) BEAC.push({ on: 0, x: 0, y: 0, r: 0, t: 0, m: 0 });
 let bcN = 0;
-function beacon(x, y, r, m) { const b = BEAC[bcN]; bcN = (bcN + 1) % BEAC.length; b.on = 1; b.x = x; b.y = y; b.r = r; b.t = 0; b.m = m || 0; }
+function beacon(x, y, r, m) { if (!QLT.part) return; const b = BEAC[bcN]; bcN = (bcN + 1) % BEAC.length; b.on = 1; b.x = x; b.y = y; b.r = r; b.t = 0; b.m = m || 0; }
 function stepBeacons(c, dt) {
   for (let q = 0; q < BEAC.length; q++) {
     const b = BEAC[q]; if (!b.on) continue; b.t += dt; const D = 0.6; if (b.t >= D) { b.on = 0; continue; }
@@ -2074,7 +2457,7 @@ function hudTarget() {
     if (mnyEl) { const r = mnyEl.getBoundingClientRect(); if (r.width > 0) { hudX = r.left + Math.min(r.width * 0.5, 50); hudY = r.top + r.height / 2; } }
   } catch (_) { /* rien */ }
 }
-function flyCoin(sx, sy, delay, small) {
+function flyCoin(sx, sy, delay, small) { if (!QLT.part) return;
   const f = fly[fNext]; fNext = (fNext + 1) % FMAX;
   f.on = 1; f.sm = small ? 1 : 0; f.sx = sx + (Math.random() - 0.5) * 30; f.sy = sy + (Math.random() - 0.5) * 16;
   f.cx = sx - 30 - Math.random() * 90; f.cy = Math.min(sy, 200) - 70 - Math.random() * 70; f.t = -delay; f.d = 0.6 + Math.random() * 0.2;
@@ -2148,7 +2531,7 @@ function trackState(G, b, Lo) {
       else if (row) {
         const up = G.tiers(L, C.mile) > G.tiers(P0, C.mile);
         markPop(i, up, row.btn.x + row.btn.w / 2, row.btn.y + row.btn.h / 2, hidden);
-        const m = (up ? 1 : 0) | (G.tiers(L, C.heliAt) > G.tiers(P0, C.heliAt) ? 2 : 0);
+        const m = (up ? 1 : 0) | (G.tiers(L, C.heliVisAt || C.heliAt) > G.tiers(P0, C.heliVisAt || C.heliAt) ? 2 : 0);
         if (up) { shake(3); beacon(row.padX, row.padY, 24, 1); }
         if (m) { if (hidden) pendTxt[i] |= m; else tierTexts(row, m); }
       }
@@ -2176,6 +2559,7 @@ function hitStage(x, y) {
   for (const r of Lo.rows) {
     if (y < r.y || y > r.y + r.h) continue;
     if (r.locked) { if (inR(r.open, 0)) { lastOpenRow = r.i; return 12; } return -1; }
+    if (r.det && inR(r.det, 4)) return 200 + r.i;
     if (inC(r.mgr)) return 100 + r.i;
     if (inR(r.btn, 8)) return r.i;
     return -1;
@@ -2809,6 +3193,7 @@ function figSpr(P, mode, f, nf, hpx) {
 }
 // dessine le personnage, pieds en (x, fy) ; dir < 0 : regarde à gauche ; sc : échelle (perspective)
 function drawFig(c, P, mode, t, nf, x, fy, hpx, dir, sc) {
+  if (!QLT.pers && !(P && (P.cid || String(P.id || '').indexOf('chef') === 0))) return;
   const f = ((Math.floor(t * nf) % nf) + nf) % nf, o0 = figSpr(P, mode, f, nf, hpx), o = TINT && GQ > 0 ? tintLit(o0, 0.42, 0) : o0, s = sc || 1;
   if (dir < 0) { sv(c); c.translate(x, fy); c.scale(-s, s); c.drawImage(o.cv, -o.ox, -o.oy, o.w, o.h); rs(c); }
   else c.drawImage(o.cv, x - o.ox * s, fy - o.oy * s, o.w * s, o.h * s);
@@ -3270,8 +3655,8 @@ function shelterStatic(c, P, R, i) {
   lampPost(c, RD0 - 2.5, 98);
 }
 // aire de l'hélisurface : enrobé, joints, filet de bord, ligne de guidage jaune depuis le passage piéton ; quai vers la cabine
-function apronStatic(c, g, P, th, R) {
-  const x0 = NOBUS ? Math.round(g.inf.x + 4) : RD1 + 4, x1 = g.inf.x + g.inf.w + 4, y0 = 68, kx1 = g.bt.x + g.bt.w + 6, ky0 = g.bt.y + g.bt.h - 16;
+function apronStatic(c, g, P, th, R, i) {
+  const x0 = NOBUS ? Math.round(g.inf.x + 4) : RD1 + 4, x1 = g.inf.x + g.inf.w + 4, y0 = NOTERM ? 74 : 68, kx1 = g.bt.x + g.bt.w + 6, ky0 = g.bt.y + g.bt.h - 16;
   const shape = () => { c.beginPath(); c.moveTo(x0, y0 + 4); c.quadraticCurveTo(x0, y0, x0 + 4, y0); c.lineTo(x1 - 6, y0); c.quadraticCurveTo(x1 + 4, y0, x1 + 8, ky0 - 2); c.lineTo(kx1 - 4, ky0); c.quadraticCurveTo(kx1, ky0, kx1, ky0 + 4); c.lineTo(kx1, RH); c.lineTo(x0, RH); c.closePath(); };
   sv(c); c.translate(1.5, 2); shape(); c.fillStyle = 'rgba(10,16,22,.18)'; c.fill(); rs(c);
   const nth = th === 'north';
@@ -3300,6 +3685,14 @@ function apronStatic(c, g, P, th, R) {
   // ligne de guidage jaune : du passage piéton au centre de l'aire
   c.lineCap = 'butt'; c.beginPath(); c.moveTo(x0 + 2, 90); c.quadraticCurveTo(g.px - 30, 90, g.px - 24, 82); c.strokeStyle = 'rgba(10,10,14,.55)'; c.lineWidth = 2.6; c.stroke();
   c.beginPath(); c.moveTo(x0 + 2, 90); c.quadraticCurveTo(g.px - 30, 90, g.px - 24, 82); c.strokeStyle = '#f2bf3a'; c.lineWidth = 1.3; c.stroke();
+  if (NOTERM && i != null) { // cheminement piéton de la passerelle vers l'aire : rives blanches, zébras, numéro de porte au pochoir
+    c.strokeStyle = 'rgba(251,250,244,.85)'; c.lineWidth = 1.1; c.beginPath();
+    c.moveTo(x0 + 2, 86); c.lineTo(g.px - 14, 86); c.moveTo(x0 + 2, 94.5); c.lineTo(g.px - 14, 94.5); c.stroke();
+    c.fillStyle = 'rgba(251,250,244,.75)';
+    for (let zx = x0 + 6; zx < x0 + 26; zx += 5) poly(c, [zx, 94, zx + 2.6, 94, zx + 4.6, 87, zx + 2, 87]), c.fill();
+    sv(c); c.translate(x0 + 13, 103); c.scale(1, 0.62);
+    c.fillStyle = 'rgba(20,28,38,.78)'; circ(c, 0, 0, 7); c.fill(); c.strokeStyle = '#f2bf3a'; c.lineWidth = 1.2; c.stroke();
+    c.fillStyle = '#ffffff'; c.font = '800 8px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('P' + (i + 1), 0, 0.4); rs(c); }
   // socle béton + aire de poser
   ell(c, g.px + 9, g.py + 7, 34, 9); c.fillStyle = SHC + '.24)'; c.fill();
   ell(c, g.px, g.py + 3, 30, 9.5); c.fillStyle = '#8a7f74'; c.fill();
@@ -3625,12 +4018,16 @@ function xwDraw(c, row, padX) {
   const y = row.y, i = row.i, ax = padX - 32, bx = RD1 + 2, cx = RD0 - 2, sp = 24;
   for (let k = 0; k < XW.length; k++) {
     const w = XW[k]; if (!w.on || w.i !== i) continue;
-    if (NOTERM) { // v7.4 : ils quittent l'aire et s'éloignent par le sentier (ou par l'échelle de coupée vers la vedette, en mer du Nord)
-      const north = curTh === 'north', ex = north ? Math.round(rowGeo(i).inf.x) - 14 : -8, L = ax - ex, T = L / sp, t = nowClock - w.t0 - w.d;
+    if (NOTERM) { // ils reviennent au terminal : aire -> pied de passerelle -> montée -> porte d'embarquement
+      const t = nowClock - w.t0 - w.d, T = 4.4;
       if (t < 0) continue; if (t > T) { w.on = 0; continue; }
-      const d = t * sp, fx = ax - d, u = clamp(d / Math.max(1, L), 0, 1), p0 = Math.round(rowGeo(i).inf.x + 4), fy = y + (north ? lerp(86, 90, u) : fx >= p0 ? lerp(86, 90, clamp((ax - fx) / Math.max(1, ax - p0), 0, 1)) : fx > p0 - 60 ? 90 + 7 * sstep((p0 - fx) / 60) : 97 - Math.min(1, (p0 - 60 - fx) / 28));
-      const a = clamp(Math.min(t / 0.25, (T - t) / (north ? 0.5 : 0.35)), 0, 1);
-      qFig(paxOf(w.c % PAX.length), fx, fy, -1, (t * 1.6) % 1, a, 1 - 0.1 * u); continue;
+      let fx, fy, sc2;
+      if (t < 1.2) { const u = t / 1.2; fx = lerp(ax, 102, u); fy = y + lerp(86, 90, u); sc2 = 0.95; }
+      else if (t < 3.4) { const u = (t - 1.2) / 2.2; fx = lerp(102, 78, u); fy = y + lerp(89, 52, u); sc2 = lerp(0.95, 0.74, u); }
+      else { const u = (t - 3.4) / 1.0; fx = lerp(78, 58, u); fy = y + 50; sc2 = 0.74; }
+      const a = clamp(Math.min(t / 0.25, (T - t) / 0.45), 0, 1);
+      if (t > 3.2) GATEAT[i] = nowClock;
+      qFig(paxOf(w.c % PAX.length), fx, fy, -1, (t * 1.6) % 1, a, sc2); continue;
     }
     if (NOBUS) { // vers l'allée, puis sur le tapis roulant
       const N = nbX(rowGeo(i)), ex = N.ok ? N.bx + ((w.c % 3) - 1) * 3 : -12, L = ax - ex, T = L / sp, t = nowClock - w.t0 - w.d;
@@ -3741,19 +4138,269 @@ function padlock(c, x, y) { // cadenas de chantier (anse acier, corps laiton)
 }
 
 /* ===================== hélicos ===================== */
-function drawHeli(c, sp, x, y, dir, tilt, spin, clock, seed) {
+
+/* v7.7 : demi-tour en volume, refait — vrai virage d'hélicoptère, pas un retournement.
+   Le cap θ va de 0 (profil, nez à droite) à π (profil, nez à gauche) en passant par la face (θ = π/2) :
+   dir = cos θ. Projection oblique d'un repère avion (u = axe longitudinal, nez + ; v = tribord + ;
+   h = vertical, bas +) : X = u·cosθ − v·sinθ, Y = h − K·(u·sinθ + v·cosθ), K petit (vue légèrement plongeante).
+   Le flanc réel de l'appareil (sprite sans disque rotor : peinture, immatriculation, pièces montées)
+   est projeté sur son plan, la face avant (cockpit, bande de livrée, train, équipements, pièces) est
+   dessinée selon la géométrie du modèle (HT.vx compris), la queue balaye en arc (dérive axiale,
+   stabilisateur en envergure), le disque rotor reste une ellipse pleine largeur qui suit l'assiette.
+   Aucun écrasement de l'ensemble : la largeur totale passe de la longueur à la largeur du fuselage
+   plus le disque, comme un vrai appareil qui pivote. Sprites en cache par pas de cap de 3°, fondu
+   vers le profil aux extrémités ; l'inclinaison (bank) et l'assiette sont appliquées au blit. */
+const TURN_K = 0.17;
+const TURN_W = { l: 7.6, m7: 8, al: 7.6, cam: 7.6, hyd: 7.6, eco: 7.4, t: 8.6, r: 8.6, ems: 8.6, feu: 8.6, pol: 8.6, coax: 8.6, o: 9.2, h19: 9.4, v: 8.6, pro: 8.6, vx: 9.6, gyro: 6.6, pis: 7.2, grue: 9, tan: 10 };
+const TURN_N = { l: 18, m7: 18, al: 18, cam: 18, hyd: 18, eco: 17.5, t: 19, r: 19, ems: 19, feu: 19, pol: 19, coax: 19, o: 20.5, h19: 20.5, v: 20, pro: 20, vx: 25.5, gyro: 13.5, pis: 19, grue: 21, tan: 25 };
+function mirOf(sp) {
+  if (!sp.mir) { const m = document.createElement('canvas'); m.width = sp.cv.width; m.height = sp.cv.height; const q = m.getContext('2d'); q.translate(m.width, 0); q.scale(-1, 1); q.drawImage(sp.cv, 0, 0); sp.mir = m; }
+  return sp.mir;
+}
+function turnSprite(sp, step) {
+  const base = sp.base || sp;
+  if (!base.turn) base.turn = new Map();
+  const key = step + '|' + (window.HT_PARTS | 0) + '|' + (window.HT_LVLSIG || '') + '|' + (TINT && GQ > 0 ? GQ * 2 + LT.eve : -1) + '|' + DPR;
+  let o = base.turn.get(key); if (o) return o;
+  if (base.turn.size > 160) base.turn.clear();
+  const g = sp.g, s = sp.s, th = step * PI / 60, ct = Math.cos(th), st = Math.sin(th), K = TURN_K;
+  const w2 = TURN_W[sp.ty] || 8.6, nose = TURN_N[sp.ty] || 19;
+  const L = sp.liv || null, col = sp.col || '#c8552e', ty = g.base || sp.ty, tier = sp.tier || 0, gold = !!sp.gold;
+  const up = L ? L.a : ty === 'o' ? '#eef1f3' : ty === 'v' ? shade(col, -0.12) : col;
+  const low = L ? L.a : ty === 'o' ? col : ty === 'v' ? '#c4c9ce' : g.hv ? '#f1f3f4' : col;
+  const fc = L && L.pat !== 'solid' ? L.b : col;
+  const trim = g.vipx && L ? L.c : tier >= 3 || gold ? '#d9c38a' : '#ffffff';
+  const P = window.HT_PARTS | 0, LV = window.HT_LVL || {}, lv = id => Math.max(1, LV[id] | 0);
+  const M = 16;
+  o = mk(sp.w + 2 * M, sp.h + 2 * M); const c = o.c;
+  o.ox = sp.ox + M; o.oy = sp.oy + M;
+  c.translate(o.ox, o.oy); c.scale(s, s);
+  const PX = (u, v) => u * ct - v * st, PY = (u, v, h) => h - K * (u * st + v * ct);
+  const line = (u0, v0, h0, u1, v1, h1) => { c.beginPath(); c.moveTo(PX(u0, v0), PY(u0, v0, h0)); c.lineTo(PX(u1, v1), PY(u1, v1, h1)); c.stroke(); };
+  const quad = (u0, v0, h0, u1, v1, h1, u2, v2, h2) => { c.beginPath(); c.moveTo(PX(u0, v0), PY(u0, v0, h0)); c.quadraticCurveTo(PX(u1, v1), PY(u1, v1, h1), PX(u2, v2), PY(u2, v2, h2)); c.stroke(); };
+  // ---- queue qui balaye : stabilisateur en envergure, dérives axiales, poutre centrale (derrière le flanc)
+  const stabU = g.stab[0] + g.stab[2] / 2, stabH = g.stab[1] + g.stab[3] / 2, span = g.ep ? 11.5 : 9.5;
+  c.lineCap = 'round'; c.strokeStyle = shade(up, -0.22); c.lineWidth = 1.8;
+  line(stabU, -span, stabH, stabU, span, stabH);
+  if (g.ep) { c.strokeStyle = shade(fc, -0.2); c.lineWidth = 1.4; line(stabU, -span, stabH - 2.4, stabU, -span, stabH + 2.4); line(stabU, span, stabH - 2.4, stabU, span, stabH + 2.4); }
+  const finDraw = (f, cl) => { poly(c, [PX(f[0], 0), PY(f[0], 0, f[1]), PX(f[2], 0), PY(f[2], 0, f[3]), PX(f[4], 0), PY(f[4], 0, f[5]), PX(f[6], 0), PY(f[6], 0, f[7])]); c.fillStyle = cl; c.fill(); };
+  if (g.vfin) finDraw(g.vfin, shade(fc, -0.32));
+  finDraw(g.fin, shade(fc, -0.1));
+  if (g.truss) { c.strokeStyle = '#59636b'; c.lineWidth = 0.7; const b = g.boom; line(b[0], 0, b[1], b[2], 0, b[3]); line(b[6], 0, b[7], b[4], 0, b[5]); }
+  else { const b = g.boom; poly(c, [PX(b[0], 0), PY(b[0], 0, b[1]), PX(b[2], 0), PY(b[2], 0, b[3]), PX(b[4], 0), PY(b[4], 0, b[5]), PX(b[6], 0), PY(b[6], 0, b[7])]);
+    c.fillStyle = shade(up, -0.14); c.fill(); }
+  if (g.prop) { ell(c, PX(g.prop[0] - 1, 0), PY(g.prop[0] - 1, 0, g.prop[1]), 1.3, g.prop[2]); c.fillStyle = 'rgba(60,70,80,.3)'; c.fill(); }
+  // ---- train : patins (deux tubes écartés), roues des deux côtés, flotteurs de la Boutique
+  const gearDraw = sg => {
+    const v = sg * w2 * 0.82;
+    if (g.gear === 's') {
+      c.strokeStyle = '#2b3238'; c.lineWidth = 1.35;
+      for (const cx of g.cross) quad(cx, sg * w2 * 0.55, 7.5, cx - 0.3, v, 11.6, cx - 1.6, v, 13);
+      c.beginPath(); c.moveTo(PX(-15, v), PY(-15, v, 13)); c.lineTo(PX(15, v), PY(15, v, 13)); c.quadraticCurveTo(PX(18.6, v), PY(18.6, v, 13), PX(19.6, v), PY(19.6, v, 9.8)); c.stroke();
+    } else if (g.gear === 'w') {
+      for (const wv of g.wh) { const vv = sg * w2 * 0.8;
+        c.strokeStyle = '#3a4248'; c.lineWidth = 1; line(wv[0], sg * w2 * 0.5, g.sy0 == null ? 6.5 : g.sy0, wv[0], vv, wv[1]);
+        ell(c, PX(wv[0], vv), PY(wv[0], vv, wv[1]), Math.max(0.95, wv[2] * Math.abs(ct)), wv[2]); c.fillStyle = '#1b2025'; c.fill();
+        ell(c, PX(wv[0], vv), PY(wv[0], vv, wv[1]), Math.max(0.45, wv[2] * 0.42 * Math.abs(ct)), wv[2] * 0.42); c.fillStyle = '#9aa3aa'; c.fill(); }
+    }
+    if (g.flt || (P & 512)) { const vv = sg * w2 * 0.9, n = P & 512 ? prestStep(lv('float')) : 0;
+      c.strokeStyle = '#aeb9c1'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(PX(-14 - n * 0.4, vv), PY(-14 - n * 0.4, vv, 12.3)); c.lineTo(PX(15 + n * 0.5, vv), PY(15 + n * 0.5, vv, 12.3)); c.stroke();
+      if (P & 512) { c.strokeStyle = prestCol(lv('float')); c.lineWidth = 0.7; line(-14 - n * 0.4, vv, 11.2, 15 + n * 0.5, vv, 11.2); } }
+    if (g.ski) { c.strokeStyle = '#d8dde1'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(PX(-16, v), PY(-16, v, 13.4)); c.lineTo(PX(19, v), PY(19, v, 13.4)); c.quadraticCurveTo(PX(22.2, v), PY(22.2, v, 13.2), PX(22.5, v), PY(22.5, v, 10.8)); c.stroke(); }
+  };
+  gearDraw(ct >= 0 ? -1 : 1); // train lointain d'abord (le côté proche dépend du cap)
+  // ---- flanc réel projeté sur son plan (peinture, immatriculation, pièces) ; le plan glisse de tribord à bâbord
+  const prm = sp.prm;
+  if (prm) {
+    const fl = heliSprite(prm.col, prm.tier, prm.s, prm.gold, 2, prm.ty, prm.reg, prm.liv, prm.store);
+    sv(c); c.transform(ct, -K * st, 0, 1, -w2 * ct * st, -K * w2 * ct * ct);
+    c.drawImage(fl.cv, -fl.ox / s, -fl.oy / s, fl.w / s, fl.h / s); rs(c);
+  }
+  // ---- face avant du modèle (apparaît en trois-quarts, pleine de face, s'efface en trois-quarts inverse)
+  const fa = sstep((st - 0.05) / 0.28);
+  if (fa > 0.01) {
+    const uf = nose - 3.2, top = g.cowl[1] + 3.6, bot = clamp(g.b2y + 0.4, 4, 9.6);
+    sv(c); c.globalAlpha = fa;
+    c.transform(-st, -K * ct, 0, 1, PX(uf, 0), PY(uf, 0, 0)); // repère face : (v, h)
+    const bodyPath = () => { c.beginPath(); c.moveTo(-w2 * 0.7, top); c.quadraticCurveTo(0, top - 1.6, w2 * 0.7, top);
+      c.bezierCurveTo(w2 * 1.02, top + 3, w2 * 1.02, bot - 4.5, w2 * 0.78, bot - 0.6);
+      c.quadraticCurveTo(0, bot + 1.1, -w2 * 0.78, bot - 0.6);
+      c.bezierCurveTo(-w2 * 1.02, bot - 4.5, -w2 * 1.02, top + 3, -w2 * 0.7, top); c.closePath(); };
+    bodyPath(); c.fillStyle = vgrad(c, top, bot, [shade(up, 0.42), up, shade(low, -0.18), shade(low, -0.45)]); c.fill();
+    sv(c); bodyPath(); c.clip();
+    if (L) { // bande de livrée qui contourne le nez
+      if (L.pat === 'split' || L.pat === 'swoosh') { c.fillStyle = L.b; c.fillRect(-w2 - 1, 1.9, 2 * w2 + 2, bot); c.fillStyle = L.c; c.fillRect(-w2 - 1, 1.1, 2 * w2 + 2, 0.8); }
+      else if (L.pat === 'checker') { const q = 2.2; for (let r = 0; r < 2; r++) for (let k = -5; k < 5; k++) { c.fillStyle = (k + r) & 1 ? L.c : L.b; c.fillRect(k * q, 1 + r * q, q + 0.05, q + 0.05); } }
+      else { c.fillStyle = L.b; c.fillRect(-w2 - 1, 1.2, 2 * w2 + 2, 2.7); c.fillStyle = L.c; c.fillRect(-w2 - 1, 0.45, 2 * w2 + 2, 0.75); }
+      if (tier >= 1 || gold) { c.fillStyle = gold ? '#ffd84d' : trim; c.fillRect(-w2 - 1, 7.2, 2 * w2 + 2, 0.7); }
+    } else {
+      if (low !== up) { c.fillStyle = shade(low, -0.05); c.fillRect(-w2 - 1, ty === 'v' ? 1.6 : 3, 2 * w2 + 2, bot); }
+      if (g.hv) { c.fillStyle = '#c8ef1e'; c.fillRect(-w2 - 1, 1.4, 2 * w2 + 2, 1.8); }
+      if (g.ems) { for (let k = -5; k < 5; k++) { c.fillStyle = k & 1 ? '#f2d21b' : '#1f8a5b'; c.fillRect(k * 2.1, 3.4, 2.1, 2.1); } }
+      if (tier >= 1 || gold) { c.fillStyle = trim; c.fillRect(-w2 - 1, ty === 'o' ? 1.4 : 2.4, 2 * w2 + 2, 1.3); }
+    }
+    if (g.pro) { c.fillStyle = 'rgba(80,200,255,.85)'; c.fillRect(-w2 - 1, 6.6, 2 * w2 + 2, 0.6); }
+    c.fillStyle = vgrad(c, bot - 4, bot + 1, ['rgba(0,0,0,0)', 'rgba(0,0,0,.34)']); c.fillRect(-w2 - 1, bot - 4, 2 * w2 + 2, 5.5);
+    rs(c);
+    bodyPath(); c.strokeStyle = 'rgba(10,15,20,.38)'; c.lineWidth = 0.55; c.stroke();
+    // capot moteur sur le dos, tuyères des deux côtés
+    rr(c, -w2 * 0.52, top - 2.7, w2 * 1.04, 3.4, 1.4);
+    c.fillStyle = g.vipx ? vgrad(c, top - 2.7, top + 0.7, ['#4a586c', '#232f42', '#101826']) : vgrad(c, top - 2.7, top + 0.7, ['#f4f6f8', '#c2c9cf', '#7d8790']); c.fill();
+    if (g.vipx && L) { c.strokeStyle = L.c; c.lineWidth = 0.5; c.beginPath(); c.moveTo(-w2 * 0.52, top + 0.3); c.lineTo(w2 * 0.52, top + 0.3); c.stroke(); }
+    if ((P & 64) || (P & 32)) { const id = P & 64 ? 'hq' : 'bst'; rr(c, -w2 * 0.62, top - 3.6, w2 * 1.24, 2.2, 1); c.fillStyle = '#454e57'; c.fill();
+      c.fillStyle = prestCol(lv(id)); c.fillRect(-w2 * 0.62, top - 2.2, w2 * 1.24, 0.7); }
+    if (P & 8192) { ell(c, -w2 * 0.78, top - 1.6, 2.4 + prestStep(lv('radar')) * 0.2, 1.7); c.fillStyle = '#e9edf0'; c.fill();
+      c.strokeStyle = prestCol(lv('radar')); c.lineWidth = 0.55; c.stroke(); }
+    for (const sg of [-1, 1]) { ell(c, sg * w2 * 0.74, top - 0.4, 1.25, 1.5); c.fillStyle = '#3a3532'; c.fill();
+      ell(c, sg * w2 * 0.74, top - 0.4, 0.65, 0.9); c.fillStyle = P & 1 ? 'rgba(255,140,40,.95)' : '#0e0d0c'; c.fill(); }
+    // cockpit de face : deux pilotes derrière la verrière, montants, reflet
+    for (const sg of [-1, 1]) { ell(c, sg * w2 * 0.34, -1.6, 2.5, 2); c.fillStyle = '#2a3541'; c.fill();
+      circ(c, sg * w2 * 0.34, -5.4, 1.8); c.fillStyle = '#d9dee3'; c.fill();
+      ell(c, sg * w2 * 0.34, -5.1, 1.25, 0.8); c.fillStyle = '#16202a'; c.fill(); }
+    c.beginPath(); c.moveTo(-w2 * 0.8, -2.6); c.bezierCurveTo(-w2 * 0.86, top + 2.4, -w2 * 0.55, top + 0.9, 0, top + 0.7);
+    c.bezierCurveTo(w2 * 0.55, top + 0.9, w2 * 0.86, top + 2.4, w2 * 0.8, -2.6);
+    c.quadraticCurveTo(0, -0.9, -w2 * 0.8, -2.6); c.closePath();
+    c.globalAlpha = fa * 0.88; c.fillStyle = glassFill(c, g.tint); c.fill(); c.globalAlpha = fa;
+    c.strokeStyle = 'rgba(15,20,25,.8)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, top + 0.8); c.lineTo(0, -1.7); c.stroke();
+    for (const sg of [-1, 1]) { c.beginPath(); c.moveTo(sg * w2 * 0.5, top + 1); c.quadraticCurveTo(sg * w2 * 0.62, -4.5, sg * w2 * 0.58, -2.2); c.stroke(); }
+    if (P & 4096) { c.strokeStyle = prestCol(lv('seat')); c.lineWidth = 0.55 + prestStep(lv('seat')) * 0.06;
+      rr(c, -w2 * 0.84, top + 0.6, w2 * 1.68, -top - 1.2, 2); c.stroke(); }
+    c.fillStyle = 'rgba(255,255,255,.4)'; poly(c, [-w2 * 0.55, top + 1, -w2 * 0.34, top + 1, -w2 * 0.05, -2.4, -w2 * 0.26, -2.4]); c.fill();
+    if (g.chin) for (const sg of [-1, 1]) { ell(c, sg * w2 * 0.52, 2.6, w2 * 0.3, 2.2); c.fillStyle = glassFill(c, g.tint); c.fill();
+      c.strokeStyle = 'rgba(15,20,25,.5)'; c.lineWidth = 0.45; c.stroke(); }
+    // phares, blason VIP, pitot
+    for (const sg of [-1, 1]) { circ(c, sg * w2 * 0.56, 4.9, 1.2); c.fillStyle = '#ffe9b0'; c.fill();
+      c.strokeStyle = g.vipx && L ? L.c : 'rgba(30,36,42,.55)'; c.lineWidth = 0.5; c.stroke(); }
+    if (P & 4) { circ(c, 0, 6.6, 1.5 + prestStep(lv('vip')) * 0.16); c.fillStyle = 'rgba(255,243,196,.4)'; c.fill();
+      circ(c, 0, 6.6, 0.95); c.fillStyle = '#fff3c4'; c.fill(); }
+    if (g.vipx && L) { sv(c); c.translate(0, 6.7); c.rotate(PI / 4); c.strokeStyle = L.c; c.lineWidth = 0.55; c.strokeRect(-1.5, -1.5, 3, 3);
+      c.fillStyle = L.c; c.fillRect(-0.5, -0.5, 1, 1); rs(c);
+      c.strokeStyle = '#8d97a3'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(w2 * 0.9, 2.4); c.lineTo(w2 * 1.14, 1.9); c.stroke(); }
+    // équipements de nez et de ventre, pièces montées visibles de face
+    if (g.flir) { circ(c, w2 * 0.42, bot - 0.4, 1.7); c.fillStyle = '#e9ecee'; c.fill(); circ(c, w2 * 0.42, bot - 0.2, 0.8); c.fillStyle = '#1b2530'; c.fill(); }
+    if (g.cam || (P & 2048)) { const rr2 = g.cam ? 2.5 : 2 + prestStep(lv('cam')) * 0.14;
+      circ(c, w2 * 0.3, bot + 1.6, rr2); c.fillStyle = lgrad(c, -rr2, bot, rr2, bot + 3, '#f4f6f8', '#8d969d'); c.fill();
+      circ(c, w2 * 0.3, bot + 1.9, 1); c.fillStyle = '#1b2530'; c.fill();
+      circ(c, w2 * 0.3 + 0.35, bot + 1.55, 0.35); c.fillStyle = 'rgba(140,200,255,.85)'; c.fill(); }
+    if (g.spot) { rr(c, -1.8, bot - 0.6, 3.6, 1.9, 0.6); c.fillStyle = '#4a535a'; c.fill(); circ(c, 0, bot + 0.35, 0.9); c.fillStyle = '#fff8d6'; c.fill(); }
+    if (g.tank || (P & 2)) { const n = P & 2 && !g.tank ? prestStep(lv('off')) : 4;
+      rr(c, -w2 * 0.72, bot - 0.4, w2 * 1.44, 3, 1.3); c.fillStyle = g.tank ? vgrad(c, bot, bot + 3, ['#e8463a', '#a3251d']) : '#565d64'; c.fill();
+      c.fillStyle = g.tank ? '#f2c230' : prestCol(lv('off')); c.fillRect(-w2 * 0.72, bot + 0.7, w2 * 1.44, 0.8); }
+    if (g.spon) for (const sg of [-1, 1]) { rr(c, sg * w2 * 0.86 - 1.6, 6.4, 3.2, 2.4, 0.8); c.fillStyle = '#2b3238'; c.fill();
+      c.fillStyle = '#ff6a1a'; c.fillRect(sg * w2 * 0.86 - 1.6, 7, 3.2, 0.7); }
+    if (g.gear === 'r') for (const sg of [-1, 1]) { // trappes de train rentrant fermées (VIP)
+      c.beginPath(); c.moveTo(sg * w2 * 0.62 - 3.4, bot - 0.7); c.quadraticCurveTo(sg * w2 * 0.62, bot + 1.5, sg * w2 * 0.62 + 3.4, bot - 0.7);
+      c.quadraticCurveTo(sg * w2 * 0.62, bot + 0.4, sg * w2 * 0.62 - 3.4, bot - 0.7); c.closePath();
+      c.fillStyle = vgrad(c, bot - 1, bot + 1.5, ['#2a3a56', '#16233a']); c.fill();
+      c.strokeStyle = L ? L.c : 'rgba(205,178,122,.55)'; c.lineWidth = 0.4; c.stroke(); }
+    if (g.winch || (P & 128)) { const colW = P & 128 ? prestCol(lv('winch')) : '#c8ef1e'; // treuil tribord
+      rr(c, w2 * 0.92, -10.6, 3.4, 2.4, 0.7); c.fillStyle = '#4a535a'; c.fill(); c.fillStyle = colW; c.fillRect(w2 * 0.92, -9.6, 3.4, 0.7);
+      c.strokeStyle = '#2b3238'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(w2 * 0.92 + 2.8, -8.2); c.lineTo(w2 * 0.92 + 2.8, -5.6); c.stroke();
+      c.fillStyle = '#ffb300'; c.fillRect(w2 * 0.92 + 2.2, -5.8, 1.2, 1); }
+    if (g.hook || (P & 256)) { const n = P & 256 ? prestStep(lv('hook')) : 3;
+      c.strokeStyle = '#3a4248'; c.lineWidth = 0.55; c.beginPath(); c.moveTo(0, bot - 1); c.lineTo(0, bot + 2.4 + n * 0.2); c.stroke();
+      rr(c, -1.5, bot + 2.2 + n * 0.2, 3, 2.2, 0.6); c.fillStyle = P & 256 ? prestCol(lv('hook')) : '#f2c230'; c.fill(); }
+    if (P & 1024) { rr(c, -w2 - 2.6, 5.2, 3.4, 3.4, 0.6); c.strokeStyle = '#3a4248'; c.lineWidth = 0.6; c.stroke();
+      const SC = ['#ffd23f', '#3fa7ff', '#ff4f6d', '#ffffff']; for (let k = 0; k < 3; k++) { c.fillStyle = SC[k]; c.fillRect(-w2 - 2.2, 5.7 + k * 0.95, 2.6, 0.7); } }
+    if (P & 16384) { rr(c, -w2 - 1.8, -4.6, 3.6, 5.6, 0.9); c.fillStyle = '#3c4349'; c.fill();
+      c.strokeStyle = prestCol(lv('filter')); c.lineWidth = 0.5; c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < 3; k++) c.fillRect(-w2 - 1.2 + k * 1.1, -4, 0.55, 4.4); }
+    if (P & 8) { c.strokeStyle = '#22262b'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(-w2 * 0.4, bot - 0.6); c.lineTo(-w2 * 0.55, bot + 3.4); c.stroke();
+      circ(c, -w2 * 0.55, bot + 3.8, 0.55); c.fillStyle = '#d64545'; c.fill(); }
+    rs(c);
+  }
+  gearDraw(ct >= 0 ? 1 : -1);
+  // feux de position : vert tribord, rouge bâbord, blanc en bout de queue
+  circ(c, PX(1, w2 * 0.98), PY(1, w2 * 0.98, 5.5), 0.65); c.fillStyle = '#7dff8a'; c.fill();
+  circ(c, PX(1, -w2 * 0.98), PY(1, -w2 * 0.98, 5.5), 0.65); c.fillStyle = '#ff5a4a'; c.fill();
+  circ(c, PX(g.sx, 0), PY(g.sx, 0, g.sy + 0.8), 0.5); c.fillStyle = '#ffffff'; c.fill();
+  // ---- disque rotor en ellipse pleine largeur, suit l'assiette (rotation au blit)
+  const ROT = g.rot || [[g.hx, g.hy, g.R, g.cowl[1]]];
+  for (let ri = ROT.length - 1; ri >= 0; ri--) {
+    const hx = ROT[ri][0], hy = ROT[ri][1], R = ROT[ri][2], mx = PX(hx, 0), my = PY(hx, 0, hy), ry = R * (0.1 + 0.09 * st);
+    ell(c, mx, my, R, ry); c.fillStyle = 'rgba(32,40,48,.14)'; c.fill();
+    ell(c, mx, my, R * 0.985, ry * 0.92); c.strokeStyle = 'rgba(255,255,255,.32)'; c.lineWidth = 0.5; c.stroke();
+    ell(c, mx, my + 0.3, R * 0.9, ry * 0.8); c.strokeStyle = 'rgba(20,26,32,.18)'; c.lineWidth = 0.4; c.stroke();
+    c.fillStyle = tier >= 3 || gold ? '#d8a920' : '#2c3338'; rr(c, mx - 2.8, my - 0.9, 5.6, 1.9, 0.8); c.fill();
+    c.fillStyle = tier >= 3 || gold ? '#ffe680' : '#59636b'; circ(c, mx, my - 1, 1); c.fill();
+  }
+  o.c = null; base.turn.set(key, o); return o;
+}
+function drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
+  const th = Math.acos(clamp(dir, -1, 1)), st = Math.sin(th), s = sp.s, g = sp.g;
+  const step = Math.max(0, Math.min(60, Math.round(th / (PI / 60))));
+  const ts = turnSprite(sp, step);
+  const rot = tilt * dir + (bank || 0) * (0.3 + 0.7 * st); // assiette projetée + inclinaison dans le virage
+  sv(c); c.translate(x, y); if (rot) c.rotate(rot);
+  c.drawImage(ts.cv, -ts.ox, -ts.oy, ts.w, ts.h);
+  const ad = Math.abs(dir);
+  if (ad > 0.9) { // fondu vers le profil réel aux extrémités : aucune saccade de silhouette
+    c.globalAlpha = sstep((ad - 0.9) / 0.1);
+    if (dir > 0) c.drawImage(sp.cv, -sp.ox, -sp.oy, sp.w, sp.h);
+    else c.drawImage(mirOf(sp), -(sp.w - sp.ox), -sp.oy, sp.w, sp.h);
+    c.globalAlpha = 1;
+  }
+  rs(c);
+  if (!spin || !g) return;
+  // pales, échappement et feux projetés dans le même repère incliné
+  sv(c); c.translate(x, y); if (rot) c.rotate(rot); c.scale(s, s);
+  const K = TURN_K, ct = dir;
+  const ROT = g.rot || null, nR = ROT ? ROT.length : 1;
+  c.lineCap = 'round';
+  for (let ri = 0; ri < nR; ri++) {
+    const a = (ROTOV !== null ? ROTOV : clock * 38 + seed) + ri * 0.8, R = ROT ? ROT[ri][2] : g.R;
+    const hx = ROT ? ROT[ri][0] : g.hx, hy = ROT ? ROT[ri][1] : g.hy;
+    const mx = hx * ct, my = hy - K * hx * st;
+    const slow = RPMV < 0.62;
+    for (let q = slow ? 0 : 2; q >= 0; q--) {
+      const b = a - q * 0.16, cb = Math.cos(b), sb = Math.sin(b);
+      const t1x = R * (cb * ct - sb * st), t1y = -K * R * (cb * st + sb * ct);
+      const t2x = R * (-sb * ct - cb * st), t2y = K * R * (sb * st - cb * ct);
+      c.strokeStyle = q ? 'rgba(28,34,40,' + (0.16 / q).toFixed(3) + ')' : slow ? 'rgba(28,34,40,.8)' : 'rgba(28,34,40,.55)';
+      c.lineWidth = (q ? 1.8 : slow ? 1.5 : 1.3);
+      c.beginPath();
+      c.moveTo(mx - t1x, my - t1y); c.lineTo(mx + t1x, my + t1y);
+      c.moveTo(mx - t2x, my - t2y); c.lineTo(mx + t2x, my + t2y);
+      c.stroke();
+    }
+  }
+  if (!REDUCED && tilt !== 0) {
+    c.fillStyle = 'rgba(120,118,115,.5)';
+    for (let q = 0; q < 2; q++) {
+      const ph = (clock * 1.9 + q * 0.5 + seed * 0.37) % 1;
+      const u = g.ex - 1 - ph * 8, h = g.ey - 0.5 - ph * 2.6 + Math.sin(clock * 11 + q * 2 + seed) * 0.5;
+      c.globalAlpha = 0.32 * (1 - ph);
+      ell(c, u * ct, h - K * u * st, (1.1 + ph * 2.6), (0.9 + ph * 1.6)); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  const bp = (clock * 1.25 + seed * 0.29) % 1;
+  if (bp < 0.14) {
+    const L = lampSpr(false), k = (1 - bp / 0.14) * 9 * Math.max(0.7, s) / s;
+    c.drawImage(L.cv, g.bx * ct - k / 2, g.by - K * g.bx * st - k / 2, k, k);
+    c.drawImage(L.cv, g.b2x * ct - k / 2, g.b2y - K * g.b2x * st - k / 2, k, k);
+  }
+  const fp = (clock * 0.8 + seed * 0.53) % 1;
+  if (fp < 0.05 || (fp > 0.1 && fp < 0.15)) {
+    const L = lampSpr(true), k = 11 * Math.max(0.7, s) / s;
+    c.drawImage(L.cv, g.sx * ct - k / 2, g.sy - K * g.sx * st - k / 2, k, k);
+  }
+  rs(c);
+}
+function drawHeli(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
+  if (dir !== 1 && dir !== -1) { drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank || 0); return; }
   const flat = tilt < 0.012 && tilt > -0.012, th = flat ? 0 : (dir < 0 ? -tilt : tilt), ca = Math.cos(th), sa = Math.sin(th), s = sp.s, g = sp.g;
   if (flat && dir === 1) c.drawImage(sp.cv, x - sp.ox, y - sp.oy, sp.w, sp.h);
   else if (flat && dir === -1) { // miroir en cache : pas de transformation pour le vol stationnaire face à gauche
-    if (!sp.mir) { const m = document.createElement('canvas'); m.width = sp.cv.width; m.height = sp.cv.height; const q = m.getContext('2d'); q.translate(m.width, 0); q.scale(-1, 1); q.drawImage(sp.cv, 0, 0); sp.mir = m; }
-    c.drawImage(sp.mir, x - (sp.w - sp.ox), y - sp.oy, sp.w, sp.h);
+    c.drawImage(mirOf(sp), x - (sp.w - sp.ox), y - sp.oy, sp.w, sp.h);
   } else if (dir === 1 || dir === -1) { // assiette quantifiée (pas de 0,02 rad) : sprites tournés en cache, bien moins coûteux qu'une rotation par image
     const q = Math.round(th / 0.02), key = q * 2 + (dir > 0 ? 1 : 0), M = 5;
     if (!sp.rot) sp.rot = new Map();
     let o = sp.rot.get(key);
     if (!o) { o = mk(sp.w + 2 * M, sp.h + 2 * M); o.c.translate(M + sp.ox, M + sp.oy); o.c.rotate(q * 0.02); o.c.scale(dir, 1); o.c.drawImage(sp.cv, -sp.ox, -sp.oy, sp.w, sp.h); o.c = null; sp.rot.set(key, o); }
     c.drawImage(o.cv, x - sp.ox - M, y - sp.oy - M, o.w, o.h);
-  } else { sv(c); c.translate(x, y); c.rotate(th); if (dir !== 1) c.scale(dir, 1); c.drawImage(sp.cv, -sp.ox, -sp.oy, sp.w, sp.h); rs(c); }
+  }
   if (!spin || !g) return;
   // point local (lx, ly) -> écran
   const dc = dir * ca, ds = dir * sa;
@@ -3838,10 +4485,27 @@ function fuelTruck(c, x, by) {
    6 décollage + demi-tour · 7 croisière retour · 8 attente base · 9 approche + mise face au vent (et au signaleur). */
 const LCYC = new Float64Array(10), LRT = new Float32Array(10).fill(-1), LLAND = new Float32Array(10).fill(NEVER), LRR = new Uint8Array(10);
 // durées en créneaux : au sol, décollage, approche finale ; la croisière prend le reste (≤ 0,6), le surplus devient de l'attente
-// v7.6 (D1) : croisière plus longue à l'écran (escales un peu plus courtes en part de rotation, la rotation elle-même dure ×visSpeed = 3,0)
-const SCHED = [null, { gr: 0.15, dp: 0.06, ap: 0.07 }, { gr: 0.32, dp: 0.12, ap: 0.15 }, { gr: 0.46, dp: 0.18, ap: 0.24 }, { gr: 0.5, dp: 0.2, ap: 0.26 }];
-// v7.6 (D1) : profil de vitesse en trapèze (accélération, palier de croisière à vitesse constante, décélération)
-function trap(u, a) { u = clamp(u, 0, 1); const k = 1 / (2 * a * (1 - a)); return u < a ? u * u * k : u > 1 - a ? 1 - (1 - u) * (1 - u) * k : (u - a / 2) / (1 - a); }
+// Correction trajectoire : à rotation totale inchangée, on prend un peu d'escale/croisière pour donner du temps
+// au décollage et surtout à l'approche (avant : l'approche d'un appareil seul durait 0,07 créneau et traversait
+// l'écran en trombe vers le terminal). Revenus et durée totale de rotation inchangés.
+const SCHED = [null, { gr: 0.12, dp: 0.09, ap: 0.11 }, { gr: 0.26, dp: 0.15, ap: 0.19 }, { gr: 0.4, dp: 0.21, ap: 0.28 }, { gr: 0.44, dp: 0.23, ap: 0.31 }];
+/* Profil de vol à accélération douce : la vitesse (en fraction de la vitesse de pointe) monte en smoothstep
+   sur aa, tient un palier, redescend en smoothstep sur ad, de v0 à v1. Position = intégrale exacte, donc
+   accélération nulle aux deux bouts et aux raccords : aucun départ ni arrêt brutal, et les phases se
+   raccordent à vitesse comparable (transition -> croisière -> freinage -> stationnaire). Le freinage est
+   plus long que la mise en vitesse (ad > aa) : on ralentit tôt et progressivement avant l'aire. */
+const sInt = x => { x = clamp(x, 0, 1); return x * x * x * (1 - x / 2); }; // intégrale de sstep
+function vol(u, aa, ad, v0, v1) {
+  u = clamp(u, 0, 1);
+  const tot = aa * (1 + v0) / 2 + (1 - aa - ad) + ad * (1 + v1) / 2;
+  let d;
+  if (u < aa) { const x = u / aa; d = aa * (v0 * x + (1 - v0) * sInt(x)); }
+  else if (u > 1 - ad) { const w = (u - 1 + ad) / ad; d = aa * (1 + v0) / 2 + (1 - aa - ad) + ad * (v1 * w + (1 - v1) * (0.5 - sInt(1 - w))); }
+  else d = aa * (1 + v0) / 2 + (u - aa);
+  return d / tot;
+}
+const glide = u => vol(u, 0.34, 0.34, 0, 0); // aller simple doux (montée, descente, pédale) : vitesse et accélération nulles aux bouts
+const seg = (u, a, b) => clamp((u - a) / (b - a), 0, 1);
 const schedC = [];
 function schedOf(m) {
   let A = schedC[m]; if (A) return A;
@@ -3850,55 +4514,113 @@ function schedOf(m) {
   A = new Float32Array(11); for (let k = 0; k < 10; k++) A[k + 1] = A[k] + d[k];
   A[10] = m; schedC[m] = A; return A;
 }
-const HP = { ph: 0, u: 0, x: 0, y: 0, dir: 1, tilt: 0, air: 0 };
-const PILOT = { l: [10.2, -5.6], t: [11.2, -7], o: [13.8, -7.4], v: [11.6, -6], r: [11.2, -7], gyro: [7, -6], pis: [9, -6], grue: [16, -7], tan: [20, -7], eco: [8.4, -5.4], h19: [14.4, -7.4] };
-// lacet : de a (±1) vers -a ; jamais plus fin qu'un appareil vu de face
-function yaw(a, s) { const k = Math.cos(PI * sstep(s)) * a; return k >= 0 ? Math.max(0.24, k) : Math.min(-0.24, k); }
+const HP = { ph: 0, u: 0, x: 0, y: 0, dir: 1, tilt: 0, bank: 0, air: 0 };
+const PILOT = { l: [10.2, -5.6], t: [11.2, -7], o: [13.8, -7.4], v: [11.6, -6], vx: [15.2, -6.4], r: [11.2, -7], gyro: [7, -6], pis: [9, -6], grue: [16, -7], tan: [20, -7], eco: [8.4, -5.4], h19: [14.4, -7.4] };
+/* Virage en volume : le cap pivote de a (±1) vers -a en passant par la face (dir = cos du cap, sans
+   plancher). Le taux de virage suit un smoothstep : mise en inclinaison progressive, taux maximal à
+   mi-virage, sortie en douceur, accélération de cap nulle aux bouts. bank = inclinaison signée à l'écran
+   (négative : virage à droite, nez vers la gauche en passant de face ; positive : virage à gauche). */
+function turnS(u) { return sstep(u); }
+function yaw(a, s) { return Math.cos(PI * sstep(s)) * a; }
 const bump = (u, a, b) => { const t = (u - a) / (b - a); return t <= 0 || t >= 1 ? 0 : Math.sin(PI * t); };
+const bump2 = (u, a, b) => { const t = bump(u, a, b); return t * t; }; // enveloppe à dérivée nulle aux bouts (assiette, arc)
 // géométrie (coins du circuit) : hx,hy aire base ; dx,dy aire destination ; d1 attente destination ; h1 attente base
-const GEO = { hx: 0, hy: 0, dx: 0, dy: 0, d1x: 0, d1y: 0, h1x: 0, h1y: 0, top: 0 };
+// edge : bord droit du terminal vertical (colonne x 2..82, étages-portes) ; sc/ty : échelle et modèle de la ligne
+const GEO = { hx: 0, hy: 0, dx: 0, dy: 0, d1x: 0, d1y: 0, h1x: 0, h1y: 0, top: 0, edge: 82.5, sc: 1, ty: 'l' };
+/* Borne dure anti-terminal : demi-envergure gauche réelle de l'appareil selon son cap — queue en profil
+   nez à droite, nez en profil nez à gauche, largeur de fuselage de face, et toujours le disque rotor
+   (ellipse pleine largeur dans le rendu du demi-tour). Le centre ne peut donc jamais approcher le
+   terminal à moins de cette envergure : ni le nez, ni la queue, ni le rotor ne rentrent dedans,
+   quel que soit le modèle, la ligne, le vent ou l'évitement (qui ne déplace qu'en y). */
+const TAIL = { l: 30.5, m7: 30.6, al: 30.5, cam: 30.5, hyd: 30.5, eco: 30.5, t: 31.6, r: 31.6, ems: 31.4, feu: 31.6, pol: 31.6, coax: 28, o: 32.6, h19: 32.6, v: 31, pro: 31, vx: 42, gyro: 27.6, pis: 30.5, grue: 31, tan: 30.4 };
+function leftExt(ty, sc, dir) {
+  const g = HT[ty] || HT.l, ad = Math.abs(clamp(dir, -1, 1));
+  const lon = (dir >= 0 ? TAIL[ty] || 32 : TURN_N[ty] || 19) * ad;
+  const face = (TURN_W[ty] || 8.6) * Math.sqrt(Math.max(0, 1 - ad * ad)) + 2;
+  return Math.max(g.R || 23, lon, face) * (sc || 1);
+}
 function pose(tau, A, Q, clock, seed) {
   let k = 0; while (k < 9 && tau >= A[k + 1]) k++;
   const len = A[k + 1] - A[k], u = len > 1e-6 ? clamp((tau - A[k]) / len, 0, 1) : 1;
-  HP.ph = k; HP.u = u; HP.air = 1; HP.tilt = 0;
-  const drift = (env) => { const w = clock * 0.7 + seed; HP.x += 3.2 * Math.sin(w) * env; HP.y += 1.4 * Math.sin(clock * 1.9 + seed) * env; HP.tilt = 0.035 * Math.cos(w) * env * HP.dir; };
+  HP.ph = k; HP.u = u; HP.air = 1; HP.tilt = 0; HP.bank = 0;
+  const drift = (env) => { const w = clock * 0.7 + seed; HP.x += 2.2 * Math.sin(w) * env; HP.y += 1.2 * Math.sin(clock * 1.9 + seed) * env; HP.tilt = 0.03 * Math.cos(w) * env * HP.dir; HP.bank = 0.04 * Math.sin(w) * env; };
   switch (k) {
     case 0: HP.x = Q.hx; HP.y = Q.hy; HP.dir = 1; HP.air = 0; break;
-    case 1: { // v7.5 : montée verticale dans l'effet de sol, stationnaire bref (face au vent), transition nez bas
-      const l = sstep(u / 0.3), f = clamp((u - 0.5) / 0.5, 0, 1), f2 = f * f, hov = u > 0.3 && u < 0.5 ? 1 : 0;
-      HP.x = Q.hx + 26 * WS * f2 + hov * 0.6 * Math.sin(clock * 1.7 + seed); HP.y = Q.hy - 12 * l - 26 * f2;
-      HP.dir = WS > 0 ? 1 : yaw(1, (u - 0.3) / 0.18); HP.tilt = 0.0005 + (f > 0 ? 0.19 * sstep(f / 0.35) - 0.07 * sstep((f - 0.5) / 0.5) : 0); break; }
-    case 2: { // v7.6 (D1) : grande traversée lisible de gauche à droite, en légère courbe (montée douce, palier, descente vers l'attente)
-      const ex = Q.hx + 26 * WS, ey = Q.hy - 38, e = trap(u, 0.22), arc = Math.max(0, Math.min(9, (ey + Q.d1y) / 2 - (Q.top || 0) - 14));
-      HP.x = lerp(ex, Q.d1x, e); HP.y = lerp(ey, Q.d1y, sstep(e)) - arc * Math.sin(PI * e); HP.dir = WS > 0 || u > 0.3 ? 1 : yaw(-1, u / 0.3);
-      HP.tilt = 0.0005 + 0.11 * sstep(u / 0.18) * (1 - sstep((u - 0.72) / 0.22)) - 0.08 * bump(u, 0.8, 1); break; }
-    case 3: HP.x = Q.d1x; HP.y = Q.d1y; HP.dir = 1; drift(sstep(u * 4) * (1 - sstep((u - 0.75) * 4))); HP.tilt += 0.0005; break;
-    case 4: { const m = sstep((u - 0.12) / 0.6);
-      HP.x = lerp(Q.d1x, Q.dx, m); HP.y = lerp(Q.d1y, Q.dy - 12, m) + 12 * sstep((u - 0.66) / 0.34); HP.dir = 1;
-      HP.tilt = 0.0005 + 0.06 * bump(u, 0, 0.4) - 0.1 * bump(u, 0.3, 0.74); break; }
+    case 1: { // décollage : montée verticale douce, stationnaire bref, transition nez bas en accélérant progressivement
+      const lift = glide(seg(u, 0, 0.3));
+      if (WS < 0) { // vent de gauche : pédale face au vent en stationnaire (sans reculer vers le terminal),
+        // puis demi-tour en transition vers la destination, vitesse qui monte sans à-coup
+        const sA = seg(u, 0.24, 0.5), sB = seg(u, 0.48, 0.94), tr = vol(seg(u, 0.4, 1), 0.5, 0.5, 0, 0.45);
+        HP.x = Q.hx - 4 * glide(sA) + 34 * tr;
+        HP.y = Q.hy - 13 * lift - 23 * glide(seg(u, 0.4, 1)) + 4 * bump2(u, 0.24, 0.94);
+        HP.dir = u < 0.48 ? yaw(1, sA) : -yaw(1, sB);
+        HP.bank = -0.16 * Math.sin(PI * sstep(sA)) + 0.2 * Math.sin(PI * sstep(sB));
+        HP.tilt = 0.0005 + 0.13 * sstep(seg(u, 0.5, 0.78)) * (1 - 0.35 * sstep(seg(u, 0.82, 1)));
+      } else { // vent de droite : stationnaire face au signaleur, puis transition vers la droite
+        const tr = vol(seg(u, 0.3, 1), 0.48, 0.42, 0, 0.75);
+        HP.x = Q.hx + 30 * tr + (u > 0.3 && u < 0.46 ? 0.5 * Math.sin(clock * 1.7 + seed) : 0);
+        HP.y = Q.hy - 13 * lift - 23 * glide(seg(u, 0.34, 1));
+        HP.dir = 1;
+        HP.tilt = 0.0005 + 0.14 * sstep(seg(u, 0.34, 0.62)) * (1 - 0.35 * sstep(seg(u, 0.8, 1)));
+      } break; }
+    case 2: { // croisière aller : accélération en sortie de transition, palier, freinage long avant l'attente destination
+      const ex = Q.hx + 30, ey = Q.hy - 36, arc = Math.max(0, Math.min(8, (ey + Q.d1y) / 2 - (Q.top || 0) - 14));
+      const e = vol(u, 0.3, 0.42, 0.38, 0);
+      HP.x = lerp(ex, Q.d1x, e);
+      HP.y = lerp(ey, Q.d1y, glide(u)) - arc * Math.sin(PI * e) * Math.sin(PI * e);
+      HP.dir = 1;
+      HP.tilt = 0.0005 + 0.1 * (1 - sstep(seg(u, 0, 0.3))) + 0.09 * sstep(seg(u, 0.1, 0.34)) * (1 - sstep(seg(u, 0.62, 0.88))) - 0.07 * bump2(u, 0.78, 1);
+      break; }
+    case 3: HP.x = Q.d1x; HP.y = Q.d1y; HP.dir = 1; drift(glide(seg(u, 0, 0.25)) * (1 - glide(seg(u, 0.75, 1)))); HP.tilt += 0.0005; break;
+    case 4: { // approche destination alignée sur l'aire : freinage progressif, stationnaire court, posé doux
+      const e = vol(seg(u, 0, 0.76), 0.24, 0.52, 0, 0);
+      HP.x = lerp(Q.d1x, Q.dx, e);
+      HP.y = lerp(Q.d1y, Q.dy - 13, glide(seg(u, 0, 0.76))) + 13 * glide(seg(u, 0.8, 1));
+      HP.dir = 1; HP.bank = 0.04 * bump2(u, 0.05, 0.6);
+      HP.tilt = 0.0005 + 0.05 * bump2(u, 0, 0.34) - 0.09 * bump2(u, 0.34, 0.72); break; }
     case 5: HP.x = Q.dx; HP.y = Q.dy; HP.dir = 1; HP.air = 0; break;
-    case 6: { const l = sstep(u / 0.4), f = clamp((u - 0.62) / 0.38, 0, 1);
-      HP.x = Q.dx - 26 * f * f; HP.y = Q.dy - 7 * l; HP.dir = yaw(1, (u - 0.28) / 0.36); HP.tilt = 0.0005 + 0.12 * f; break; }
-    case 7: { const ex = Q.dx - 26, ey = Q.dy - 7, e = trap(u, 0.22); // v7.6 (D1) : retour plus bas, à vitesse de croisière constante
-      HP.x = lerp(ex, Q.h1x, e); HP.y = lerp(ey, Q.h1y, sstep(e)) - 5 * Math.sin(PI * e); HP.dir = -1;
-      HP.tilt = 0.0005 + 0.11 * sstep(u / 0.18) * (1 - sstep((u - 0.72) / 0.22)) - 0.08 * bump(u, 0.8, 1); break; }
-    case 8: HP.x = Q.h1x; HP.y = Q.h1y; HP.dir = -1; drift(sstep(u * 4) * (1 - sstep((u - 0.75) * 4))); HP.tilt -= 0.0005; break;
-    default: if (WS < 0) { const m = sstep(u / 0.55); // vent de gauche : finale face au vent, stationnaire, pédale vers le signaleur, posé
-      HP.x = lerp(Q.h1x, Q.hx, m); HP.y = lerp(Q.h1y, Q.hy - 14, m) + 14 * sstep((u - 0.72) / 0.28);
-      HP.dir = u < 0.5 ? -1 : yaw(-1, (u - 0.5) / 0.26); HP.tilt = 0.0005 + 0.06 * bump(u, 0, 0.26) - 0.08 * bump(u, 0.2, 0.52); }
-    else { // vent de droite : vent arrière en palier, virage, finale face au vent, arrondi (nez haut), stationnaire, posé
-      const Lx = Q.hx - 44, Ly = Q.h1y - 10;
-      if (u < 0.36) { const m = sstep(u / 0.36); HP.x = lerp(Q.h1x, Lx, m); HP.y = lerp(Q.h1y, Ly, m) - 4 * Math.sin(PI * m); HP.dir = -1; HP.tilt = 0.0005 + 0.1 * bump(u, 0, 0.3); }
-      else if (u < 0.5) { const m = (u - 0.36) / 0.14; HP.x = Lx - 4 * Math.sin(PI * m); HP.y = Ly; HP.dir = yaw(-1, m); HP.tilt = 0.0005; }
-      else if (u < 0.84) { const m = sstep((u - 0.5) / 0.34); HP.x = lerp(Lx, Q.hx, m); HP.y = lerp(Ly, Q.hy - 13, m); HP.dir = 1; HP.tilt = 0.0005 + 0.05 * bump(u, 0.5, 0.62) - 0.12 * bump(u, 0.62, 0.86); }
-      else { const m = sstep((u - 0.84) / 0.16); HP.x = Q.hx; HP.y = Q.hy - 13 * (1 - m); HP.dir = 1; HP.tilt = 0.0005; } }
+    case 6: case 7: { /* départ destination : montée, grand virage à droite en arc vers le couloir retour.
+       Le cap pivote sur une seule horloge (fin du décollage + début de croisière) : taux de virage
+       continu, vitesse qui monte en sortie de virage puis freine longuement avant l'attente base. */
+      const dp = Math.max(0.01, A[7] - A[6]), cr = Math.max(0.01, A[8] - A[7]);
+      const tt = 0.82 * dp + 0.42 * cr; // durée totale du demi-tour, en créneaux
+      if (k === 6) {
+        const s = sstep(clamp((u - 0.18) * dp / tt, 0, 1));
+        const tr = vol(seg(u, 0.16, 1), 0.5, 0.5, 0, 0.8);
+        HP.x = Q.dx - 30 * tr;
+        HP.y = Q.dy - 34 * glide(seg(u, 0, 0.72)) + 5 * Math.sin(PI * s);
+        HP.dir = Math.cos(PI * s);
+        HP.bank = -0.34 * Math.sin(PI * s);
+        HP.tilt = 0.0005 - 0.04 * Math.sin(PI * s) + 0.06 * sstep(seg(u, 0.55, 1));
+      } else {
+        const s = sstep(clamp((0.82 * dp + u * cr) / tt, 0, 1));
+        const e = vol(u, 0.28, 0.44, 0.35, 0);
+        HP.x = lerp(Q.dx - 30, Q.h1x, e);
+        HP.y = lerp(Q.dy - 34, Q.h1y, glide(u)) - 5 * Math.sin(PI * e) * Math.sin(PI * e) + 5 * Math.sin(PI * s);
+        HP.dir = Math.cos(PI * s);
+        HP.bank = -0.34 * Math.sin(PI * s);
+        HP.tilt = 0.0005 - 0.04 * Math.sin(PI * s) + 0.09 * sstep(seg(u, 0.16, 0.42)) * (1 - sstep(seg(u, 0.62, 0.88))) - 0.07 * bump2(u, 0.78, 1);
+      } break; }
+    case 8: HP.x = Q.h1x; HP.y = Q.h1y; HP.dir = -1; drift(glide(seg(u, 0, 0.25)) * (1 - glide(seg(u, 0.75, 1)))); HP.tilt -= 0.0005; break;
+    default: { /* approche base alignée sur l'aire, devant la porte de la ligne : freinage net mais
+       progressif depuis l'attente, demi-tour en pédale pendant que la vitesse tombe (jamais de bulbe
+       vers le terminal), stationnaire court au-dessus de l'aire, posé doux à la verticale. */
+      const e = vol(seg(u, 0, 0.76), 0.22, 0.54, 0, 0);
+      const s = seg(u, WS < 0 ? 0.3 : 0.16, 0.76);
+      HP.x = lerp(Q.h1x, Q.hx, e);
+      HP.y = lerp(Q.h1y, Q.hy - 13, glide(seg(u, 0, 0.76))) + 4 * bump2(u, 0.16, 0.8) + 13 * glide(seg(u, 0.8, 1));
+      HP.dir = yaw(-1, s);
+      HP.bank = (WS < 0 ? 0.22 : 0.3) * Math.sin(PI * sstep(s));
+      HP.tilt = 0.0005 + 0.05 * bump2(u, 0, 0.3) - 0.08 * bump2(u, 0.3, 0.72) - 0.02 * Math.sin(PI * sstep(s));
+    }
   }
+  if (HP.air) HP.x = Math.max(HP.x, (Q.edge == null ? 82.5 : Q.edge) + leftExt(Q.ty, Q.sc, HP.dir)); // borne dure anti-terminal
   return HP;
 }
 // personnages différés (dessinés devant les appareils et le groupe)
 const FQ = []; for (let k = 0; k < 64; k++) FQ.push({ P: null, x: 0, y: 0, dir: 1, t: 0, a: 1, sc: 1, fl: 0, m: 'walk' });
 let fqN = 0;
-function qFig(P, x, y, dir, t, a, sc, fl, m) { if (fqN >= FQ.length || a <= 0.02) return; const f = FQ[fqN++]; f.P = P; f.x = x; f.y = y; f.dir = dir; f.t = t; f.a = a; f.sc = sc; f.fl = fl || 0; f.m = m || 'walk'; }
+function qFig(P, x, y, dir, t, a, sc, fl, m) { if (!QLT.pers && !(P && (P.cid || String(P.id || '').indexOf('chef') === 0))) return; if (fqN >= FQ.length || a <= 0.02) return; const f = FQ[fqN++]; f.P = P; f.x = x; f.y = y; f.dir = dir; f.t = t; f.a = a; f.sc = sc; f.fl = fl || 0; f.m = m || 'walk'; }
 // fl : 1 tête baissée sous le disque rotor (buste penché, genoux fléchis), 2 skis sur l'épaule, 4 valise cabine, 8 caisse portée
 function drawFigs(c) {
   for (let k = 0; k < fqN; k++) { const f = FQ[k]; if (f.a < 1) c.globalAlpha = f.a; const s = f.sc || 1, d = f.dir < 0 ? -1 : 1;
@@ -4041,7 +4763,7 @@ function slingLoad(c, x, y, ang, kind) {
 // en vol : élingue sous le crochet ventral, balancement pendulaire (retard sur l'assiette) ; la charge pleine à l'aller, crochet vide ou seau au retour
 function slingFly(c, V, sc, kind, clock, seed, gy) {
   const out = V.ph >= 1 && V.ph <= 4, hx = V.x, hy = V.y + 9 * sc, L = (out || kind === 'fire' ? 17 : 7) * sc;
-  const ang = -V.tilt * 2.2 * (V.dir < 0 ? -1 : 1) + 0.12 * Math.sin(clock * 2.1 + seed);
+  const ang = -V.tilt * 2.2 * V.dir - (V.bank || 0) * 0.55 + 0.12 * Math.sin(clock * 2.1 + seed);
   let lx = hx + Math.sin(ang) * L, ly = hy + Math.cos(ang) * L;
   if (V.ph === 1 && gy) ly = Math.min(ly, gy); // au décollage, la charge quitte le sol en dernier
   c.strokeStyle = 'rgba(40,46,52,.9)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(hx, hy); c.lineTo(lx, ly - (out || kind === 'fire' ? 10 * 0.9 : 0)); c.stroke();
@@ -4057,12 +4779,19 @@ function winchDraw(c, V, sc, u, gy) {
   if (u > 0.5) litter(c, hk[0] + 1, fy - 3);
 }
 const VIS = [], FPK = [];
+/* séparation du trafic : positions de tous les appareils dessinés cette frame (monde), sans allocation.
+   Le VIP (écran) et le SAR s'y réfèrent pour choisir un couloir libre ; les lignes sont bornées dans leur
+   bande, donc deux lignes voisines gardent toujours ≥ 64 px d'écart vertical entre couloirs. */
+const TRAF = []; for (let k = 0; k < 64; k++) TRAF.push({ x: 0, y: 0, hw: 30, hh: 17 });
+let TRAFN = 0;
+function trafAdd(x, y, hw, hh) { if (TRAFN >= TRAF.length) return; const t = TRAF[TRAFN++]; t.x = x; t.y = y; t.hw = hw; t.hh = hh; }
+function pushV(V, d, yMin, yMax) { if (!V.air) return 0; const y0 = V.y; V.y = clamp(V.y + d, yMin, yMax); return V.y - y0; }
 let ROWT = 3.5;
-for (let k = 0; k < 4; k++) VIS.push({ ph: 0, u: 0, x: 0, y: 0, dir: 1, tilt: 0, air: 0, j: 0, wu: -1, gs: 0, cyc: 0 });
+for (let k = 0; k < 4; k++) VIS.push({ ph: 0, u: 0, x: 0, y: 0, dir: 1, tilt: 0, bank: 0, air: 0, j: 0, wu: -1, gs: 0, cyc: 0 });
 function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstMode, dustCol, clock, hold) {
   const y = row.y, W = lastW, pd = rowPad[i] || { x: W - 46, y: LY, r: 13 };
   const Q = GEO; Q.hx = row.padX; Q.hy = row.padY - cyOff; Q.dx = pd.x; Q.dy = y + pd.y - cyOff;
-  Q.d1x = Q.dx - clamp((W - 320) * 0.4 + 26, 26, 56); Q.d1y = y + 17; Q.h1x = Q.hx + 76; Q.h1y = y + 54; Q.top = y; // attentes : à l'écart des aires, hors de la pastille du nom
+  Q.d1x = Q.dx - clamp((W - 320) * 0.4 + 26, 26, 56); Q.d1y = y + 17; Q.h1x = Q.hx + 52; Q.h1y = y + 54; Q.top = y; Q.sc = sc; Q.ty = sp.ty || 'l'; Q.edge = 82.5; // attentes à l'écart des aires ; borne anti-terminal selon le modèle de la ligne
   const managed = !!b.mr[i], rr = !!b.rr[i], rt = b.rt[i];
   // tours complets (bouclage de b.rt) : phase continue d'une rotation à l'autre
   if (LRT[i] >= 0 && rt < LRT[i] - 0.3) LCYC[i] = (LCYC[i] + 1) % 840;
@@ -4074,12 +4803,12 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
   const T = ROWT; // durée visuelle d'une rotation (route().T, déjà ralentie par le moteur), pour doser le nombre de passagers visibles
   if (ACCM) { for (let q = 0; q < 4; q++) V5[i * 4 + q] = 0; }
   if (hold) { // front météo : appareil au sol, rotor arrêté, en attente
-    const V = VIS[nv++]; V.j = 0; V.ph = 0; V.x = Q.hx; V.y = Q.hy; V.dir = 1; V.tilt = 0; V.air = 0; V.u = 1; V.wu = -1; V.gs = 0; V.cyc = 0; V.rpm = 0; V.lb = ''; spin = false;
+    const V = VIS[nv++]; V.j = 0; V.ph = 0; V.x = Q.hx; V.y = Q.hy; V.dir = 1; V.tilt = 0; V.bank = 0; V.air = 0; V.u = 1; V.wu = -1; V.gs = 0; V.cyc = 0; V.rpm = 0; V.lb = ''; spin = false;
   } else if (managed) {
     const m = Math.min(n, 4), A = schedOf(m), ph = LCYC[i] + rt, nP = A[1] * T > 1.2 ? 2 : 1;
     for (let j = 0; j < m; j++) {
       const tau = ((ph - j) % m + m) % m, H = pose(tau, A, Q, clock, i * 3 + j), V = VIS[nv++];
-      V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.air = H.air; V.j = j; V.wu = -1; V.gs = (A[1] - A[0]) * ROWT; V.cyc = j + LCYC[i];
+      V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.bank = H.bank; V.air = H.air; V.j = j; V.wu = -1; V.gs = (A[1] - A[0]) * ROWT; V.cyc = j + LCYC[i];
       V.rpm = H.ph === 0 || H.ph === 5 ? rpmGround(H.u) : 1; V.lb = phLabel(H.ph, H.u, 1, 0);
       if (GHO && H.ph === 5) { V.air = 1; V.y = Q.dy - 20 * sc; V.tilt = 0.0005; V.wu = H.u; }
       GOJ = j; V5[i * 4 + j] = H.ph === 5 ? 1 : 0;
@@ -4090,7 +4819,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
     const A = schedOf(1), V = VIS[nv++]; V.j = 0;
     if (rr) { // vol manuel : embarquement express puis la rotation complète, posé au retour
       const H = pose(rt, A, Q, clock, i * 3);
-      V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.air = H.air; V.wu = -1; V.gs = A[1] * ROWT; V.cyc = LCYC[i];
+      V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.bank = H.bank; V.air = H.air; V.wu = -1; V.gs = A[1] * ROWT; V.cyc = LCYC[i];
       V.rpm = H.ph === 0 ? 0.06 + 0.94 * sstep(H.u * 1.08) : H.ph === 5 ? rpmGround(H.u) : 1; V.lb = H.ph === 0 ? (H.u < 0.45 ? 'start' : 'spool') : phLabel(H.ph, H.u, 0, 1);
       if (GHO && H.ph === 5) { V.air = 1; V.y = Q.dy - 20 * sc; V.tilt = 0.0005; V.wu = H.u; }
       GOJ = 0; V5[i * 4] = H.ph === 5 ? 1 : 0;
@@ -4098,24 +4827,34 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
       else if (H.ph === 5) groundOps(H.u, Q, y, i, 0, 1, LCYC[i] + 1, clock, pd);
     } else { // garé : débarquement après le posé, rotor qui ralentit puis s'arrête
       const ts = since(LLAND[i]);
-      V.ph = 0; V.x = Q.hx; V.y = Q.hy; V.dir = 1; V.tilt = 0; V.air = 0; V.u = clamp(ts / 3.2, 0, 0.5); V.wu = -1; V.gs = 1.4; V.cyc = LCYC[i];
+      V.ph = 0; V.x = Q.hx; V.y = Q.hy; V.dir = 1; V.tilt = 0; V.bank = 0; V.air = 0; V.u = clamp(ts / 3.2, 0, 0.5); V.wu = -1; V.gs = 1.4; V.cyc = LCYC[i];
       if (ts < 2) groundOps(V.u, Q, y, i, 1, 2, LCYC[i] + 1, clock, pd);
       spin = ts < 5.5; V.u = ts < 2.6 ? V.u : 1; V.rpm = spin ? Math.pow(1 - ts / 5.5, 1.3) : 0; V.lb = spin && ts < 5 ? 'shutdown' : ''; // v7.5 : rotor qui ralentit jusqu'à l'arrêt
     }
   }
   if (ACCM) life76(c, row, b, i, nv, Q, pd, clock);
-  // séparation des appareils en vol : jamais de patins dans le rotor du voisin (écart vertical ≥ 0,85 × la hauteur du sprite,
-  // pondéré en douceur par le recouvrement horizontal pour éviter tout saut) ; les appareils au sol ne bougent pas
-  if (nv > 1) {
-    const sw = 58 * sc, shh = 31 * sc, yMin = y + 14;
-    for (let it = 0; it < 3; it++) for (let a = 0; a < nv; a++) for (let q = a + 1; q < nv; q++) {
-      const A = VIS[a], B = VIS[q]; if (!A.air && !B.air) continue;
-      const dx = Math.abs(A.x - B.x), w = clamp((sw - dx) / (sw * 0.3), 0, 1); if (w <= 0) continue;
-      const dy = B.y - A.y, need = (shh - Math.abs(dy)) * w; if (need <= 0) continue;
-      const sg = dy > 0 || (dy === 0 && q > a) ? 1 : -1;
-      if (A.air && B.air) { A.y -= sg * need / 2; B.y += sg * need / 2; } else if (B.air) B.y += sg * need; else A.y -= sg * need;
-      if (A.air && A.y < yMin) A.y = yMin; if (B.air && B.y < yMin) B.y = yMin;
+  // séparation des appareils en vol : écart vertical net (≥ hauteur du sprite) dès que les fuselages se recouvrent
+  // horizontalement, pondéré en douceur pour éviter tout saut ; les appareils au sol ne bougent pas
+  { // couloirs : aller haut (y+17), retour bas (y+43..54), bornés à [y+14, y+78] — jamais dans la ligne voisine
+    const sw = 62 * sc, shh = 34 * sc, yMin = y + 14, yMax = y + 78;
+    for (let it = 0; it < 4; it++) {
+      for (let a = 0; a < nv; a++) for (let q = a + 1; q < nv; q++) {
+        const A = VIS[a], B = VIS[q]; if (!A.air && !B.air) continue;
+        const dx = Math.abs(A.x - B.x), w = clamp((sw - dx) / (sw * 0.55), 0, 1); if (w <= 0) continue;
+        const dy = B.y - A.y, need = (shh - Math.abs(dy)) * w; if (need <= 0) continue;
+        const sg = dy > 0 || (dy === 0 && q > a) ? 1 : -1;
+        if (A.air && B.air) { const ma = pushV(A, -sg * need / 2, yMin, yMax), mb = pushV(B, sg * need + ma, yMin, yMax), gain = sg * (mb - ma); if (gain < need) pushV(A, -sg * (need - gain), yMin, yMax); }
+        else if (B.air) pushV(B, sg * need, yMin, yMax); else pushV(A, -sg * need, yMin, yMax);
+      }
+      // l'appareil de secours en mission (position de la frame précédente) est un obstacle fixe : on le contourne
+      if (SARV.aon) for (let a = 0; a < nv; a++) {
+        const A = VIS[a]; if (!A.air) continue;
+        const dx = Math.abs(A.x - SARV.ax), w = clamp((sw + 14 - dx) / (sw * 0.55), 0, 1); if (w <= 0) continue;
+        const dy = A.y - SARV.ay, need = (shh + 6 - Math.abs(dy)) * w; if (need <= 0) continue;
+        pushV(A, (dy >= 0 ? 1 : -1) * need, yMin, yMax);
+      }
     }
+    for (let k = 0; k < nv; k++) trafAdd(VIS[k].x, VIS[k].y, 30 * sc, 17 * sc);
   }
   // v7.5 : angle des pales intégré selon le régime (accélération au démarrage, ralenti au sol, arrêt)
   { const dtR = RCL[i] < 0 ? 0 : clamp(clock - RCL[i], 0, 0.1); RCL[i] = clock; for (let k = 0; k < nv; k++) { const V = VIS[k], id = i * 4 + (V.j & 3); if (!spin) V.rpm = 0; ROTA[id] = (ROTA[id] + dtR * rotW(V.rpm)) % (TAU * 1000); } }
@@ -4132,7 +4871,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
     }
     const gx = V.x, gy = gx <= Q.hx ? gH : gx >= Q.dx ? gD : lerp(gH, gD, (gx - Q.hx) / (Q.dx - Q.hx));
     const alt = Math.max(0, gy - (V.y + cyOff)), f = clamp(1 - alt / 80, 0.25, 1), ks = 0.55 + 0.45 * f;
-    c.globalAlpha = 0.55 * f; const sx = gx + 5 + alt * 0.55, kx = ks * 1.2 * Math.abs(V.dir), ky = ks * 0.8;
+    c.globalAlpha = 0.55 * f; const sx = gx + 5 + alt * 0.55, kx = ks * (0.5 + 0.7 * Math.abs(V.dir)), ky = ks * 0.8;
     if (V.dir > 0) c.drawImage(shF.cv, sx - shF.ox * kx, gy - shF.oy * ky, shF.w * kx, shF.h * ky);
     else { if (!shF.mir) { const m = document.createElement('canvas'); m.width = shF.cv.width; m.height = shF.cv.height; const q = m.getContext('2d'); q.translate(m.width, 0); q.scale(-1, 1); q.drawImage(shF.cv, 0, 0); shF.mir = m; }
       c.drawImage(shF.mir, sx - (shF.w - shF.ox) * kx, gy - shF.oy * ky, shF.w * kx, shF.h * ky); }
@@ -4146,12 +4885,15 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
   { const Rr = Math.max(8, GR - 2), g0 = spS.g || sp.g; // v7.5 (n°51/52) : ombre des pales tournante + souffle selon le terrain
     if (homeDust > 0.02) { const V = VIS[hI], hx = V.x + (g0 ? g0.hx * spS.s * V.dir : 0), alt = Math.max(0, gH - (V.y + cyOff)); downwash(c, hx, row.padY + 4, homeDust, V.air ? 1 : V.rpm, Rr, ROTA[i * 4 + (V.j & 3)], clock, i, padMode, dustCol, 4 + alt * 0.55); }
     if (dstDust > 0.02) { const V = VIS[dI], hx = V.x + (g0 ? g0.hx * spS.s * V.dir : 0), alt = Math.max(0, gD - (V.y + cyOff)); downwash(c, hx, gD + 1, dstDust, V.air ? 1 : V.rpm, Rr * 0.9, ROTA[i * 4 + (V.j & 3)], clock, i + 1, dstMode, dustCol, 3 + alt * 0.5); } }
-  // appareils : au sol d'abord, puis en vol (les plus hauts derrière)
-  for (let pass = 0; pass < 2; pass++) for (let k = 0; k < nv; k++) {
-    const V = VIS[k]; if (V.air !== pass) continue;
+  // appareils : au sol d'abord, puis en vol du plus haut (derrière) au plus bas (devant) — profondeur cohérente
+  const ORD = traffic.ord || (traffic.ord = [0, 1, 2, 3]);
+  for (let k = 0; k < nv; k++) ORD[k] = k;
+  for (let a = 1; a < nv; a++) for (let q = a; q > 0 && VIS[ORD[q]].y < VIS[ORD[q - 1]].y; q--) { const t = ORD[q]; ORD[q] = ORD[q - 1]; ORD[q - 1] = t; }
+  for (let pass = 0; pass < 2; pass++) for (let kk = 0; kk < nv; kk++) {
+    const k = ORD[kk], V = VIS[k]; if (V.air !== pass) continue;
     const bob = V.air ? Math.sin(clock * 3.1 + V.j * 1.7 + i) * 0.9 : 0;
     ROTOV = spin ? ROTA[i * 4 + (V.j & 3)] + i * 3 + V.j : null; RPMV = V.air ? 1 : V.rpm;
-    drawHeli(c, spin ? spS : sp, V.x, V.y + bob, V.dir, V.tilt, spin, clock, i * 3 + V.j); ROTOV = null; RPMV = 1;
+    drawHeli(c, spin ? spS : sp, V.x, V.y + bob, V.dir, V.tilt, spin, clock, i * 3 + V.j, V.bank); ROTOV = null; RPMV = 1;
     if (!V.air && V.ph === 0 && V.u < 1) padDress(c, V.x, V.y, sp, sc, Q, row, i, GK, V.u, V.gs, clock, V.cyc);
     else if (V.air && GSL && V.wu < 0) slingFly(c, V, sc, GSL === 'bucket' ? 'fire' : 'cargo', clock, i * 3 + V.j, row.padY + 4);
     if (V.wu >= 0) winchDraw(c, V, sc, V.wu, y + pd.y + 1);
@@ -4170,8 +4912,8 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
 const FLK = [];
 // étiquette de phase (son) : décollage = stationnaire puis transition ; approche = stationnaire avant le posé ; au sol = montée en régime
 function phLabel(ph, u, managed, manual) {
-  if (ph === 1) return u < 0.5 ? 'hover' : 'transition';
-  if (ph === 9 || ph === 4) return u > 0.84 ? 'hover' : '';
+  if (ph === 1) return u < 0.34 ? 'hover' : 'transition';
+  if (ph === 9 || ph === 4) return u > 0.7 ? 'hover' : '';
   if ((ph === 0 || ph === 5) && u > 0.7) return 'spool';
   return '';
 }
@@ -4214,6 +4956,112 @@ function rowModel(G, S, b, i) {
   m.reg = (typeof rg === 'string' && rg ? rg.slice(0, 8) : regOf(curTh, i)) + (typeof nk === 'string' && nk ? '\n' + nk.slice(0, 18) : '');
   return m;
 }
+
+/* ===================== v7.7 tranche C2 « vie » : plus de monde animé, réserve garée, hélisurface VIP =====================
+   Personnes ajoutées (toutes animées ou assises, sprites en cache via drawFig/seatedFig, nombre réduit
+   sur petit écran) : voyageurs qui traversent le hall de chaque étage-porte, visiteurs sur la terrasse,
+   agent de piste qui fait sa ronde sur l'aire, enfant/visiteur qui regarde les appareils, mécanicien
+   qui inspecte la réserve. Réserve : au-delà de 4 appareils visibles sur une ligne, les suivants sont
+   garés nez au vent sur une aire de réserve marquée au sol, en bande avant de l'aire (sous le trafic,
+   devant aucun bâtiment) ; 5 places dessinées, plaque « RÉSERVE » et compteur « ×n » si davantage. */
+const PP = [0, 1, 0]; // aller-retour avec pauses : [position 0..1, sens, en marche ?]
+function pingPong(clock, period, phase) {
+  if (REDUCED) { PP[0] = 0.5; PP[1] = 1; PP[2] = 0; return PP; }
+  const u = (((clock / period + phase) % 1) + 1) % 1;
+  if (u < 0.38) { PP[0] = sstep(u / 0.38); PP[1] = 1; PP[2] = 1; }
+  else if (u < 0.5) { PP[0] = 1; PP[1] = 1; PP[2] = 0; }
+  else if (u < 0.88) { PP[0] = 1 - sstep((u - 0.5) / 0.38); PP[1] = -1; PP[2] = 1; }
+  else { PP[0] = 0; PP[1] = -1; PP[2] = 0; }
+  return PP;
+}
+const RES_SPOTS = [130, 153, 176, 199, 222]; // centres des places de réserve (bande avant de l'aire)
+function reserveDraw(c, row, n, tier, ty, reg, lv, i, clock, W) {
+  const res = n - 4; if (res <= 0) return;
+  const gy = row.y + 126, s = W < 360 ? 0.32 : 0.36, show = Math.min(res, RES_SPOTS.length);
+  // aire de réserve marquée au sol : bandeau, ligne jaune discontinue, places cerclées
+  c.fillStyle = 'rgba(18,22,28,.22)'; rr(c, 86, gy - 14, 154, 16, 3); c.fill();
+  c.strokeStyle = 'rgba(242,191,58,.75)'; c.lineWidth = 1; c.setLineDash([5, 4]);
+  c.beginPath(); c.moveTo(88, gy - 13.4); c.lineTo(238, gy - 13.4); c.stroke(); c.setLineDash([]);
+  const rsp = heliSprite(HELI_COL[i], tier, s, false, false, ty, reg, lv);
+  for (let k = 0; k < show; k++) {
+    const x = RES_SPOTS[k];
+    ell(c, x, gy - 0.6, 13, 2.4); c.strokeStyle = 'rgba(251,250,244,.4)'; c.lineWidth = 0.8; c.stroke();
+    ell(c, x + 2, gy + 0.4, 12, 2); c.fillStyle = 'rgba(8,10,14,.32)'; c.fill();
+    drawHeli(c, rsp, x, gy - 12.5 * s, 1, 0, false, clock, i * 3 + k);
+    // cales de roue jaunes et ruban « remove before flight » qui flotte au nez
+    c.fillStyle = '#f2bf3a'; poly(c, [x - 8, gy, x - 5.4, gy, x - 6.7, gy - 2]); c.fill();
+    poly(c, [x + 4.6, gy, x + 7.2, gy, x + 5.9, gy - 2]); c.fill();
+    const fl = Math.sin(clock * 6 + k * 1.7 + i) * 1.1;
+    c.strokeStyle = '#d3262e'; c.lineWidth = 1.1; c.lineCap = 'round'; c.beginPath();
+    c.moveTo(x + 8.4, gy - 6.4); c.quadraticCurveTo(x + 10.4, gy - 5 + fl * 0.4, x + 11.6, gy - 3.4 + fl); c.stroke();
+  }
+  // plaque émaillée de l'aire + compteur du total en réserve quand les places ne suffisent plus
+  const pw = 34, px = 87, py = gy - 12;
+  rr(c, px, py, pw, 12, 2.5); c.fillStyle = 'rgba(18,30,52,.92)'; c.fill();
+  c.strokeStyle = 'rgba(205,178,122,.8)'; c.lineWidth = 0.8; rr(c, px + 0.5, py + 0.5, pw - 1, 11, 2); c.stroke();
+  c.fillStyle = '#e3cf9f'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = '700 6.4px ' + FONT; spc(c, '0.6px');
+  c.fillText(res > show ? 'RÉS. ×' + res : 'RÉSERVE', px + pw / 2 + 0.3, py + 6.4); spc(c, '0px');
+  lbAdd(px, py, pw, 12, 'reserve' + i, 1);
+  // mécanicien d'inspection : ronde le long de la réserve, caisse à outils, pause à chaque bout
+  const pp = pingPong(clock, 16, i * 0.23), mx = lerp(RES_SPOTS[0] - 4, RES_SPOTS[show - 1] + 10, pp[0]);
+  drawFig(c, STAFF.mech, pp[2] ? 'walk' : 'idle', pp[2] ? (clock * 1.35 + i * 0.3) % 1 : (clock / 3.4 + i * 0.2) % 1, 8, mx, gy + 1.4, PH, pp[2] ? pp[1] : (pp[0] > 0.5 ? -1 : 1), 0.82);
+}
+// vie sur l'aire : agent de piste en ronde (guidage, pauses face aux appareils) + visiteur qui regarde
+function apronLife(c, row, i, clock, W) {
+  const y = row.y, pp = pingPong(clock, 13, i * 0.31 + 0.12), ax = lerp(172, 202, pp[0]);
+  if (pp[2]) drawFig(c, STAFF.ramp, 'walk', (clock * 1.45 + i * 0.27) % 1, 8, ax, y + 94, PH, pp[1], 0.96);
+  else drawFig(c, MARSH[(i + 1) % 3], 'rest', (clock / 3.8 + i * 0.19) % 1, 8, ax, y + 94, PH, pp[0] > 0.5 ? -1 : 1, 0.96);
+  if (W < 360) return; // petit écran : on garde l'agent, pas le visiteur
+  if (i % 2 === 0) drawFig(c, paxOf(5), 'marsh', (clock * 0.9 + i * 0.4) % 1, 8, 114, y + 95, PH, 1, 0.95); // enfant qui fait signe aux appareils
+  else { drawFig(c, paxOf(10), 'idle', (clock / 3.2 + i * 0.23) % 1, 8, 114, y + 95, PH, 1, 0.94); // visiteur qui photographie l'aire
+    camFlash(c, 118, y + 84, clock, i); }
+}
+// hélisurface VIP en prolongement du toit de l'accueil/QG : dalle en porte-à-faux, H champagne,
+// tapis rouge vers la porte du terminal, garde-corps arrière, mât de support et hauban
+function vipDeckDraw(c, th, P, A, clock) {
+  const cx = A.x + 184, dy = A.y + 12, x0 = A.x + 120, x1 = A.x + 232, fl = A.y + A.h; // centre décalé : queue dégagée de la porte (x0..x0+12)
+  const o = tintOf(a76('vipdeck' + th, 118, 62, (q) => {
+    q.translate(-(x0 - 2), -(dy - 16)); // coordonnées monde dans le calque
+    const wd = WOODY(th), trim = '#c9a24a';
+    // mât de support (treillis) et pied, hauban vers le bâtiment
+    q.strokeStyle = '#59636b'; q.lineWidth = 2; q.lineCap = 'round';
+    q.beginPath(); q.moveTo(x1 - 12, dy + 5); q.lineTo(x1 - 12, fl); q.moveTo(x1 - 4, dy + 5); q.lineTo(x1 - 4, fl); q.stroke();
+    q.lineWidth = 1; q.beginPath();
+    for (let yy = dy + 8; yy < fl - 4; yy += 8) { q.moveTo(x1 - 12, yy); q.lineTo(x1 - 4, yy + 8); q.moveTo(x1 - 4, yy); q.lineTo(x1 - 12, yy + 8); }
+    q.stroke();
+    q.fillStyle = '#8a7f74'; q.fillRect(x1 - 15, fl - 2, 14, 2.4);
+    q.strokeStyle = '#59636b'; q.lineWidth = 1.6; q.beginPath(); q.moveTo(cx + 18, dy + 5); q.lineTo(x0 + 2, fl - 16); q.stroke();
+    // dalle : dessus sombre, nez champagne, face avant
+    rr(q, x0, dy, x1 - x0, 5, 2); q.fillStyle = vgrad(q, dy, dy + 5, wd ? ['#4a3324', '#2b1d14'] : ['#36405a', INK]); q.fill();
+    q.fillStyle = trim; q.fillRect(x0, dy + 3.4, x1 - x0, 1.2);
+    q.fillStyle = 'rgba(255,226,180,.5)'; q.fillRect(x0 + 1, dy + 0.4, x1 - x0 - 2, 0.7);
+    // marquage H cerclé (aplati au sol) et tapis rouge vers la porte
+    ell(q, cx, dy + 1.8, 33, 3); q.strokeStyle = 'rgba(227,207,159,.9)'; q.lineWidth = 1.1; q.stroke();
+    q.save(); q.translate(cx, dy + 1.9); q.scale(1, 0.42); q.fillStyle = '#e3cf9f';
+    q.font = '800 9px ' + FONT; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('H', 0, 0.4); q.restore();
+    q.fillStyle = '#b3202a'; q.fillRect(x0 + 12, dy + 0.8, cx - x0 - 26, 2);
+    q.fillStyle = trim; q.fillRect(x0 + 12, dy + 0.8, cx - x0 - 26, 0.5);
+    // porte d'accès au terminal (panneau accolé au bâtiment) et garde-corps arrière
+    q.fillStyle = wd ? '#5a3c22' : '#3d4652'; q.fillRect(x0, dy - 14, 12, 19);
+    q.fillStyle = 'rgba(24,36,46,.92)'; q.fillRect(x0 + 2.4, dy - 11.4, 7.2, 16.4);
+    q.strokeStyle = trim; q.lineWidth = 0.7; q.strokeRect(x0 + 2.4, dy - 11.4, 7.2, 16.4);
+    q.fillStyle = '#ffd98a'; q.fillRect(x0 + 8.2, dy - 4, 0.9, 2.2);
+    q.strokeStyle = 'rgba(230,238,244,.8)'; q.lineWidth = 0.6; q.beginPath();
+    q.moveTo(x0 + 14, dy - 6); q.lineTo(x1 - 2, dy - 6);
+    for (let x = x0 + 14; x <= x1 - 2; x += 8) { q.moveTo(x, dy - 6); q.lineTo(x, dy); }
+    q.stroke();
+  }));
+  c.drawImage(o.cv, x0 - 2, dy - 16, o.w, o.h);
+  // feux de bord de dalle qui clignotent en alternance + manche à air au coin
+  for (let k = 0; k < 6; k++) { const lx = x0 + 8 + k * ((x1 - x0 - 16) / 5), on = ((clock * 1.4 + k * 0.5) % 1) < 0.55;
+    c.fillStyle = on ? 'rgba(255,217,138,.4)' : 'rgba(255,217,138,.1)'; circ(c, lx, dy + 4.6, 2.2); c.fill();
+    c.fillStyle = on ? '#ffd98a' : '#8a7a52'; circ(c, lx, dy + 4.6, 0.9); c.fill(); }
+  const wx = x1 - 7, flap = Math.sin(clock * 7) * 0.8;
+  c.strokeStyle = '#8a96a0'; c.lineWidth = 1; c.beginPath(); c.moveTo(wx, dy); c.lineTo(wx, dy - 11); c.stroke();
+  c.fillStyle = '#ff6a1a'; poly(c, [wx, dy - 11, wx + 6.4, dy - 10 + flap * 0.4, wx + 6.4, dy - 8.2 + flap * 0.4, wx, dy - 8.4]); c.fill();
+  c.fillStyle = '#ffffff'; poly(c, [wx + 3, dy - 10.5 + flap * 0.2, wx + 4.6, dy - 10.2 + flap * 0.3, wx + 4.6, dy - 8.6 + flap * 0.3, wx + 3, dy - 8.7]); c.fill();
+}
 function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   const i = row.i, y = row.y, W = o.W;
   const L = b.rl[i], R = G.route(S, b, i, now);
@@ -4239,6 +5087,10 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   const mxOn = MX.on[i], mxDn = since(MX.done[i]), onPad = n <= 1;
   let hold = WX.hold[i] || (P2.pause && P2.pause[i]) ? 1 : 0;
   if (mxOn && onPad) hold = 2;
+  if (ACCM) { // ligne arrêtée (météo, grève, panne/AOG, visite) : on le voit, les passagers rentrent au terminal
+    if (hold && !STOPF[i]) { STOPF[i] = 1; STOPAT[i] = clock; const R2 = WR[i]; R2.q = 0; R2.wk.length = 0; R2.n = Math.min(6, R2.n + 3); }
+    else if (!hold) STOPF[i] = 0;
+  }
   if ((mxOn || mxDn < 1.6) && !onPad) {
     const SP = mxSpot(row, W), msp = heliSprite(HELI_COL[i], tier, SP.s, false, false, ty, reg, lv), mh = heliShadow(ty, SP.s, false), al = mxOn ? 1 : clamp((1.6 - mxDn) / 0.5, 0, 1);
     c.globalAlpha = 0.55 * al; c.drawImage(mh.cv, SP.x - mh.w / 2 - 1, SP.gy - mh.oy - 0.5, mh.w, mh.h); c.globalAlpha = 1;
@@ -4247,7 +5099,16 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   }
   { const Wd = windRead(G, S, b, now); if (NOTERM) sock2(c, padX - 38, y + 74, 21, Wd.side, WX.hold[i] && (WX.fx === 'gust' || WX.fx === 'gale' || WX.fx === 'willi') ? 1 : Wd.tense, Wd.fore, Wd.gust, clock, i * 1.7, dh('manche') ? ['#2f8f9d', '#f2c230', '#d1495b', '#ffffff'] : ['#ff6a1a', '#ffffff']); }
   const crewWave = traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstMode, dustCol, clock, hold);
+  if (ACCM) { reserveDraw(c, row, n, tier, ty, reg, lv, i, clock, W); apronLife(c, row, i, clock, W); } // C2 : réserve garée + ronde de piste
   if (hold === 1) holdDress(c, padX, padY - cyOff, sc, clock, i, WX.fx, y);
+  if (ACCM && hold) { // descente de l'appareil arrêté (rotor au sol) et retour par la passerelle : 3 passagers + pilote
+    for (let k = 0; k < 4; k++) { const t = clock - STOPAT[i] - k * 0.75, T = 4.6; if (t < 0 || t > T) continue;
+      let fx, fy, sc2;
+      if (t < 1.3) { const u = t / 1.3; fx = lerp(padX - 10 - k * 3, 102, u); fy = y + lerp(88, 90, u); sc2 = 0.95; }
+      else if (t < 3.6) { const u = (t - 1.3) / 2.3; fx = lerp(102, 78, u); fy = y + lerp(89, 52, u); sc2 = lerp(0.95, 0.74, u); }
+      else { const u = (t - 3.6) / 1.0; fx = lerp(78, 56, u); fy = y + 50; sc2 = 0.74; }
+      const a = clamp(Math.min(t / 0.2, (T - t) / 0.45), 0, 1);
+      qFig(k === 3 ? STAFF.pilot : paxOf((i * 9 + k * 4 + 2) % PAX.length), fx, fy, -1, (t * 1.6) % 1, a, sc2); } }
   if (!NOTERM && !running && hold !== 2 && CW.cabin[i]) { const PP = CW.cabin[i]; drawFig(c, PP, 'idle', (clock / 3.8 + i * 0.3) % 1, 8, padX + 25, y + 90, PH, -1); crewSeen(PP, padX + 25, y + 90, 1); } // pilote de la ligne, près de son appareil
   if (hold === 2) { mxScene(c, sp, padX, padY, 1, MX.kind[i], clock, i * 7, 1); const P0 = MPK[i] || (MPK[i] = { kind: 'mx', id: '', i, bk: 0 }); P0.bk = b.k; pkAdd(padX - 30 * sc, padY - 34 * sc, 60 * sc, 36 * sc, P0); }
   else if (onPad && mxDn < 1.2) { mxSweep(c, sp, padX, padY - cyOff, 1, mxDn / 1.1, 1); mxDoneText(i, padX + 24, row.y + 63, 4); }
@@ -4273,6 +5134,24 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
 // interface d'une ligne (au-dessus de la météo et du voile de nuit) : stock, pastille du nom, badge de visite, bouton, chef
 const MPK = [];
 const RU = []; for (let k = 0; k < 10; k++) RU.push({ n: 1, L: 0, tier: 0, sp: null });
+// v7.7 : vrai bouton « Détails » de la ligne (icône + mot) — seul accès à la fiche depuis le monde,
+// le nom peint, la plage et tout le décor ne font plus que le toucher normal de la ligne.
+function detBtn(c, row, clock) {
+  const d = row.det; if (!d) return;
+  const tq = since(infoT[row.i]), press = tq < 0.16 ? 1.5 : 0, x = d.x, y = d.y + press, w = d.w, h = d.h - press;
+  sv(c); softShadow(c, 0.4, 3, 1.5); rr(c, x, y, w, h, 9); c.fillStyle = '#fbf6ea'; c.fill(); rs(c);
+  rr(c, x, y, w, h, 9); c.fillStyle = vgrad(c, y, y + h, ['#fffdf6', '#f1e6d2']); c.fill();
+  c.strokeStyle = 'rgba(38,49,62,.45)'; c.lineWidth = 1.2; c.stroke();
+  const ink = '#26313e', wide = w >= 66;
+  // icône « i » cerclée
+  const ix = wide ? x + 15 : x + w / 2, iy = wide ? y + h / 2 : y + 13;
+  circ(c, ix, iy, 7.5); c.strokeStyle = ink; c.lineWidth = 1.8; c.stroke();
+  circ(c, ix, iy - 3.4, 1.35); c.fillStyle = ink; c.fill();
+  c.fillRect(ix - 1.1, iy - 0.6, 2.2, 5.2);
+  c.fillStyle = ink; c.textBaseline = 'middle';
+  if (wide) { c.font = '700 12.5px ' + FONT; c.textAlign = 'left'; c.fillText('Détails', x + 27, y + h / 2 + 0.5); }
+  else { c.font = '700 9.5px ' + FONT; c.textAlign = 'center'; c.fillText('Détails', x + w / 2, y + h - 9); }
+}
 function drawRowUI(c, o, row, G, S, b, P, now, clock, tw) {
   const i = row.i, y = row.y, W = o.W, U = RU[i]; if (!U.sp) return;
   const L = U.L, padX = row.padX, st = b.rs[i];
@@ -4302,6 +5181,7 @@ function drawRowUI(c, o, row, G, S, b, P, now, clock, tw) {
   upBtn(c, row.btn, buyInfo(G, b, 'r', i, o.buyMode), clock, i, G.tiers(L, G.CFG.mile));
   if (HALO && haloFor('mgr', row)) haloCirc(c, row.mgr.cx, row.mgr.cy, row.mgr.r, clock);
   chefUI(c, row.mgr, 'r', i, b.mr[i], G, S, b, key, clock, i, now);
+  detBtn(c, row, clock);
   // « Touche » : sur l'hélisurface tant que la ligne n'est ni automatisée ni en vol
   if (!b.mr[i] && !b.rr[i]) {
     if (idleT[i] === NEVER) idleT[i] = nowClock;
@@ -4470,7 +5350,7 @@ function tintLit(o, lit, win) {
     if (g.ws) { g.ws(c); c.fillStyle = 'rgba(255,150,80,' + (0.22 * nk).toFixed(3) + ')'; c.fill(); }
     rs(c); c.globalCompositeOperation = 'source-over';
   }
-  for (const kk in o) if (!(kk in v) && kk !== 'ntv' && kk !== 'ltv' && kk !== 'mir' && kk !== 'rot' && kk !== 'mxc' && kk !== 'c') v[kk] = o[kk];
+  for (const kk in o) if (!(kk in v) && kk !== 'ntv' && kk !== 'ltv' && kk !== 'mir' && kk !== 'rot' && kk !== 'turn' && kk !== 'mxc' && kk !== 'c') v[kk] = o[kk];
   v.nq = ek; v.base = o; o.ltv = v; return v;
 }
 // vie du panorama (bateaux, voitures, télécabine) dessinée entre le décor lointain et le premier plan
@@ -4801,28 +5681,82 @@ function stepHud(c, dt) {
     try { mnyEl.style.transformOrigin = 'left center'; mnyEl.style.transform = mnyScale === 1 ? '' : 'scale(' + mnyScale.toFixed(3) + ')'; mnyEl.style.color = hudPulse > 0.5 ? '#ffe066' : ''; } catch (_) { /* rien */ }
   }
 }
-// client VIP : biturbine d'affaires bleu nuit verni, filet champagne, un seul reflet qui balaie la carrosserie ; pas de dorure ni de halo
-const VIPLIV = { id: 'vip', a: '#17233a', b: '#0f1828', c: '#cdb27a', pat: 'cheat', key: '|VIP' }, vipTmp = { o: null };
+/* client VIP attrapable : biturbine d'affaires crème nacré / bleu nuit, filet champagne fin, vitres teintées,
+   train rentrant — même échelle et même trait que le reste du jeu. Il vole dans un couloir libre : parmi des
+   écarts verticaux candidats autour de sa ligne de base, on garde celui qui laisse un écart net avec tout le
+   trafic dessiné cette frame (lignes + secours), anticipé horizontalement, rejoint en douceur (ressort).
+   L'écart courant est relu par l'UI (vipDy) pour déplacer le centre de toucher avec l'appareil. */
+const VIPLIV = { id: 'vip', a: '#f0e7d3', b: '#16233a', c: '#cdb27a', pat: 'split', key: '|VIP2' }, vipTmp = { o: null },
+  vipView = { cv: null, w: 0, h: 0, ox: 0, oy: 0, s: 1, g: null, mir: null, rot: null },
+  VIPAV = { dy: 0, vel: 0, at: -1, x: 0 }, VIPCAND = [-78, -60, -46, -34, 0, 34, 46, 60, 78];
+function vipAvoid(g, clock) {
+  const baseY = g.y0 != null ? g.y0 : g.y;
+  if (VIPAV.at < 0 || clock - VIPAV.at > 0.5 || Math.abs(g.x - VIPAV.x) > 90) { VIPAV.dy = 0; VIPAV.vel = 0; }
+  const dt = VIPAV.at < 0 ? 0.016 : clamp(clock - VIPAV.at, 0, 0.05);
+  VIPAV.at = clock; VIPAV.x = g.x;
+  let best = 0, bestScore = 1e18;
+  for (let ci = 0; ci < VIPCAND.length; ci++) {
+    const cand = VIPCAND[ci], cy = baseY + cand;
+    let score = Math.abs(cand) * 0.35 + (cand ? 6 : 0) + Math.abs(cand - VIPAV.dy) * 0.12;
+    if (cy < 94) score += (94 - cy) * 3;
+    if (cy > lastH - 116) score += (cy - (lastH - 116)) * 3;
+    for (let k = 0; k < TRAFN; k++) {
+      const t = TRAF[k], dx = Math.abs(t.x - g.x), zone = 47 + t.hw;
+      if (dx > zone + 120) continue;
+      const wgt = dx < zone ? 1 : 1 - (dx - zone) / 120, ty = t.y - lastSY;
+      const need = (cy < ty ? 20 : 28) + t.hh; // écart net entre centres : ventre/rotor du VIP + demi-hauteur du trafic + marge
+      const sep = Math.abs(cy - ty);
+      if (sep < need) score += (need - sep) * (need - sep) * 0.7 * wgt;
+    }
+    if (score < bestScore) { bestScore = score; best = cand; }
+  }
+  VIPAV.vel = clamp(VIPAV.vel + ((best - VIPAV.dy) * 26 - VIPAV.vel * 9) * dt, -150, 150);
+  VIPAV.dy = clamp(VIPAV.dy + VIPAV.vel * dt, -86, 86);
+  return VIPAV.dy;
+}
 function drawGold(c, g, clock) {
-  const sp = heliSprite('#17233a', 2, 1.45, false, true, 'v', 'F-HVIP', VIPLIV), dir = g.dir < 0 ? -1 : 1, x = g.x, y = g.y + Math.sin(clock * 2.2) * 2;
-  // ombre douce portée vers le bas (l'appareil vole bas au-dessus du terminal)
-  c.globalAlpha = 0.18; c.fillStyle = '#06101c'; ell(c, x + 6, y + 30, 30, 4); c.fill(); c.globalAlpha = 1;
-  // reflet : une ligne claire qui balaie la carrosserie (composée sur une copie du sprite)
+  // C2 : posé réel sur l'hélisurface du toit quand la trajectoire le prévoit (g.land, calculée par l'UI) ;
+  // l'évitement du trafic ne s'applique qu'en approche/sortie (g.avoidK), jamais une fois sur la dalle.
+  const landK = g.land ? clamp(g.landK || 0, 0, 1) : 0;
+  const dy = vipAvoid(g, clock) * (g.land ? clamp(g.avoidK || 0, 0, 1) : 1), baseY = g.y0 != null ? g.y0 : g.y;
+  const sp = heliSprite('#f0e7d3', 2, 1.12, false, true, 'vx', 'F-HVIP', VIPLIV), dir = g.dir < 0 ? -1 : 1, x = g.x;
+  let y = baseY + dy + Math.sin(clock * 2.2) * 1.4 * (1 - landK);
+  if (!g.land && x < 300) y = Math.min(y, 54 + 176 * sstep((x - 180) / 110)); // borne dure : survol du toit, jamais dans le terminal
+  // halo champagne très discret (signal « à attraper ») + ombre douce : il passe devant, proprement
+  const L = lampSpr(true), ha = 0.13 + 0.04 * Math.sin(clock * 2.6);
+  c.globalAlpha = ha; c.drawImage(L.cv, x - 62, y - 27, 124, 54); c.globalAlpha = 1;
+  if (g.land && g.deckY != null) { c.globalAlpha = 0.28 * landK + 0.08; c.fillStyle = '#06101c'; ell(c, x + 4, g.deckY + 2.4, 30, 3.2); c.fill(); c.globalAlpha = 1; } // ombre sur la dalle du toit
+  else { c.globalAlpha = 0.15; c.fillStyle = '#06101c'; ell(c, x + 7, y + 27, 34, 4); c.fill(); c.globalAlpha = 1; }
+  // reflet : une ligne claire qui balaie la carrosserie (composée sur une copie du sprite, en cache)
   let o = vipTmp.o; if (!o || o.w !== sp.w || o.h !== sp.h) o = vipTmp.o = mk(sp.w, sp.h);
   const q = o.c; q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, o.cv.width, o.cv.height); q.drawImage(sp.cv, 0, 0);
   const u = ((clock * 0.45) % 1.6) - 0.3; q.globalCompositeOperation = 'source-atop';
   const gx = u * o.cv.width, gr = q.createLinearGradient(gx - 14 * DPR, 0, gx + 14 * DPR, o.cv.height);
-  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,.38)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   q.fillStyle = gr; q.fillRect(0, 0, o.cv.width, o.cv.height); q.globalCompositeOperation = 'source-over';
-  const view = { cv: o.cv, w: sp.w, h: sp.h, ox: sp.ox, oy: sp.oy, s: sp.s, g: sp.g, mir: null, rot: null };
-  if (dir < 0) { sv(c); c.translate(x, 0); c.scale(-1, 1); c.translate(-x, 0); }
-  drawHeli(c, view, x, y, 1, 0, true, clock, 7);
-  if (dir < 0) rs(c);
+  vipView.cv = o.cv; vipView.w = sp.w; vipView.h = sp.h; vipView.ox = sp.ox; vipView.oy = sp.oy; vipView.s = sp.s; vipView.g = sp.g;
+  vipView.ty = sp.ty; vipView.col = sp.col; vipView.liv = sp.liv; vipView.tier = sp.tier; vipView.gold = sp.gold; vipView.prm = sp.prm; vipView.base = sp.base || sp;
+  if (dir < 0) { // reflet miroir recomposé dans un canvas réutilisé (fondu profil du virage)
+    let mo = vipTmp.mir; if (!mo || mo.w !== sp.w || mo.h !== sp.h) mo = vipTmp.mir = mk(sp.w, sp.h);
+    const mq = mo.c; mq.setTransform(1, 0, 0, 1, 0, 0); mq.clearRect(0, 0, mo.cv.width, mo.cv.height);
+    mq.translate(mo.cv.width, 0); mq.scale(-1, 1); mq.drawImage(o.cv, 0, 0); vipView.mir = mo.cv;
+  } else vipView.mir = null;
+  const vYaw = Math.min(0.24, Math.abs(VIPAV.vel) * 0.0016) * (1 - landK), vBank = dir * clamp(VIPAV.vel * 0.0016, -0.22, 0.22) * (1 - landK);
+  RPMV = g.land ? clamp(g.rpm == null ? 1 : g.rpm, 0.2, 1) : 1; // régime réduit au sol pendant la descente du passager
+  drawHeli(c, vipView, x, y, dir * Math.cos(vYaw), (g.land ? (g.tilt || 0) : 0.05 + clamp(VIPAV.vel * 0.0011, -0.055, 0.055)), true, clock, 7, vBank); RPMV = 1;
+  if (g.land && g.deckY != null && g.agent) // signaleur de la dalle : guide l'approche et le départ, bâtons baissés au sol
+    drawFig(c, STAFF.marsh2, landK > 0.85 ? 'rest' : 'marsh', (clock * (landK > 0.85 ? 0.3 : 1.1)) % 1, 8, g.deckX + 33, g.deckY + 4, PH, -1, 0.82);
+  if (g.land && g.deckY != null && g.pax > 0 && g.pax < 1) { // passager VIP : descend de l'appareil, tapis rouge, entre dans le terminal
+    const p = g.pax, doorX = x - dir * 10, feet = g.deckY + 4; let px2, py2, pm = 'walk', pa = 1;
+    if (p < 0.25) { const u = p / 0.25; px2 = doorX - dir * 3 * u; py2 = lerp(y + 9, feet, sstep(u)); pm = u < 0.7 ? 'idle' : 'walk'; }
+    else { const u = (p - 0.25) / 0.75; px2 = lerp(doorX - dir * 3, g.deckX - 58, sstep(Math.min(1, u / 0.85))); py2 = feet; pa = u > 0.85 ? clamp(1 - (u - 0.85) / 0.15, 0, 1) : 1; }
+    if (pa > 0.02) { c.globalAlpha = pa; drawFig(c, paxOf(6), pm, (clock * 1.5) % 1, 8, px2, py2, PH, pm === 'walk' ? -1 : dir, 0.8); c.globalAlpha = 1; } }
   // plaque discrète « VIP » (émail bleu nuit, lettres champagne) sous l'appareil
-  const ly = y + 26; c.font = '700 8px ' + FONT; spc(c, '1.6px'); const tw = c.measureText('VIP').width + 12; spc(c, '0px');
+  if (landK > 0.7) return; // posé : pas de plaque sous l'appareil, la dalle et le passager restent lisibles
+  const ly = y + 24; c.font = '700 8px ' + FONT; spc(c, '1.6px'); const tw = c.measureText('VIP').width + 12; spc(c, '0px');
   if (lbFit(x - tw / 2, ly - 6 + lastSY, tw, 12, 'vip', 2)) {
-    c.fillStyle = 'rgba(15,24,40,.88)'; rr(c, x - tw / 2, ly - 6, tw, 12, 2.5); c.fill();
-    c.strokeStyle = 'rgba(205,178,122,.7)'; c.lineWidth = 0.8; rr(c, x - tw / 2 + 0.5, ly - 5.5, tw - 1, 11, 2); c.stroke();
+    c.fillStyle = 'rgba(18,30,52,.9)'; rr(c, x - tw / 2, ly - 6, tw, 12, 2.5); c.fill();
+    c.strokeStyle = 'rgba(205,178,122,.75)'; c.lineWidth = 0.8; rr(c, x - tw / 2 + 0.5, ly - 5.5, tw - 1, 11, 2); c.stroke();
     c.fillStyle = '#e3cf9f'; c.textAlign = 'center'; c.textBaseline = 'middle'; spc(c, '1.6px'); c.fillText('VIP', x + 0.8, ly + 0.5); spc(c, '0px');
   }
 }
@@ -4878,9 +5812,8 @@ function litter(c, x, y) {
   c.fillStyle = '#e9b994'; circ(c, x - 5.8, y - 1.9, 1.5); c.fill();
 }
 function sarHook(sc, x, y, dir) { return [x + dir * 4.4 * sc, y - 9 * sc]; }
-function sarBz(u, a, b, k) { const m = 1 - u; return m * m * a + 2 * m * u * k + u * u * b; }
 function drawSar(c, o, G, S, b, Lo, now, clock, dt) {
-  SARV.on = 0;
+  SARV.on = 0; SARV.aon = 0;
   const cur = sarCur(G, S);
   if (!cur || (cur.bk != null && +cur.bk !== b.k)) { SARV.id = null; SARV.st = ''; return; }
   const row = Lo.rows[cur.i]; if (!row || row.locked) return;
@@ -4893,16 +5826,18 @@ function drawSar(c, o, G, S, b, Lo, now, clock, dt) {
   const C = (G.CFG && G.CFG.sar) || {}, W = o.W, st = cur.st, el = clock - SARV.at, rem = sarRem(cur, now);
   const pd = rowPad[cur.i] || { x: W - 46, y: LY, r: 13 };
   const gy = row.y + pd.y + 7, vx = clamp(pd.x - 46, W * 0.5, W - 74), hx = vx - 6, hy = row.y + 16;
-  const sx0 = NOTERM ? -30 : NOBUS ? nbHead(Lo).wk1 + 36 : Lo.colX + 10, sy0 = NOTERM ? Lo.head - 30 : NOBUS ? Lo.head - 56 : Lo.shPad.y - 26, sc = W < 360 ? 1.18 : 1.3; // appareil de secours plus grand que le trafic
+  const sx0 = W + 52, sy0 = 64, sc = W < 360 ? 1.18 : 1.3; // secours : entrée/sortie par la droite, en altitude — jamais à travers le terminal vertical
   const P = TH[curTh] || TH.sea, lk = (LMK[curTh] || LMK.sea)[cur.i], mode = SNOWY[lk] ? 'snow' : WATERY[lk] ? 'spray' : P.kind === 'desert' ? 'sand' : 'dust';
   const prog = dur => clamp(rem != null ? 1 - rem / dur : el / dur, 0, 1);
   const sw = Math.sin(clock * 0.9) * 2.4, swy = Math.sin(clock * 1.3 + 1) * 1.4;
-  let x = hx, y = hy, dir = 1, tilt = 0, show = true, alpha = 1, cable = 0, rise = 0, victimUp = false;
+  let x = hx, y = hy, dir = 1, tilt = 0, bank = 0, show = true, alpha = 1, cable = 0, rise = 0, victimUp = false;
   if (st === 'alert') show = false;
-  else if (st === 'out') {
-    const u = sstep(prog(C.out || 10)), kx = (sx0 + hx) / 2, ky = Math.min(sy0, hy) - 70;
-    x = sarBz(u, sx0, hx, kx); y = sarBz(u, sy0, hy, ky); dir = hx >= sx0 ? 1 : -1;
-    tilt = 0.13 * Math.sin(PI * clamp(u * 1.15, 0, 1)); if (u > 0.85) { x += sw * (u - 0.85) / 0.15; y += swy * (u - 0.85) / 0.15; }
+  else if (st === 'out') { // arrivée de la droite : palier, freinage long, demi-tour en pédale vers le treuil, stationnaire
+    const u = prog(C.out || 10), e = vol(u, 0.24, 0.46, 0.35, 0), s = seg(u, 0.7, 0.97);
+    x = lerp(sx0, hx, e) + sw * glide(seg(u, 0.85, 1));
+    y = lerp(sy0, hy, vol(u, 0.3, 0.42, 0.2, 0)) - 10 * Math.sin(PI * e) * Math.sin(PI * e) + swy * glide(seg(u, 0.85, 1));
+    dir = yaw(-1, s); bank = 0.3 * Math.sin(PI * sstep(s));
+    tilt = 0.1 * bump2(u, 0.05, 0.8) - 0.06 * bump2(u, 0.7, 1);
     alpha = clamp(u / 0.06, 0, 1);
   } else if (st === 'hoist') {
     x = hx + sw; y = hy + swy; tilt = Math.sin(clock * 0.9 + 0.6) * 0.02;
@@ -4913,12 +5848,14 @@ function drawSar(c, o, G, S, b, Lo, now, clock, dt) {
   } else if (st === 'back') {
     const r0 = SARV.rise0 || 0, reel = clamp(el / 1.1, 0, 1);
     rise = lerp(r0, 1, sstep(reel)); victimUp = true; cable = 1;
-    const fly = clamp(rem != null ? (prog(C.back || 10) - 0.11) / 0.89 : (el - 1.1) / ((C.back || 10) - 1.1), 0, 1);
-    const u = sstep(reel < 1 ? 0 : fly), kx = (sx0 + hx) / 2, ky = Math.min(sy0, hy) - 70;
-    x = sarBz(u, hx + sw, sx0, kx); y = sarBz(u, hy + swy, sy0, ky); dir = reel < 1 ? 1 : -1;
-    tilt = reel < 1 ? 0 : 0.13 * Math.sin(PI * clamp(u * 1.15, 0, 1));
+    const u = reel < 1 ? 0 : clamp(rem != null ? (prog(C.back || 10) - 0.11) / 0.89 : (el - 1.1) / ((C.back || 10) - 1.1), 0, 1);
+    const e = vol(u, 0.46, 0.22, 0, 0.5); // départ en douceur du stationnaire, accélération progressive vers la droite
+    x = lerp(hx, sx0, e) + sw * (1 - e);
+    y = lerp(hy, sy0, vol(u, 0.42, 0.3, 0, 0.3)) - 12 * Math.sin(PI * e) * Math.sin(PI * e) + swy * (1 - e);
+    dir = 1; bank = reel < 1 ? 0 : -0.12 * bump2(u, 0, 0.6);
+    tilt = reel < 1 ? 0 : 0.12 * bump2(u, 0, 0.75);
     if (reel >= 1) cable = 0;
-    alpha = clamp((1 - u) / 0.08, 0, 1);
+    alpha = clamp((1 - u) / 0.05, 0, 1);
   } else return;
   SARV.row = cur.i; SARV.on = st === 'back' ? 0 : 1; SARV.x = vx; SARV.y = (hy + gy) / 2; // cible : le lieu de la mission (pas l'appareil en route)
   // balise de détresse : anneaux au sol (alerte et approche)
@@ -4977,7 +5914,8 @@ function drawSar(c, o, G, S, b, Lo, now, clock, dt) {
     }
     c.globalAlpha = alpha;
     const sp = heliSprite('#d3262e', 1, sc, false, true, 'r', 'F-HSAR', sarLiv(G, S, b));
-    drawHeli(c, sp, x, y, dir, tilt, true, clock, 41);
+    SARV.ax = x; SARV.ay = y; SARV.aon = 1; trafAdd(x, y, 34 * sc, 19 * sc);
+    drawHeli(c, sp, x, y, dir, tilt, true, clock, 41, bank);
     // stroboscopes blancs (double flash) + gyrophare
     const ph = (clock * 1.1) % 1;
     if (ph < 0.05 || (ph > 0.1 && ph < 0.15)) { const L = lampSpr(true), k = 13; c.drawImage(L.cv, x - dir * 30 * sc - k / 2, y - 4 * sc - k / 2, k, k); c.drawImage(L.cv, x + dir * 16 * sc - k / 2, y + 2 * sc - k / 2, k, k); }
@@ -5499,15 +6437,15 @@ function lightPass(c, clock) {
   for (let q = 0; q < lqN; q++) {
     const L = LQ[q], d = L.dir < 0 ? -1 : 1;
     if (L.t === 0) { // hélicoptère : feux de position (vert tribord visible quand il va à droite, rouge bâbord sinon), feu de queue, anticollision, flashs, phare
-      const g = L.g, s = L.s; if (!g) continue;
+      const g = L.g, s = L.s, fd = clamp(L.dir, -1, 1); if (!g) continue; // fd = cos du cap : les feux suivent le virage en volume
       // feux de position réglementaires : rouge à gauche (bâbord), vert à droite (tribord) ; le feu du côté visible brille, celui du flanc opposé pointe à peine au bout de l'autre empennage
-      glowAt(c, d > 0 ? '#3dff7a' : '#ff4a3a', L.x + d * g.gx * s, L.y + g.gy * s, 6 * s, 0.95 * k);
-      glowAt(c, d > 0 ? '#ff4a3a' : '#3dff7a', L.x + d * (g.gx + 1.6) * s, L.y + (g.gy - 1.4) * s, 3.4 * s, 0.45 * k);
-      if (g.win && g.win.length) { const wv = g.win[0]; glowAt(c, '#ffc27a', L.x + d * (wv[0] + wv[2] / 2) * s, L.y + (wv[1] + wv[3] / 2) * s, 7 * s, 0.32 * k); } // cabine éclairée (halo)
-      glowAt(c, '#ffffff', L.x + d * g.sx * s, L.y + (g.sy + 0.8) * s, 3.6 * s, 0.7 * k);
-      const bp = (clock * 1.25 + L.seed * 0.29) % 1; if (bp < 0.16) { const f = 1 - bp / 0.16; glowAt(c, '#ff3b30', L.x + d * g.bx * s, L.y + g.by * s, 13 * s, k * f); glowAt(c, '#ff3b30', L.x + d * g.b2x * s, L.y + g.b2y * s, 10 * s, k * f); }
-      const fp = (clock * 0.8 + L.seed * 0.53) % 1; if (fp < 0.05 || (fp > 0.1 && fp < 0.15)) glowAt(c, '#ffffff', L.x + d * g.sx * s, L.y + g.sy * s, 14 * s, k);
-      if (L.land) { const nx = L.x + d * 15 * s, ny = L.y + 5 * s; glowAt(c, '#fff6dc', nx, ny, 7 * s, k); drawCone(c, nx, ny, -0.5 * d, 56 * s, 34 * s, 0.5 * k); pool(c, nx + d * 22 * s, ny + 40 * s, 22 * s, 6 * s, '#fff2d0', 0.22 * k); }
+      glowAt(c, d > 0 ? '#3dff7a' : '#ff4a3a', L.x + fd * g.gx * s, L.y + g.gy * s, 6 * s, 0.95 * k);
+      glowAt(c, d > 0 ? '#ff4a3a' : '#3dff7a', L.x + fd * (g.gx + 1.6) * s, L.y + (g.gy - 1.4) * s, 3.4 * s, 0.45 * k);
+      if (g.win && g.win.length) { const wv = g.win[0]; glowAt(c, '#ffc27a', L.x + fd * (wv[0] + wv[2] / 2) * s, L.y + (wv[1] + wv[3] / 2) * s, 7 * s, 0.32 * k); } // cabine éclairée (halo)
+      glowAt(c, '#ffffff', L.x + fd * g.sx * s, L.y + (g.sy + 0.8) * s, 3.6 * s, 0.7 * k);
+      const bp = (clock * 1.25 + L.seed * 0.29) % 1; if (bp < 0.16) { const f = 1 - bp / 0.16; glowAt(c, '#ff3b30', L.x + fd * g.bx * s, L.y + g.by * s, 13 * s, k * f); glowAt(c, '#ff3b30', L.x + fd * g.b2x * s, L.y + g.b2y * s, 10 * s, k * f); }
+      const fp = (clock * 0.8 + L.seed * 0.53) % 1; if (fp < 0.05 || (fp > 0.1 && fp < 0.15)) glowAt(c, '#ffffff', L.x + fd * g.sx * s, L.y + g.sy * s, 14 * s, k);
+      if (L.land) { const nx = L.x + fd * 15 * s, ny = L.y + 5 * s, la = 0.35 + 0.65 * Math.abs(fd); glowAt(c, '#fff6dc', nx, ny, 7 * s, k); drawCone(c, nx, ny, -0.5 * d, 56 * s, 34 * s, 0.5 * k * la); pool(c, nx + fd * 22 * s, ny + 40 * s, 22 * s, 6 * s, '#fff2d0', 0.22 * k * la); }
     } else if (L.t === 1) { // minibus : phares (vers le bas) ou feux arrière + faisceau vers le haut
       if (L.land === 0) { glowAt(c, '#fff4d6', L.x - 7.4, L.y - 8.4, 6.5, k); glowAt(c, '#fff4d6', L.x + 7.4, L.y - 8.4, 6.5, k); drawCone(c, L.x, L.y - 7, 0, 64, 44, 0.42 * k * L.a); pool(c, L.x, L.y + 30, 22, 9, '#fff2d6', 0.2 * k * L.a); }
       else { glowAt(c, '#ff3b30', L.x - 8.6, L.y - 9.9, 7, 0.9 * k); glowAt(c, '#ff3b30', L.x + 8.6, L.y - 9.9, 7, 0.9 * k); drawCone(c, L.x + 16, L.y - 34, PI, 50, 34, 0.32 * k * L.a); }
@@ -5682,7 +6620,8 @@ function drawRecord(c, W, H, dt) {
     REC.lane = top + 12;
     for (let yy = top + 12; yy < Math.min(H * 0.6, top + 220); yy += 6) if (!lbHit(0, yy + 12 + LBOY, W, bh + 6, 3)) { REC.lane = yy; break; }
   }
-  const u = REC.t / D, hx = lerp(W + 50, -REC.w - 90, u), hy = REC.lane + 6 + Math.sin(REC.t * 2.2) * 2, bx = hx + 30, by = hy + 8;
+  const u = vol(REC.t / D, 0.2, 0.2, 0.35, 0.35), hx = lerp(W + 50, -REC.w - 90, u);
+  const hy = Math.min(REC.lane + 6, 54 + 176 * sstep((hx - 180) / 110)) + Math.sin(REC.t * 2.2) * 2, bx = hx + 30, by = hy + 8; // survol du toit, pas de traversée du terminal
   const a = Math.min(1, REC.t / 0.3, (D - REC.t) / 0.3);
   if (lbHit(bx, by - 2 + LBOY, REC.w, bh + 4, 2)) return; // une étiquette passe : la banderole ne la recouvre pas
   lbAdd(bx, by - 2 + LBOY, REC.w, bh + 4, 'banderole', 2);
@@ -5720,6 +6659,7 @@ function lbStatic(Lo, G, b, sy, H, HG) {
     if (row.locked) { const o = row.open; lbAdd(o.x, o.y, o.w, o.h, 'open', 0); continue; }
     const bt = row.btn, m = row.mgr, inf = row.info;
     lbAdd(bt.x, bt.y, bt.w, bt.h, 'kiosk' + row.i, 0);
+    if (row.det) lbAdd(row.det.x, row.det.y, row.det.w, row.det.h, 'det' + row.i, 0);
     lbAdd(m.cx - m.r, m.cy - m.r - 7, m.r * 2, m.r * 2 + 7, 'chef' + row.i, 0);
     if (row.mx) lbAdd(row.mx.x, row.mx.y, row.mx.w, row.mx.h, 'visite' + row.i, 0);
     lbAdd(inf.x, inf.y, inf.w, inf.h, 'nom' + row.i, 1);
@@ -5755,15 +6695,16 @@ function drawInner(c, o) {
   const Lo0 = o.L || G.layout(W, b); NOBUS = !!((G && G.CFG && G.CFG.noBus) || (Lo0 && Lo0.noBus));
   NOTERM = !!((G && G.CFG && G.CFG.noTerm) || (Lo0 && Lo0.noTerm)); if (NOTERM) NOBUS = true;
   const Lo = normLo(Lo0), now = Date.now();
-  ACCM = accOn(G, Lo0) ? 1 : 0; lastG = G; if (ACCM) { AG.acc = accGeo(Lo); AG.rail = railGeo(Lo); AG.W = W; AG.b = b; if (MOV.bk !== b.k) wrReset(b.k); }
+  ACCM = accOn(G, Lo0) ? 1 : 0; lastG = G; if (ACCM) { AG.acc = accGeo(Lo); AG.rail = railGeo(Lo); AG.W = W; AG.b = b; if (MOV.bk !== b.k) wrReset(b.k);
+    const nl = termLv(b); if (!AG.lv) AG.lv = nl; else { AG.lv.eq = nl.eq; AG.lv.term = nl.term; AG.lv.tour = nl.tour; AG.lv.light = nl.light; AG.lv.hang = nl.hang; AG.lv.fuel = nl.fuel; AG.lv.key = nl.key; } }
   const tr = c.getTransform ? c.getTransform() : null;
   DPR = Math.min(3, tr ? Math.abs(tr.a) || 1 : (window.devicePixelRatio || 1));
   const base = G.BASES[b.k], th = TH[base.theme] ? base.theme : 'sea', P = TH[th]; curTh = th; puffCol = shade(P.ground, 0.3);
   measureHud();
   const HG = headGeo(Lo), T = HG.T, tp = HG.tp;
   p2Read(G, S, b, now);
-  if (!SNAP) lastS = S; if (b.k !== SZN.bk || nowSz(now)) seasonApply(b.k);
-  const key = th + '|' + b.k + '|' + W + '|' + DPR + '|' + (NOTERM ? 'nt' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) + '|' + ntHz(Lo) : NOBUS ? 'nb' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) : 'bus') + '|' + Lo.head + '|' + Lo.term.btn.y + '|' + Lo.shPad.y + '|' + T.y + '|' + P2.key + '|' + SZN.key + (ACCM ? '|a76' : '');
+  if (!SNAP) lastS = S; if (S && S.qlt) setQuality(S.qlt); BRAND = brandOf(); if (b.k !== SZN.bk || nowSz(now)) seasonApply(b.k);
+  const key = th + '|' + b.k + '|' + W + '|' + DPR + '|' + (NOTERM ? 'nt' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) + '|' + ntHz(Lo) : NOBUS ? 'nb' + ((Lo.rows[0] && Lo.rows[0].info.x) | 0) : 'bus') + '|' + Lo.head + '|' + Lo.term.btn.y + '|' + Lo.shPad.y + '|' + T.y + '|' + P2.key + '|' + SZN.key + (ACCM ? '|a76|' + (AG.lv ? AG.lv.key : '') : '') + '|br:' + brandKey();
   if (key !== cacheKey) resetCaches(key);
   const clock = o.clock != null ? o.clock : performance.now() / 1000;
   const dt = lastClock < 0 ? 0 : clamp(clock - lastClock, 0, 0.1); lastClock = clock;
@@ -5867,7 +6808,9 @@ function drawInner(c, o) {
     footDraw(c, W, fy, P, th, b, G, clock);
   }
   if (NOTERM) WEX[0] = WEX[1] = WEX[2] = WEX[3] = -999; else { const pn = HG.tp.pn; WEX[0] = pn.x; WEX[1] = pn.y; WEX[2] = pn.w; WEX[3] = pn.h; }
+  if (th === 'ice' && NK > 0.35) auroraBand(c, 0, W, 0, Math.max(40, Lo.head - 26), clock, Math.min(1, NK)); // tranche C : aurores de nuit
   weather(c, P.wx, W, H, sy, clock);
+  wxLiveFx(c, G, S, b, W, H, sy, clock); // tranche E : pluie/neige/vent/brouillard réels
   // une seule indication « Touche » à la fois, dans l'ordre naturel du circuit
   { const sh = b.sh || SH0; tipK = -1;
     let stock = 0; for (let q = 0; q < rows.length; q++) if (!rows[q].locked && b.rs[rows[q].i] > 0) { stock = 1; break; }
@@ -5880,6 +6823,7 @@ function drawInner(c, o) {
     if (NOBUS && helpOff) tipK = -1; // v7.2 : tutoriel fini ou passé, plus aucune aide permanente
   }
   // contenu dynamique des lignes (décor animé et trafic)
+  TRAFN = 0;
   TINT = 1;
   MX.vis = 0;
   if (ACCM) { railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 10 || row.y > y1 + 10) continue; waitDraw(c, row, G, b, P, th, clock); } movDraw(c, P, th, clock, y0, y1); }
@@ -5945,6 +6889,7 @@ function drawInner(c, o) {
     if (!tIdle) termIdleT = NEVER; else if (termIdleT === NEVER) termIdleT = nowClock;
     if (tIdle) bubbleSide(c, T.x + 34, T.y + tp.tipY, 'Touche', null, '#ffffff', clock + 1.1, since(termIdleT));
   }
+  shopWorldDraw(c, W, Lo, b, clock);
   if (SNAP) { rs(c); return; } // mode photo : ni effets, ni textes flottants, ni grille publiée
   stepFx(c, dt);
   // ondes de toucher
@@ -6216,6 +7161,17 @@ const PRX = { t: -9, bk: -1, d: null };
 const PFLAG = ['#e0694a', '#f2c14e', '#1f8a5b', '#2f6db0', '#f4f6f8', '#7046b0'];
 function presDecor(c, G, S, b, Lo, clock) {
   const HGp = headGeo(Lo), T = HGp.T, n = Math.min(12, Math.max(0, b.pres | 0));
+  // v7.7 : gens animés devant le QG — passagers qui traversent le parvis, file qui avance
+  if (!REDUCED && typeof drawFig === 'function' && typeof PAX !== 'undefined') {
+    const gy = HGp.base + 30, x0 = Math.max(14, T.x - 30), x1 = T.x + T.w + 10;
+    for (let k = 0; k < 5; k++) {
+      const sp = 14 + k * 3, span = x1 - x0;
+      let u = ((clock * sp + k * 67) % (span * 2)) / span; if (u > 1) u = 2 - u;
+      const dir = ((clock * sp + k * 67) % (span * 2)) < span ? 1 : -1;
+      const x = x0 + u * span, bob = Math.abs(Math.sin(clock * 6 + k * 2)) * 0.7;
+      try { drawFig(c, PAX[(k * 3 + b.k) % PAX.length], 'walk', (clock * 1.6 + k * 0.37) % 1, 10, x, gy + (k % 2) * 5 - bob, PH * 1.15, dir, 1); } catch (_) { /* figurant optionnel */ }
+    }
+  }
   if (n > 0) { const Gr = GQ > 0 ? gradeAt(GQ, LT.eve) : null, x0 = T.x + 4, x1 = T.x + T.w - 4, y = HGp.base + 12, step = (x1 - x0) / Math.max(1, n);
     c.strokeStyle = Gr ? mix('#7d858c', Gr.mid, 0.5) : '#7d858c'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x0, y - 7); c.lineTo(x1, y - 7); c.stroke();
     for (let k = 0; k < n; k++) { const x = x0 + step * (k + 0.5), sw = REDUCED ? 0 : Math.sin(clock * 2.4 + k) * 0.8, col = PFLAG[k % PFLAG.length];
@@ -6230,7 +7186,7 @@ function presDecor(c, G, S, b, Lo, clock) {
   c.fillStyle = now ? '#1d2433' : '#e0694a'; for (let k = 0; k < w - 4; k += 6) c.fillRect(bx + 2 + k, by + h - 2.4, 3, 1.6); // bande de chantier
   c.fillStyle = '#1d2433'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(str, bx + w / 2, by + h / 2 - 0.8);
   if (now && !REDUCED) { const p = (clock * 0.8) % 1; c.strokeStyle = 'rgba(242,193,78,' + (0.6 * (1 - p)).toFixed(3) + ')'; c.lineWidth = 1.2; rr(c, bx - 2 - p * 4, by - 2 - p * 4, w + 4 + p * 8, h + 4 + p * 8, 4); c.stroke(); }
-  PPK.bk = b.k; pkAdd(bx - 3, by - 3, w + 6, h + 12, PPK);
+  // v7.7 : la pancarte est du décor, elle ne s'ouvre plus au toucher (bouton « Extension » en bas)
 }
 const PPK = { kind: 'pres', id: '', i: -1, bk: 0 };
 // v7.1 (B11) : qui est où (crewAt), figures reconnaissables, prénom au toucher, « +XP » flottant, montée de niveau
@@ -6247,7 +7203,7 @@ function crewAtRead(G, S, b) {
   if (Array.isArray(at)) for (const m of at) {
     if (!m || !m.id) continue; const f = memberFig(G, S, m); if (!f) continue; f.cn = m.n || ''; const i = m.i | 0;
     { // v7.5 : tout le monde à son poste, toujours visible (coin d'équipage de sa ligne, atelier, ou repos près du hangar)
-      if (!f.cid) f.cid = m.id; CNM.set(m.id, f.cn); f.co = CW_ORD[m.job] != null ? CW_ORD[m.job] : 4;
+      if (!f.cid) f.cid = m.id; CNM.set(m.id, f.cn); f.co = CW_ORD[m.job] != null ? CW_ORD[m.job] : 4; f.fat = +m.fat || 0; f.rest = !!m.rest;
       const okI = i >= 0 && i < 10 && !!rl[i];
       if (m.post === 'hangar' && okI && !CW.hangarF) { CW.hangarF = f; CW.hangarI = i; }
       else if ((m.post === 'pad' || m.post === 'cabin' || m.post === 'hangar') && okI) CW.ln[i].push(f);
@@ -6372,11 +7328,16 @@ function parkItem(c, id, x, gy) {
   else if (id === 'oliviers') { potPlant(c, x + 7, gy, 'olive', 0.9); potPlant(c, x + 23, gy, 'olive', 0.8); }
   else if (id === 'palmiers') { palmT(c, x + 8, gy, 24, -3); palmT(c, x + 24, gy, 20, 3); }
   else if (id === 'cabanes') { hutStilts(c, x + 1, gy, '#d1495b', '#5a3a2a'); hutStilts(c, x + 17, gy, '#2f8f9d', '#3a2a22'); }
+  else if (id === 'bouees') { for (let k = 0; k < 3; k++) { circ(c, x + 7 + k * 8, gy - 5 - (k % 2) * 3, 3.6); c.fillStyle = ['#e2572b', '#f4f2ec', '#2f6db0'][k]; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 1.1; c.beginPath(); c.arc(x + 7 + k * 8, gy - 5 - (k % 2) * 3, 2.2, 0, TAU); c.stroke(); }
+    c.fillStyle = '#8a6a48'; c.fillRect(x + 18, gy - 8, 10, 8); c.strokeStyle = 'rgba(0,0,0,.3)'; c.strokeRect(x + 18, gy - 8, 10, 8); }
+  else if (id === 'corral') { c.strokeStyle = '#8a6a48'; c.lineWidth = 1.4; for (const px of [2, 14, 26, 38]) { c.beginPath(); c.moveTo(x + px, gy); c.lineTo(x + px, gy - 10); c.stroke(); }
+    c.beginPath(); c.moveTo(x, gy - 9); c.lineTo(x + 40, gy - 9); c.moveTo(x, gy - 5); c.lineTo(x + 40, gy - 5); c.stroke();
+    c.fillStyle = '#7a4a28'; ell(c, x + 20, gy - 7, 7, 3); c.fill(); c.strokeStyle = '#7a4a28'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x + 25, gy - 9); c.lineTo(x + 29, gy - 14); c.stroke(); circ(c, x + 30, gy - 14, 2); c.fill(); }
 }
-const PARK_IDS = ['bancs', 'velos', 'oliviers', 'palmiers', 'cabanes'];
-const ACC_IDS = ['jardin', 'terrasse', 'guirlandes', 'lanternes', 'chalet', 'refuge'];
-const GARD_IDS = ['potager', 'fontaine', 'kiosque', 'parasols', 'sapins', 'phare', 'asado', 'stupa'];
-const GARD_W = { potager: 40, fontaine: 34, kiosque: 40, parasols: 42, sapins: 36, phare: 22, asado: 36, stupa: 30, bancs: 30, velos: 32, oliviers: 30, palmiers: 32, cabanes: 32 };
+const PARK_IDS = ['bancs', 'velos', 'oliviers', 'palmiers', 'cabanes', 'bouees', 'corral'];
+const ACC_IDS = ['jardin', 'terrasse', 'guirlandes', 'lanternes', 'chalet', 'refuge', 'drapeaux'];
+const GARD_IDS = ['potager', 'fontaine', 'kiosque', 'parasols', 'sapins', 'phare', 'asado', 'stupa', 'serre', 'pergola', 'ruches', 'bassin', 'moulins', 'hamac', 'pingpong', 'horloge', 'drapeau', 'bougain', 'marche', 'lupins', 'cairns', 'lavande', 'cloche', 'tapisd', 'simu', 'bambi', 'rose'];
+const GARD_W = { potager: 40, fontaine: 34, kiosque: 40, parasols: 42, sapins: 36, phare: 22, asado: 36, stupa: 30, bancs: 30, velos: 32, oliviers: 30, palmiers: 32, cabanes: 32, serre: 38, pergola: 38, ruches: 32, bassin: 40, moulins: 38, hamac: 38, pingpong: 38, horloge: 24, drapeau: 24, bougain: 34, marche: 42, lupins: 40, cairns: 30, lavande: 42, cloche: 28, tapisd: 40, simu: 34, bouees: 30, corral: 40, jardin: 40, terrasse: 42, guirlandes: 42, lanternes: 42, drapeaux: 42, chalet: 34, refuge: 34, bambi: 34, marche: 42, cairns: 34, rose: 34 };
 
 // ---------- en-tête : aile d'accueil, chalet/refuge (derrière l'avitailleur) ----------
 function terminal2(c, x0, x1, gy, tv, P) {
@@ -6588,15 +7549,35 @@ function rowStage(c, g, W, th, P, i) {
 }
 
 // ---------- pied de base : hangars, base de secours, école, musée, jardin de l'équipe (calque en cache) ----------
-function hangarArch(c, x, gy, w, h, wall, roof, doorOpen, label) {
+function hangarArch(c, x, gy, w, h, wall, roof, doorOpen, label, inner) {
   c.fillStyle = 'rgba(10,20,30,.2)'; ell(c, x + w / 2 + 4, gy + 2, w / 2 + 8, 4.4); c.fill();
   c.fillStyle = lgrad(c, x, 0, x + w, 0, wall[0], wall[1]); rr(c, x, gy - h, w, h, 5); c.fill();
   c.fillStyle = lgrad(c, 0, gy - h - 18, 0, gy - h + 4, roof[0], roof[1]); c.beginPath(); c.moveTo(x - 6, gy - h + 3); c.quadraticCurveTo(x + w / 2, gy - h - 20, x + w + 6, gy - h + 3); c.closePath(); c.fill();
   c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x + 6, gy - h - 1); c.quadraticCurveTo(x + w / 2, gy - h - 14, x + w - 6, gy - h - 1); c.stroke();
   const dx = x + w * 0.17, dw = w * 0.66, dh2 = h * 0.66;
-  c.fillStyle = doorOpen ? '#1f262c' : '#3e4a55'; c.fillRect(dx, gy - dh2, dw, dh2);
-  if (!doorOpen) { c.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 4; k++) c.fillRect(dx + 2 + k * dw / 4, gy - dh2, dw / 4 - 4, dh2); }
-  else { c.fillStyle = 'rgba(255,214,150,.12)'; c.fillRect(dx, gy - dh2, dw, dh2); c.fillStyle = '#4a5560'; c.fillRect(dx - 3, gy - dh2, 3, dh2); c.fillRect(dx + dw, gy - dh2, 3, dh2); }
+  if (!doorOpen) { c.fillStyle = '#3e4a55'; c.fillRect(dx, gy - dh2, dw, dh2);
+    c.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 4; k++) c.fillRect(dx + 2 + k * dw / 4, gy - dh2, dw / 4 - 4, dh2); }
+  else { // hangar ouvert : intérieur sombre, porte relevée en haut de l'ouverture, appareil ou caisses dedans
+    c.fillStyle = vgrad(c, gy - dh2, gy, ['#141a20', '#232d36', '#2e3942']); c.fillRect(dx, gy - dh2, dw, dh2);
+    c.fillStyle = 'rgba(255,214,150,.16)'; c.fillRect(dx, gy - dh2 + 5, dw, 1.6); // rampe d'éclairage au plafond
+    c.fillStyle = 'rgba(255,214,150,.07)'; poly(c, [dx + 4, gy - dh2 + 6, dx + dw - 4, gy - dh2 + 6, dx + dw, gy, dx, gy]); c.fill();
+    c.fillStyle = 'rgba(190,215,235,.13)'; c.fillRect(dx, gy - 2.2, dw, 2.2); // dalle claire au seuil
+    if (inner === 'heli') { const cx = dx + dw * 0.52, cy = gy - dh2 * 0.34; // appareil en maintenance, silhouette à contre-jour
+      c.strokeStyle = 'rgba(200,220,238,.55)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(cx - dw * 0.34, cy - dh2 * 0.3); c.lineTo(cx + dw * 0.3, cy - dh2 * 0.3); c.moveTo(cx, cy - dh2 * 0.3); c.lineTo(cx, cy - dh2 * 0.18); c.stroke();
+      c.fillStyle = '#10161c'; ell(c, cx, cy, dw * 0.2, dh2 * 0.17); c.fill();
+      poly(c, [cx - dw * 0.16, cy - 1, cx - dw * 0.4, cy - dh2 * 0.16, cx - dw * 0.4, cy - dh2 * 0.02, cx - dw * 0.16, cy + 1.4]); c.fill();
+      c.fillRect(cx - dw * 0.42, cy - dh2 * 0.3, 1.4, dh2 * 0.3);
+      c.fillStyle = 'rgba(150,200,235,.5)'; ell(c, cx + dw * 0.1, cy - dh2 * 0.05, dw * 0.07, dh2 * 0.09); c.fill(); // verrière
+      c.strokeStyle = '#0b0f13'; c.lineWidth = 1; c.beginPath(); c.moveTo(cx - dw * 0.14, gy - 1.4); c.lineTo(cx + dw * 0.16, gy - 1.4); c.moveTo(cx - dw * 0.08, cy + dh2 * 0.14); c.lineTo(cx - dw * 0.1, gy - 1.4); c.moveTo(cx + dw * 0.1, cy + dh2 * 0.14); c.lineTo(cx + dw * 0.12, gy - 1.4); c.stroke(); }
+    // caisses et caisse à outils sur les côtés (jamais au centre : l'appareil garé devant reste lisible)
+    for (const [ox, ow, oh, col] of [[2, 8, 6, '#6d543a'], [3, 6, 4.4, '#7d6444'], [dw - 10, 8, 5, '#5d6a72']]) { c.fillStyle = col; c.fillRect(dx + ox, gy - oh, ow, oh); c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(dx + ox, gy - oh + oh * 0.45, ow, 0.7); }
+    c.fillStyle = '#a52a2a'; c.fillRect(dx + dw - 8, gy - 9.4, 6, 4.4); c.fillStyle = '#c9ced3'; c.fillRect(dx + dw - 6.4, gy - 10.2, 2.8, 0.9);
+    // porte relevée : panneau à lamelles replié sous le linteau, rails latéraux
+    c.fillStyle = lgrad(c, dx, 0, dx + dw, 0, '#aeb9c1', '#7e8b94'); c.fillRect(dx, gy - dh2, dw, 5);
+    c.fillStyle = 'rgba(30,40,50,.35)'; for (let yy = gy - dh2 + 1.2; yy < gy - dh2 + 5; yy += 1.6) c.fillRect(dx, yy, dw, 0.55);
+    c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(dx, gy - dh2, dw, 0.7);
+    c.fillStyle = '#4a5560'; c.fillRect(dx - 3, gy - dh2, 3, dh2); c.fillRect(dx + dw, gy - dh2, 3, dh2);
+    c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(dx - 2.6, gy - dh2, 0.7, dh2); c.fillRect(dx + dw + 0.4, gy - dh2, 0.7, dh2); }
   c.fillStyle = '#ffc21a'; c.fillRect(dx, gy - dh2 - 2, dw, 2.2);
   if (label) { c.fillStyle = '#4a5560'; c.font = '600 ' + (label.length > 8 ? 6.5 : 8) + 'px ' + FONT; spc(c, '1.2px'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, x + w / 2, gy - h + (h - dh2) / 2 + 1); spc(c, '0px'); }
   return { dx, dw, dh: dh2 };
@@ -6626,8 +7607,44 @@ function vitrine(c, x, gy) { // vitrine du hangar musée : pale fendue, casque, 
   c.fillStyle = '#f2f2ee'; circ(c, x + 5, gy - 10.4, 2.6); c.fill(); c.fillStyle = '#2a3a4a'; c.fillRect(x + 3, gy - 10.6, 4, 1.4);
   c.fillStyle = '#8c5a2b'; c.fillRect(x + 10, gy - 11, 4, 3);
 }
+function planter(c, x, gy, w) { // jardinière fleurie (terminal et allée des décorations)
+  c.fillStyle = 'rgba(10,16,22,.2)'; ell(c, x + w / 2, gy + 0.5, w / 2, 1.4); c.fill();
+  rr(c, x, gy - 6, w, 6, 1.2); c.fillStyle = lgrad(c, 0, gy - 6, 0, gy, '#c97a4e', '#8e4c2c'); c.fill();
+  c.fillStyle = '#5c7a3e'; for (let xx = x + 2; xx < x + w - 1; xx += 3.4) { ell(c, xx, gy - 6.6, 2, 1.6); c.fill(); }
+  const FC = ['#d1495b', '#8b78c6', '#f2c230', '#e45c7c'];
+  for (let xx = x + 2.4, k = 0; xx < x + w - 1; xx += 3.6, k++) { c.fillStyle = FC[k % 4]; circ(c, xx, gy - 8.4 - (k % 2) * 1.6, 1.5); c.fill(); }
+}
+function parasolDeco(c, x, gy, h, col) {
+  c.fillStyle = 'rgba(10,16,22,.18)'; ell(c, x, gy + 0.5, 9, 1.5); c.fill();
+  c.strokeStyle = '#6b5a45'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(x, gy); c.lineTo(x, gy - h); c.stroke();
+  poly(c, [x - 11, gy - h + 4, x, gy - h - 3, x + 11, gy - h + 4]); c.fillStyle = col; c.fill();
+  c.fillStyle = '#f4f2ec'; poly(c, [x - 3.6, gy - h + 2.4, x, gy - h - 3, x + 3.6, gy - h + 2.4]); c.fill();
+}
+function cafeTable(c, x, gy) {
+  c.fillStyle = 'rgba(10,16,22,.18)'; ell(c, x, gy + 0.5, 8, 1.4); c.fill();
+  c.fillStyle = '#ece8dc'; ell(c, x, gy - 6, 5, 1.5); c.fill(); c.fillStyle = '#7a8088'; c.fillRect(x - 0.5, gy - 6, 1, 6);
+  for (const sg of [-1, 1]) { c.fillStyle = '#3b6e8f'; c.fillRect(x + sg * 7 - 1, gy - 6, 2, 6); c.fillRect(x + sg * 7 - 1, gy - 9, 2, 3.4); }
+  c.fillStyle = '#d1495b'; circ(c, x - 1.6, gy - 7.4, 1.1); c.fill();
+}
+function bulbStrand(c, x0, y0, x1, y1, kind, n) { // 0 ampoules, 1 drapeaux de prière, 2 lanternes
+  c.strokeStyle = 'rgba(40,44,50,.7)'; c.lineWidth = 0.55; c.beginPath(); c.moveTo(x0, y0);
+  c.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + 9, x1, y1); c.stroke();
+  const FL = ['#2f6fd4', '#f4f2ec', '#d1495b', '#3f9e55', '#e8c32a'];
+  for (let k = 1; k < n; k++) { const u = k / n, m = 1 - u, mx = (x0 + x1) / 2, my = Math.max(y0, y1) + 9;
+    const x = m * m * x0 + 2 * m * u * mx + u * u * x1, y = m * m * y0 + 2 * m * u * my + u * u * y1;
+    if (kind === 1) { c.fillStyle = FL[k % 5]; c.fillRect(x - 1.7, y, 3.4, 4.2); }
+    else if (kind === 2) { poly(c, [x - 2, y + 0.6, x + 2, y + 0.6, x + 1.4, y + 5.4, x - 1.4, y + 5.4]); c.fillStyle = '#c9a24a'; c.fill(); c.fillStyle = '#ffe6a0'; c.fillRect(x - 0.9, y + 1.8, 1.8, 2.6); }
+    else { c.fillStyle = 'rgba(255,214,120,.4)'; circ(c, x, y + 1.4, 2.4); c.fill(); c.fillStyle = '#fff1c2'; circ(c, x, y + 1.4, 1.2); c.fill(); } }
+}
 function gardItem(c, id, x, gy, P, th) {
-  if (id === 'potager') {
+  P = P || { grass: '#5e8f3e' }; // vignette boutique : palette par défaut, jamais de plantage (sapins)
+  if (id === 'jardin') { planter(c, x + 1, gy, 18); planter(c, x + 21, gy, 18); }
+  else if (id === 'terrasse') { parasolDeco(c, x + 12, gy, 17, '#d1495b'); cafeTable(c, x + 12, gy); cafeTable(c, x + 32, gy); }
+  else if (id === 'guirlandes' || id === 'lanternes' || id === 'drapeaux') {
+    c.strokeStyle = '#6b4f35'; c.lineWidth = 1.5; for (const px of [x + 3, x + 39]) { c.beginPath(); c.moveTo(px, gy); c.lineTo(px, gy - 24); c.stroke(); }
+    bulbStrand(c, x + 3, gy - 24, x + 39, gy - 24, id === 'lanternes' ? 2 : id === 'drapeaux' ? 1 : 0, 8); }
+  else if (id === 'chalet' || id === 'refuge') chaletDeco(c, x + 4, gy, id === 'refuge');
+  else if (id === 'potager') {
     for (let k = 0; k < 2; k++) { const bx = x + k * 20; c.fillStyle = 'rgba(10,16,22,.2)'; c.fillRect(bx + 1, gy - 1, 18, 2); c.fillStyle = '#8a6a48'; c.fillRect(bx, gy - 6, 18, 6); c.fillStyle = '#5a3f2a'; c.fillRect(bx + 1, gy - 6, 16, 1.6);
       for (let q = 0; q < 4; q++) { c.fillStyle = q % 2 ? '#4f8a3a' : '#6fae4a'; ell(c, bx + 3 + q * 4, gy - 7.4, 2, 2.6); c.fill(); if (k === 0 && q % 2) { c.fillStyle = '#d33a3a'; circ(c, bx + 3 + q * 4, gy - 7, 0.9); c.fill(); } } }
   } else if (id === 'fontaine') {
@@ -6663,6 +7680,76 @@ function gardItem(c, id, x, gy, P, th) {
     c.fillStyle = '#f4f2ec'; c.fillRect(x + 6, gy - 7, 18, 5); ell(c, x + 15, gy - 9, 7.4, 5); c.fill(); c.fillRect(x + 12.6, gy - 17, 4.8, 4);
     c.fillStyle = '#2a3a5a'; c.fillRect(x + 13, gy - 15.6, 1.4, 0.8); c.fillRect(x + 15.6, gy - 15.6, 1.4, 0.8);
     c.fillStyle = '#d9a52b'; poly(c, [x + 13, gy - 17, x + 15, gy - 27, x + 17, gy - 17]); c.fill();
+  } else if (id === 'serre') {
+    c.fillStyle = 'rgba(10,16,22,.2)'; ell(c, x + 19, gy + 0.6, 18, 2); c.fill();
+    c.fillStyle = 'rgba(190,225,235,.55)'; poly(c, [x + 2, gy, x + 2, gy - 12, x + 19, gy - 22, x + 36, gy - 12, x + 36, gy]); c.fill();
+    c.strokeStyle = '#5d7a6a'; c.lineWidth = 0.8; c.stroke(); c.beginPath(); for (let k = 1; k < 4; k++) { c.moveTo(x + 2 + k * 8.5, gy); c.lineTo(x + 2 + k * 8.5, gy - 12 - (k === 2 ? 8 : 3)); } c.stroke();
+    for (let k = 0; k < 3; k++) { c.fillStyle = '#4f8a3a'; ell(c, x + 9 + k * 10, gy - 5, 4.4, 4); c.fill(); c.fillStyle = '#f2a541'; circ(c, x + 8 + k * 10, gy - 7, 1.2); c.fill(); circ(c, x + 11 + k * 10, gy - 4, 1.2); c.fill(); }
+  } else if (id === 'pergola') {
+    c.strokeStyle = '#8a6a48'; c.lineWidth = 1.6; for (const px of [4, 34]) { c.beginPath(); c.moveTo(x + px, gy); c.lineTo(x + px, gy - 18); c.stroke(); }
+    c.beginPath(); c.moveTo(x, gy - 18); c.lineTo(x + 38, gy - 18); c.stroke();
+    for (let k = 0; k < 9; k++) { c.fillStyle = k % 2 ? '#8b78c6' : '#6d5aa8'; circ(c, x + 3 + k * 4, gy - 19 - (k % 3), 2.4); c.fill(); }
+    bench(c, x + 8, gy, 0.95);
+  } else if (id === 'ruches') {
+    for (let k = 0; k < 3; k++) { const bx = x + 2 + k * 10; c.fillStyle = ['#f2c230', '#7fb2d9', '#e88aa0'][k]; c.fillRect(bx, gy - 11, 8, 11);
+      c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(bx, gy - 8, 8, 0.8); c.fillRect(bx, gy - 4.6, 8, 0.8); c.fillStyle = '#5a3f2a'; poly(c, [bx - 1, gy - 11, bx + 4, gy - 14.5, bx + 9, gy - 11]); c.fill(); }
+    c.fillStyle = '#f2c230'; for (let k = 0; k < 5; k++) { circ(c, x + 4 + k * 6, gy - 16 - (k % 2) * 3, 0.9); c.fill(); }
+  } else if (id === 'bassin') {
+    c.fillStyle = '#d8d2c4'; ell(c, x + 20, gy - 2, 19, 4.6); c.fill(); c.fillStyle = '#39b6c9'; ell(c, x + 20, gy - 3.4, 16.5, 3.6); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1; for (const dx of [-9, 0, 9]) { c.beginPath(); c.moveTo(x + 20 + dx, gy - 4); c.quadraticCurveTo(x + 20 + dx, gy - 15, x + 20 + dx * 1.5, gy - 5); c.stroke(); }
+  } else if (id === 'moulins') {
+    c.fillStyle = '#8a6a48'; c.fillRect(x, gy - 3, 38, 3);
+    for (let k = 0; k < 4; k++) { const bx = x + 4 + k * 9; c.fillStyle = '#b87333'; rr(c, bx, gy - 15, 6.4, 12, 2.6); c.fill();
+      c.fillStyle = '#d9a52b'; c.fillRect(bx + 0.8, gy - 12, 4.8, 1.1); c.fillRect(bx + 0.8, gy - 8, 4.8, 1.1); c.fillStyle = '#5a3f2a'; c.fillRect(bx + 2.4, gy - 17.4, 1.6, 2.6); }
+  } else if (id === 'hamac') {
+    c.strokeStyle = '#8a6a48'; c.lineWidth = 1.8; for (const px of [3, 35]) { c.beginPath(); c.moveTo(x + px, gy); c.lineTo(x + px, gy - 15); c.stroke(); }
+    c.beginPath(); c.moveTo(x + 3, gy - 14); c.quadraticCurveTo(x + 19, gy - 3, x + 35, gy - 14); c.lineTo(x + 35, gy - 11); c.quadraticCurveTo(x + 19, gy, x + 3, gy - 11); c.closePath();
+    c.fillStyle = '#e2572b'; c.fill(); c.fillStyle = '#ffffff'; for (let k = 0; k < 4; k++) c.fillRect(x + 8 + k * 6, gy - 10 + Math.abs(k - 1.5) * 1.6, 2.6, 3);
+  } else if (id === 'pingpong') {
+    c.fillStyle = '#2f6db0'; c.fillRect(x + 2, gy - 9, 34, 2.4); c.fillStyle = '#ffffff'; c.fillRect(x + 2, gy - 9, 34, 0.7);
+    c.strokeStyle = '#3a4248'; c.lineWidth = 1.2; for (const px of [6, 32]) { c.beginPath(); c.moveTo(x + px, gy - 7); c.lineTo(x + px, gy); c.stroke(); }
+    c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x + 19, gy - 13); c.lineTo(x + 19, gy - 9); c.stroke();
+    c.fillStyle = '#ffffff'; circ(c, x + 27, gy - 12, 1.3); c.fill(); c.fillStyle = '#d33a3a'; circ(c, x + 8, gy - 12.6, 2.4); c.fill();
+  } else if (id === 'horloge') {
+    c.fillStyle = '#3a4248'; c.fillRect(x + 10.8, gy - 16, 2.4, 16);
+    circ(c, x + 12, gy - 22, 8); c.fillStyle = '#f4f2ec'; c.fill(); c.strokeStyle = '#26303a'; c.lineWidth = 1.6; c.stroke();
+    c.strokeStyle = '#26303a'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(x + 12, gy - 22); c.lineTo(x + 12, gy - 27.4); c.moveTo(x + 12, gy - 22); c.lineTo(x + 15.6, gy - 20.4); c.stroke();
+    c.fillStyle = '#e85d04'; circ(c, x + 12, gy - 22, 1.1); c.fill();
+  } else if (id === 'drapeau') {
+    c.strokeStyle = '#9aa3aa'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x + 8, gy); c.lineTo(x + 8, gy - 34); c.stroke();
+    c.fillStyle = '#e85d04'; poly(c, [x + 8.8, gy - 34, x + 23, gy - 31.4, x + 8.8, gy - 27.6]); c.fill();
+    c.fillStyle = '#ffffff'; circ(c, x + 13.4, gy - 30.8, 1.7); c.fill();
+  } else if (id === 'bougain') {
+    c.fillStyle = '#e9e4d8'; c.fillRect(x + 6, gy - 20, 22, 20); c.fillStyle = '#2a4658'; c.fillRect(x + 14, gy - 12, 7, 12);
+    for (let k = 0; k < 14; k++) { c.fillStyle = k % 2 ? '#d1498b' : '#b83a76'; circ(c, x + 4 + (k * 7) % 27, gy - 4 - (k * 5) % 18, 2.6); c.fill(); }
+  } else if (id === 'marche') {
+    for (let k = 0; k < 2; k++) { const bx = x + 2 + k * 20; c.fillStyle = '#8a5a34'; c.fillRect(bx, gy - 12, 17, 12);
+      c.fillStyle = k ? '#2f7a4a' : '#c0392b'; poly(c, [bx - 2, gy - 12, bx + 8.5, gy - 19, bx + 19, gy - 12]); c.fill();
+      c.fillStyle = '#ffe9a8'; c.fillRect(bx + 3, gy - 9, 11, 5); }
+    c.fillStyle = '#ffd36a'; for (let k = 0; k < 7; k++) { circ(c, x + 3 + k * 6, gy - 20 - (k % 2) * 2, 1); c.fill(); }
+  } else if (id === 'lupins' || id === 'lavande') {
+    for (let k = 0; k < 9; k++) { const bx = x + 3 + k * 4.4; c.strokeStyle = '#4f7a3a'; c.lineWidth = 1; c.beginPath(); c.moveTo(bx, gy); c.lineTo(bx, gy - 10 - (k % 3) * 2); c.stroke();
+      c.fillStyle = id === 'lupins' ? (k % 2 ? '#8b78c6' : '#d1498b') : '#7a68b8'; ell(c, bx, gy - 13 - (k % 3) * 2, 1.8, 3.6); c.fill(); }
+  } else if (id === 'cairns') {
+    for (let k = 0; k < 3; k++) { const bx = x + 6 + k * 10; for (let q = 0; q < 4; q++) { c.fillStyle = ['#9a9086', '#b7aea3', '#8a8076'][q % 3]; ell(c, bx, gy - 2 - q * 3.4, 5 - q * 0.9, 1.9); c.fill(); } }
+    c.strokeStyle = '#4a4036'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(x + 6, gy - 15); c.quadraticCurveTo(x + 16, gy - 10, x + 26, gy - 15); c.stroke();
+  } else if (id === 'cloche') {
+    c.strokeStyle = '#6b4f35'; c.lineWidth = 2; for (const px of [5, 23]) { c.beginPath(); c.moveTo(x + px, gy); c.lineTo(x + px, gy - 20); c.stroke(); }
+    c.beginPath(); c.moveTo(x + 3, gy - 20); c.lineTo(x + 25, gy - 20); c.stroke();
+    c.fillStyle = '#c9a227'; poly(c, [x + 9, gy - 8, x + 11, gy - 18, x + 17, gy - 18, x + 19, gy - 8]); c.fill(); circ(c, x + 14, gy - 6.6, 1.6); c.fill();
+  } else if (id === 'tapisd') {
+    c.fillStyle = '#e9dcc0'; poly(c, [x + 2, gy, x + 20, gy - 20, x + 38, gy]); c.fill();
+    c.fillStyle = '#7a1f1f'; poly(c, [x + 12, gy, x + 20, gy - 13, x + 28, gy]); c.fill();
+    c.fillStyle = '#2f4f3a'; c.fillRect(x + 8, gy - 3, 24, 3); c.fillStyle = '#c9a227'; for (let k = 0; k < 4; k++) c.fillRect(x + 10 + k * 6, gy - 2.4, 3, 1.8);
+  } else if (id === 'simu' || id === 'bambi') {
+    if (id === 'simu') { c.fillStyle = '#3a4a5a'; rr(c, x + 4, gy - 18, 26, 13, 4); c.fill(); c.fillStyle = '#a9dcea'; rr(c, x + 20, gy - 16, 8, 7, 2); c.fill();
+      c.strokeStyle = '#59636b'; c.lineWidth = 1.6; for (const px of [9, 25]) { c.beginPath(); c.moveTo(x + px, gy - 5); c.lineTo(x + px, gy); c.stroke(); } }
+    else { c.strokeStyle = '#59636b'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x + 17, gy - 26); c.lineTo(x + 17, gy - 16); c.stroke();
+      poly(c, [x + 8, gy - 16, x + 26, gy - 16, x + 21, gy - 4, x + 13, gy - 4]); c.fillStyle = '#e85d04'; c.fill(); c.fillStyle = '#f6c800'; c.fillRect(x + 10, gy - 12, 14, 2); }
+  } else if (id === 'rose') {
+    ell(c, x + 17, gy - 2, 16, 4.4); c.fillStyle = 'rgba(244,242,236,.85)'; c.fill();
+    c.strokeStyle = '#26303a'; c.lineWidth = 0.8; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; c.beginPath(); c.moveTo(x + 17, gy - 2); c.lineTo(x + 17 + Math.cos(a) * 15, gy - 2 + Math.sin(a) * 4); c.stroke(); }
+    c.fillStyle = '#e85d04'; circ(c, x + 17, gy - 2, 1.8); c.fill();
   } else parkItem(c, id, x, gy);
 }
 // v7.5 : sous les lignes, à la place du grand aplat vide, un paysage naturel propre à la base (calque en cache, sans texte).
@@ -6783,6 +7870,52 @@ function landLayer(W, P, th) {
     c.fillStyle = 'rgba(120,200,220,.4)'; ell(c, W * 0.3 + 14, 178, 16, 2.2); c.fill();
     c.fillStyle = '#f4f8fa'; poly(c, [W * 0.72, 214, W * 0.72 + 5, 209, W * 0.72 + 12, 210, W * 0.72 + 15, 214]); c.fill();
     rock(c, [W * 0.7, lk + 2, W * 0.7 + 6, lk - 12, W * 0.7 + 22, lk - 14, W * 0.7 + 28, lk + 2], P.rock);
+  } else if (th === 'ice') { // champ de lave moussu, lagon turquoise, maisons colorées
+    tufts(2, 30, 10, '#5e7a4a');
+    for (let k = 0; k < 26; k++) rock(c, (() => { const x = R() * W, y = 26 + R() * 90, w = 5 + R() * 9; return [x, y, x + w * 0.4, y - 3 - R() * 4, x + w, y]; })(), shade(P.rock, (k % 3) * 0.07));
+    for (let k = 0; k < 8; k++) shrub(c, 10 + R() * (W - 20), 34 + R() * 80, 3.4, '#6a8a52', k % 2 ? '#c86aa0' : null, R);
+    c.fillStyle = vgrad(c, 128, 168, ['#a8e2e8', '#4fb4c4']); ell(c, W * 0.5, 148, W * 0.42, 21); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.4; ell(c, W * 0.5, 148, W * 0.42, 21); c.stroke();
+    for (let k = 0; k < 6; k++) { const x = W * 0.12 + k * (W * 0.13), col = ['#c84a3c', '#e8b83c', '#3c7ab8', '#f2eee4', '#4a9a5c', '#e4783c'][k]; c.fillStyle = col; c.fillRect(x, 196, 15, 11); poly(c, [x - 1.6, 196, x + 7.5, 188, x + 16.6, 196]); c.fillStyle = '#3a3f46'; c.fill(); c.fillStyle = '#ffe9b0'; c.fillRect(x + 5.4, 200, 4, 4); }
+    sea(232, 5, 1.2, W * 0.3);
+  } else if (th === 'japan') { // rizières en terrasses, cerisiers, torii
+    tufts(2, 24, 10, '#5e9a4a');
+    const TC = ['#8fc25e', '#a8d47a', '#7ab452', '#b8dc8e'];
+    for (let k = 0; k < 5; k++) landTerrace(c, W, 24 + k * 24, 20, TC[k % 4], k * 1.1);
+    for (let k = 0; k < 7; k++) shrub(c, 12 + R() * (W - 24), 36 + (k % 4) * 26, 5, '#e8a8bc', '#f6d4e0', R);
+    for (let k = 0; k < 4; k++) pine(c, W * (0.16 + k * 0.24), 168 + (k % 2) * 26, 30, '#2f5f42', false);
+    const tx = W * 0.5; c.fillStyle = '#c83c34'; c.fillRect(tx - 26, 196, 52, 5); c.fillRect(tx - 20, 208, 40, 3.6); c.fillRect(tx - 21, 201, 5, 34); c.fillRect(tx + 16, 201, 5, 34);
+    sea(248, 5, 0.8, W * 0.7);
+  } else if (th === 'canyon') { // strates, rivière verte au fond
+    tufts(2, 26, 8, '#a89a58');
+    for (let k = 0; k < 6; k++) { const y = 22 + k * 30; c.fillStyle = ['#c98a5c', '#b4744e', '#d99a68', '#a85c3c', '#c08050', '#b06a42'][k]; c.beginPath(); landWave(c, 0, W, y, 4, k * 0.9, 22); c.lineTo(W, y + 30); landWave(c, W, 0, y + 30, 4, k * 0.9 + 0.6, 22); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(255,230,200,.35)'; c.lineWidth = 0.8; c.beginPath(); landWave(c, 0, W, y + 1, 4, k * 0.9, 22); c.stroke(); }
+    for (let k = 0; k < 10; k++) shrub(c, 10 + R() * (W - 20), 34 + R() * 150, 3, '#8a9645', null, R);
+    c.strokeStyle = '#2ea8a0'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(-6, 226); c.bezierCurveTo(W * 0.3, 206, W * 0.55, 248, W + 6, 224); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-6, 223); c.bezierCurveTo(W * 0.3, 203, W * 0.55, 245, W + 6, 221); c.stroke();
+  } else if (th === 'safari') { // savane, acacias, point d'eau
+    tufts(2, 34, 16, '#a89a48');
+    for (let k = 0; k < 130; k++) { const x = R() * W, y = 26 + R() * 190; c.strokeStyle = R() < 0.5 ? 'rgba(214,184,100,.8)' : 'rgba(160,140,60,.6)'; c.lineWidth = 0.6; c.beginPath(); for (let q = -2; q <= 2; q++) { c.moveTo(x, y); c.lineTo(x + q * 1.4, y - 3 - R() * 2.6); } c.stroke(); }
+    for (const [fx, fy, fs] of [[0.18, 84, 1], [0.78, 104, 1.15], [0.42, 196, 1.3], [0.88, 226, 1]]) { const x = W * fx;
+      c.strokeStyle = '#6b4a2c'; c.lineWidth = 2.2 * fs; c.beginPath(); c.moveTo(x, fy); c.lineTo(x + 2 * fs, fy - 20 * fs); c.moveTo(x + 2 * fs, fy - 20 * fs); c.lineTo(x - 13 * fs, fy - 28 * fs); c.moveTo(x + 2 * fs, fy - 20 * fs); c.lineTo(x + 17 * fs, fy - 27 * fs); c.stroke();
+      ell(c, x + 2 * fs, fy - 30 * fs, 26 * fs, 5 * fs); c.fillStyle = '#6f8a3c'; c.fill(); ell(c, x - 7 * fs, fy - 33 * fs, 14 * fs, 3 * fs); c.fillStyle = '#84a34c'; c.fill(); }
+    c.fillStyle = vgrad(c, 138, 168, ['#7cc8c0', '#2e8a84']); ell(c, W * 0.56, 152, W * 0.24, 15); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; ell(c, W * 0.56, 152, W * 0.24, 15); c.stroke();
+    landAnimal(c, W * 0.3, 140, 'guanaco', 1); landAnimal(c, W * 0.66, 168, 'guanaco', -1);
+  } else if (th === 'carib') { // plage, palmeraie, lagon
+    tufts(2, 26, 12, '#5fae5c');
+    for (let k = 0; k < 8; k++) palm(c, W * (0.1 + k * 0.12), 58 + (k % 3) * 30, 30 + (k % 2) * 8, (k % 2 ? 4 : -4));
+    for (let k = 0; k < 8; k++) shrub(c, 10 + R() * (W - 20), 40 + R() * 90, 3.6, '#4f9a4a', k % 2 ? '#e45c7c' : '#f2c230', R);
+    landBand(c, W, 150, 5, 1.4, P.sand, H);
+    sea(168, 6, 1.7, W * 0.35);
+    { const bx = W * 0.62, by = 214; c.fillStyle = '#f4f2ec'; poly(c, [bx - 15, by - 3, bx + 15, by - 3, bx + 11, by + 2, bx - 11, by + 2]); c.fill(); poly(c, [bx, by - 4, bx, by - 20, bx + 9, by - 4]); c.fill(); c.strokeStyle = '#6b5a45'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(bx, by - 3); c.lineTo(bx, by - 21); c.stroke(); }
+  } else if (th === 'aus') { // terre rouge, eucalyptus, côte turquoise
+    tufts(2, 28, 10, '#9aa452');
+    for (let k = 0; k < 5; k++) { const y = 22 + k * 26; c.fillStyle = ['#d88a58', '#c87848', '#e09a68', '#b8683c', '#d08050'][k]; c.beginPath(); landWave(c, 0, W, y, 4, k * 0.8, 24); c.lineTo(W, y + 26); landWave(c, W, 0, y + 26, 4, k * 0.8 + 0.5, 24); c.closePath(); c.fill(); }
+    for (let k = 0; k < 6; k++) { const x = W * (0.12 + k * 0.16), y = 66 + (k % 3) * 34; c.strokeStyle = '#d8d2c4'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 2, y - 16, x - 3, y - 26); c.stroke(); shrub(c, x - 3, y - 24, 6, '#7a9a6a', null, R); }
+    for (let k = 0; k < 10; k++) shrub(c, 10 + R() * (W - 20), 40 + R() * 110, 3.2, '#8a9645', k % 3 ? null : '#e4783c', R);
+    landBand(c, W, 166, 5, 1.1, P.sand, H);
+    sea(184, 6, 1.4, W * 0.6);
   } else { // peak : terrasses d'orge, rhododendrons, yaks, mur à mani, drapeaux de prières, rivière glaciaire
     tufts(2, 24, 8, '#7f8a45');
     const TC = ['#b7b25e', '#9aa957', '#c9b46a', '#8ea052', '#c2a862', '#a4ad5c'];
@@ -6802,18 +7935,64 @@ function landLayer(W, P, th) {
   }
   o.c = null; landCache.key = key; landCache.o = o; return o;
 }
+// dépôt de carburant : deux cuves horizontales sur berceaux, tuyauterie, marquage JET A-1 (calque en cache)
+function fuelFarm(c, x, gy, lv) {
+  c.fillStyle = 'rgba(10,20,30,.2)'; ell(c, x + 19, gy + 1, 21, 2.6); c.fill();
+  c.fillStyle = '#9aa39c'; c.fillRect(x - 1, gy - 1.6, 40, 1.6); // dalle de rétention
+  c.fillStyle = '#c8c2b4'; c.fillRect(x - 1, gy - 3.4, 40, 1.8);
+  const tank = (tx, ty, tw, th) => { // cylindre couché : corps, fonds bombés, bandeau rouge, berceaux
+    c.fillStyle = '#5d666d'; c.fillRect(tx + 2, ty + th - 1, 3, gy - 3 - (ty + th) + 1); c.fillRect(tx + tw - 5, ty + th - 1, 3, gy - 3 - (ty + th) + 1);
+    rr(c, tx, ty, tw, th, th / 2); c.fillStyle = vgrad(c, ty, ty + th, ['#ffffff', '#dfe5e9', '#9fb0ba', '#6e7f8a']); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.75)'; c.fillRect(tx + 3, ty + 1.2, tw - 6, 1);
+    c.fillStyle = '#c62828'; c.fillRect(tx + 1, ty + th * 0.52, tw - 2, 1.6);
+    c.strokeStyle = 'rgba(50,65,78,.35)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(tx + tw * 0.3, ty + 0.6); c.lineTo(tx + tw * 0.3, ty + th - 0.6); c.moveTo(tx + tw * 0.72, ty + 0.6); c.lineTo(tx + tw * 0.72, ty + th - 0.6); c.stroke();
+    c.fillStyle = '#7d8b94'; c.fillRect(tx + tw / 2 - 1.6, ty - 1.8, 3.2, 2); }; // trou d'homme
+  tank(x, gy - 19, 26, 10);
+  tank(x + 17, gy - 13.5, 21, 8);
+  if (lv && lv.fuel > 0) { // cuve supplémentaire + liseré de prestige + pastilles (niveau Carburant)
+    tank(x + 4, gy - 30 - Math.min(6, prestStep(lv.fuel)), 24, 9);
+    c.fillStyle = prestCol(lv.fuel); c.fillRect(x - 1, gy - 3.4, 40, 1.2);
+    lvlPips(c, x + 2, gy - 33 - Math.min(6, prestStep(lv.fuel)), lv.fuel, prestCol(lv.fuel)); }
+  // tuyauterie : collecteur entre cuves, descente vers la pompe, vanne rouge
+  c.strokeStyle = '#6e7a82'; c.lineWidth = 1.4; c.beginPath();
+  c.moveTo(x + 13, gy - 20.6); c.lineTo(x + 13, gy - 23); c.lineTo(x + 27, gy - 23); c.lineTo(x + 27, gy - 15.2);
+  c.moveTo(x + 33, gy - 5.5); c.lineTo(x + 37.5, gy - 5.5); c.lineTo(x + 37.5, gy - 3.4); c.stroke();
+  c.fillStyle = '#c62828'; circ(c, x + 20, gy - 23, 1.5); c.fill(); c.fillStyle = '#f4f2ec'; c.fillRect(x + 19.4, gy - 23.4, 1.2, 0.8);
+  c.fillStyle = '#3e4a55'; c.fillRect(x + 35.4, gy - 9, 4.4, 5.6); c.fillStyle = '#f2c230'; c.fillRect(x + 36, gy - 8.2, 3.2, 1.6); // pompe
+  c.fillStyle = '#2a3036'; c.font = '700 3.6px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('JET A-1', x + 13, gy - 15.6);
+}
 const footCache = { key: '', o: null };
 function footLayer(W, P, th, b, G) {
-  const key = W + '|' + th + '|' + DPR + '|' + P2.key + '|' + (P2.parkUsed || 0) + '|' + G.openRoutes(b) + '/' + G.maxRoutes(b);
+  const key = W + '|' + th + '|' + DPR + '|' + P2.key + '|' + (P2.parkUsed || 0) + '|' + G.openRoutes(b) + '/' + G.maxRoutes(b) + '|' + termLv(b).key;
   if (footCache.key === key && footCache.o) return footCache.o;
-  const H = 150, o = mk(W, H), c = o.c, R = rng(THK.indexOf(th) * 53 + 9);
-  const hx = W - 120, gyA = 56, gyB = 132;
+  const decoOwned = []; for (const id of ACC_IDS.concat(GARD_IDS, PARK_IDS)) if (dh(id) && decoOwned.indexOf(id) < 0) decoOwned.push(id);
+  const dCols = Math.max(4, Math.floor((W - 16) / 48)), dRows = Math.ceil(decoOwned.length / dCols);
+  const H = Math.max(150, 186 + dRows * 48 + 10), o = mk(W, H), c = o.c, R = rng(THK.indexOf(th) * 53 + 9);
+  const hx = W - 120, gyA = 56, gyB = 132, lv = termLv(b), M = termMat(th, P);
+  if (ACCM) { // socle du terminal vertical : rez-de-chaussée, fin de la gaine d'ascenseur, entrée, marquage au sol vers hangar et cuves
+    c.fillStyle = 'rgba(30,22,40,.2)'; c.fillRect(82, 6, 4, 46);
+    c.fillStyle = lgrad(c, 2, 0, 84, 0, M.wall[0], M.wall[1]); c.fillRect(2, 0, 82, 46);
+    c.fillStyle = vgrad(c, 0, 46, ['rgba(38,58,74,.94)', 'rgba(22,36,48,.94)']); c.fillRect(5, 0, 11, 46);
+    c.fillStyle = 'rgba(170,215,240,.25)'; poly(c, [6, 46, 9, 46, 14, 0, 11, 0]); c.fill();
+    c.fillStyle = 'rgba(70,90,105,.3)'; c.fillRect(22, 8, 58, 26);
+    c.fillStyle = 'rgba(255,214,150,.4)'; c.fillRect(22, 28, 58, 6);
+    for (let x = 22; x <= 80; x += 12) { c.fillStyle = M.frame; c.fillRect(x - 0.5, 8, 1, 26); }
+    c.fillStyle = M.frame; c.fillRect(22, 20, 58, 0.8);
+    c.fillStyle = vgrad(c, 0, 6, M.slab); c.fillRect(0, 0, 86, 6);
+    c.fillStyle = lv.term > 0 ? prestCol(lv.term) : P.accent; c.fillRect(0, 4.6, 86, 1.4); c.fillRect(0, 42, 86, 2);
+    c.fillStyle = '#12283e'; rr(c, 30, 36, 34, 5.4, 1.2); c.fill();
+    c.fillStyle = '#ffffff'; c.font = '800 3.8px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TERMINAL', 47, 38.8);
+    if (lv.term > 0) lvlPips(c, 68, 38.8, lv.term, prestCol(lv.term));
+    c.strokeStyle = 'rgba(251,250,244,.7)'; c.lineWidth = 1.1; c.setLineDash([5, 4]);
+    c.beginPath(); c.moveTo(86, 48); c.lineTo(Math.max(96, hx - 6), 48); c.stroke(); c.setLineDash([]); // cheminement socle -> hangar/cuves
+  }
   const ex = [], fr = []; // emplacements libres (rangée du fond / de devant)
   // rangée du fond : hangar principal, second hangar, base de secours
-  const h1 = hangarArch(c, hx, gyA, 96, 42, ['#eef2f5', '#c9d2d9'], ['#b8c4cd', '#8b98a3'], false, dh('fresque') ? '' : 'HANGAR');
+  const h1 = hangarArch(c, hx, gyA, 96, 42, ['#eef2f5', '#c9d2d9'], ['#b8c4cd', '#8b98a3'], true, dh('fresque') ? '' : 'HANGAR', 'heli');
+  if (lv.hang > 0) { c.fillStyle = prestCol(lv.hang); c.fillRect(hx, gyA - 42, 96, 2); lvlPips(c, hx + 4, gyA - 46, lv.hang, prestCol(lv.hang)); } // hangar : prestige + pastilles
   if (dh('fresque')) mural(c, hx + 8, gyA - 42 + 2, 80, 11);
   let left = hx - 8;
-  if (stg('hangar2')) { const x = hx - 92; hangarArch(c, x, gyA, 82, 34, ['#e7ebee', '#bcc6ce'], ['#9aa7b1', '#74818c'], true, 'HANGAR 2');
+  if (stg('hangar2')) { const x = hx - 92; hangarArch(c, x, gyA, 82, 34, ['#e7ebee', '#bcc6ce'], ['#9aa7b1', '#74818c'], true, 'HANGAR 2', 'crate');
     const sp = heliSprite(HELI_COL[(b.k * 3 + 6) % 10], 1, 0.62, false, false, 't', 'F-HGAR'); c.globalAlpha = 0.95; c.drawImage(sp.cv, x + 41 - sp.ox, gyA - 12.5 * 0.62 - 2 - sp.oy, sp.w, sp.h); c.globalAlpha = 1; left = x - 8; }
   if (stg('secours')) { const x = left - 86, w = 80;
     if (x > -10) {
@@ -6826,7 +8005,8 @@ function footLayer(W, P, th, b, G) {
       c.drawImage(sp.cv, x + 60 - sp.ox, gyA + 6 - 12.5 * 0.58 - sp.oy, sp.w, sp.h);
       left = x - 8;
     } }
-  if (left > 30) ex.push([6, left]);
+  const fuel = left > 48; // cuves de carburant dans la zone libre de gauche, si les bâtiments de stade laissent la place
+  if (left > 30) ex.push([fuel ? 48 : 6, left]);
   // rangée de devant : école de pilotage, hangar musée
   let right = W - 8;
   const pal = G.openRoutes(b) >= G.maxRoutes(b) && G.maxRoutes(b) < 10; // palissade « Agrandis la base » à gauche
@@ -6856,14 +8036,22 @@ function footLayer(W, P, th, b, G) {
   const fl0 = pal ? W - 128 : 6; if (right - fl0 > 28) fr.push([fl0, right]);
   // pins dans les trous de la rangée du fond (si le jardin ne les remplit pas)
   // jardin : décorations « jardin » puis « parking » en surplus, posées de gauche à droite dans les emplacements libres
-  const items = []; for (const id of GARD_IDS) if (dh(id)) items.push(id);
-  let pk = 0; for (const id of PARK_IDS) if (dh(id)) { if (pk >= (P2.parkUsed || 0)) items.push(id); pk++; }
-  const place = (zones, gy) => { for (const z of zones) { while (items.length) { const id = items[0], w = GARD_W[id] || 34; if (z[0] + w > z[1]) break; gardItem(c, id, z[0], gy, P, th); z[0] += w + 6; items.shift(); } } };
-  place(ex, gyA); place(fr, gyB);
+  // allée des décorations : emplacement garanti pour CHAQUE décoration possédée (accueil, jardin, parking),
+  // en grille au pied de base — aucun abandon silencieux quand les zones libres sont pleines
+  P2.parkUsed = 0;
+  if (decoOwned.length) {
+    const slotW = (W - 16) / dCols;
+    for (let r2 = 0; r2 < dRows; r2++) { const gy = 186 + r2 * 48;
+      c.fillStyle = 'rgba(244,238,222,.55)'; rr(c, 4, gy - 34, W - 8, 40, 6); c.fill();
+      c.fillStyle = 'rgba(120,96,64,.35)'; c.fillRect(4, gy + 4, W - 8, 2); }
+    decoOwned.forEach((id, k) => { const col = k % dCols, row2 = Math.floor(k / dCols);
+      gardItem(c, id, 8 + col * slotW + Math.max(0, (slotW - 42) / 2), 186 + row2 * 48, P, th); });
+  }
   for (const z of ex) for (let xx = z[0] + 6; xx < z[1] - 6; xx += 18) pine(c, xx, gyA + 10, 16 + R() * 8, mix(P.grass, '#1f4f33', 0.5), P.wx === 'snow');
   // décorations du hangar : vitrine, chat
   if (dh('musee')) vitrine(c, W - 22, gyA + 2);
   if (dh('chat')) catOnBox(c, hx - 16, gyA + 3);
+  if (fuel) fuelFarm(c, 6, gyA + 2, lv);
   // clôture
   c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.5; c.beginPath();
   for (let xx = 0; xx < W; xx += 14) { c.moveTo(xx, 66); c.lineTo(xx, 76); } c.moveTo(0, 69); c.lineTo(W, 69); c.stroke();
@@ -7008,6 +8196,8 @@ function evScene(c, G, S, b, Lo, W, now, clock) {
   const pvA = NOTERM ? 6 : T.x + 36, pvB = NOTERM ? 80 : Lo.term.mgr.cx - Lo.term.mgr.r - 6, pvY = NOTERM ? NR.y + 122 : gy + 26; // parvis libre
   const P = TH[curTh] || TH.sea, id = e.id, sl = (S && S.ev && S.ev.cur) || null; void sl;
   const mech = crewOrStaff('mech', 0, STAFF.mech), pil = crewOrStaff('pilot', 0, STAFF.pilot), agent = crewOrStaff('agent', 0, STAFF.ramp2), chief = crewOrStaff('ops', 0, STAFF.ramp);
+
+  // badge d'impact : petit bouton plaque HTML sur la ligne (index.html), le décor garde la scène
   switch (id) {
     case 'drone': { if (!row) break; let x = row.padX + 44 + Math.sin(clock * 1.3) * 6, y = row.y + 44 + Math.sin(clock * 2.1) * 2;
       if (gone < 0) { c.fillStyle = 'rgba(10,16,22,.25)'; ell(c, x, row.y + 80, 9, 2); c.fill(); }
@@ -7395,7 +8585,25 @@ function snapshot(opts) {
   // cadre
   const fr = opts.frame || 'aucun', cap = opts.caption ? String(opts.caption).slice(0, 80) : '';
   let out = img;
-  if (fr === 'polaroid' || fr === 'carnet') {
+  if (fr === 'plaque') { // tranche E : cadre plaque aéro sobre — métal riveté, liseré compagnie, blason + légende
+    const iw = img.width, ih = img.height, u = iw / 390, m = Math.round(14 * u), bot = Math.round(62 * u);
+    out = document.createElement('canvas'); out.width = iw + 2 * m; out.height = ih + m + bot; const c = out.getContext('2d');
+    c.fillStyle = vgrad(c, 0, out.height, ['#3d424b', '#2b2f36', '#22252b']); c.fillRect(0, 0, out.width, out.height);
+    c.strokeStyle = '#131519'; c.lineWidth = Math.max(2, 2 * u); c.strokeRect(c.lineWidth / 2, c.lineWidth / 2, out.width - c.lineWidth, out.height - c.lineWidth);
+    c.drawImage(img, m, m);
+    c.strokeStyle = 'rgba(19,21,25,.85)'; c.lineWidth = Math.max(1.5, 1.6 * u); c.strokeRect(m, m, iw, ih);
+    const br = brandOf();
+    c.fillStyle = br ? br.c1 : '#e85d04'; c.fillRect(m, m + ih + Math.round(6 * u), iw, Math.max(2, Math.round(3 * u)));
+    const riv = (x, y) => { c.beginPath(); c.arc(x, y, 3.2 * u, 0, TAU); c.fillStyle = '#565d66'; c.fill(); c.strokeStyle = '#131519'; c.lineWidth = u; c.stroke();
+      c.beginPath(); c.arc(x - u, y - u, 1.1 * u, 0, TAU); c.fillStyle = 'rgba(255,255,255,.55)'; c.fill(); };
+    riv(9 * u, 9 * u); riv(out.width - 9 * u, 9 * u); riv(9 * u, out.height - 9 * u); riv(out.width - 9 * u, out.height - 9 * u);
+    let tx = m + 4 * u; const cy = m + ih + bot * 0.6;
+    if (br) { brandLogo(c, br.logo, tx + 13 * u, cy, 13 * u, br.c1, br.c2); tx += 36 * u; }
+    if (cap) { const t = fitText(c, cap.toUpperCase(), '800', 16.5 * u, 10 * u, out.width - tx - m - 76 * u, FONT);
+      c.fillStyle = '#ece5d3'; c.textAlign = 'left'; c.textBaseline = 'middle'; spc(c, (1.1 * u).toFixed(1) + 'px'); c.fillText(t, tx, cy); spc(c, '0px'); }
+    c.font = '700 ' + (10 * u).toFixed(1) + 'px ' + FONT; c.fillStyle = '#a79f8d'; c.textAlign = 'right'; c.textBaseline = 'middle';
+    c.fillText('HELI TYCOON', out.width - m - 2 * u, cy);
+  } else if (fr === 'polaroid' || fr === 'carnet') {
     const iw = img.width, ih = img.height, u = iw / 390, m = Math.round((fr === 'polaroid' ? 16 : 34) * u), bot = Math.round((fr === 'polaroid' ? 74 : 86) * u);
     out = document.createElement('canvas'); out.width = iw + 2 * m; out.height = ih + m + bot; const c = out.getContext('2d');
     if (fr === 'polaroid') {
@@ -7421,6 +8629,52 @@ function snapshot(opts) {
     if (cap) { const t = fitText(c, cap, 'italic 500', 15 * u, 10 * u, out.width * 0.6, SERIF); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 4 * u; c.fillStyle = 'rgba(246,239,227,.95)'; c.fillText(t, 12 * u, out.height - 12 * u); c.shadowBlur = 0; c.shadowColor = 'rgba(0,0,0,0)'; } }
   if (opts.blob) return new Promise(res => { try { out.toBlob(bl => res(bl), 'image/png'); } catch (_) { res(null); } });
   return out;
+}
+// tranche E : ambiance de la météo réelle de la base (Open-Meteo via HTG.wxLiveGet, relu 1 fois / 2 s).
+// Particules coupées en mode batterie (QLT.part) et si l'utilisateur préfère moins d'animations.
+let WXL = { t: -99, bk: -1, cond: '', wind: 0 };
+function wxLiveFx(c, G, S, b, W, H, sy, clock) {
+  if (!QLT.part || REDUCED) return;
+  if (WXL.bk !== b.k || clock - WXL.t > 2 || clock < WXL.t) {
+    WXL.t = clock; WXL.bk = b.k; WXL.cond = ''; WXL.wind = 0;
+    const w = gcall(G, 'wxLiveGet', S, b.k, Date.now());
+    if (w && w.fresh) { WXL.cond = w.cond; WXL.wind = +w.wind || 0; }
+  }
+  const cond = WXL.cond, wind = WXL.wind;
+  if (!cond) return;
+  const y0 = sy, y1 = sy + H;
+  if (cond === 'pluie' || cond === 'averses' || cond === 'orage' || cond === 'bruine' || cond === 'mousson') {
+    const n = cond === 'bruine' ? 36 : cond === 'averses' ? 70 : 110, slant = clamp(wind / 28, 0, 1) * 10;
+    c.strokeStyle = 'rgba(190,220,245,.42)'; c.lineWidth = 1.1; c.beginPath();
+    for (let q = 0; q < n; q++) {
+      const sp = 340 + (q % 5) * 46;
+      const x = ((q * 67.3 + clock * (26 + slant * 6)) % (W + 40)) - 20;
+      const y = y0 + ((q * 97.7 + clock * sp) % (H + 30)) - 15;
+      c.moveTo(x, y); c.lineTo(x - slant, y + 13 + (q % 3) * 4);
+    }
+    c.stroke();
+    if (cond === 'orage' && Math.sin(clock * 0.7) > 0.985) { c.fillStyle = 'rgba(255,250,220,.16)'; c.fillRect(0, y0, W, H); }
+  } else if (cond === 'neige') {
+    c.fillStyle = 'rgba(255,255,255,.85)';
+    for (let q = 0; q < 70; q++) {
+      const x = ((q * 53.7 + Math.sin(clock * 0.9 + q) * 14 + clock * 8) % (W + 20)) - 10;
+      const y = y0 + ((q * 83.1 + clock * (26 + (q % 4) * 9)) % (H + 20)) - 10;
+      c.beginPath(); c.arc(x, y, 1.1 + (q % 3) * 0.7, 0, TAU); c.fill();
+    }
+  } else if (cond === 'vent' || wind >= 25) {
+    c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.4; c.beginPath();
+    for (let q = 0; q < 16; q++) {
+      const y = y0 + ((q * 61.3) % H), x = ((q * 131.7 + clock * 260) % (W + 160)) - 80;
+      c.moveTo(x, y); c.quadraticCurveTo(x + 34, y - 5, x + 72, y);
+    }
+    c.stroke();
+  } else if (cond === 'brouillard' || cond === 'brume') {
+    c.fillStyle = 'rgba(225,232,238,.13)';
+    for (let q = 0; q < 5; q++) {
+      const y = y0 + H * (0.16 + q * 0.19) + Math.sin(clock * 0.25 + q * 1.7) * 8;
+      c.beginPath(); c.ellipse(W / 2 + Math.sin(clock * 0.12 + q) * 30, y, W * 0.62, 17 + q * 3, 0, 0, TAU); c.fill();
+    }
+  }
 }
 function draw(ctx, o) {
   depth = 0; if (o && o.S) lastO = o;
@@ -7782,7 +9036,7 @@ function mbRaw(G, S, b, k, w, h, dprm) { // calque fixe de la base (ciel, horizo
       const sky = buildSky(MBW, th, P, Lo); c.drawImage(sky.cv, 0, 0, MBW, Lo.head + 30);
       NSKY = 1; try { o.skyN = buildSky(MBW, th, P, Lo); } finally { NSKY = K.NSKY; }
       o.vl = sky.vl || []; o.blink = sky.blink || [];
-      if (ACCM) { const A = accGeo(Lo), ao = accSprite(th, P, A, am - 1); c.drawImage(ao.cv, A.x - 6, A.y - 6, ao.w, ao.h); } // v7.6 : accueil passagers
+      if (ACCM) { const A = accGeo(Lo), ao = accSprite(th, P, A, am - 1, termLv(base)); c.drawImage(ao.cv, A.x + (ao.ox || -6), A.y + (ao.oy || -14), ao.w, ao.h); } // v7.6 : accueil passagers
     } else if (o.step <= nr) {
       const r = o.rows[o.step - 1], c = o.raw.c, R = buildRow(MBW, th, P, r.i, base.routes[r.i]);
       c.drawImage(R.far.cv, 0, Math.round(PM * DPR), R.far.cv.width, Math.round(RH * DPR), 0, r.y, MBW, RH);
@@ -7790,9 +9044,9 @@ function mbRaw(G, S, b, k, w, h, dprm) { // calque fixe de la base (ciel, horizo
       o.pads[r.i] = rowPad[r.i] ? { x: rowPad[r.i].x, y: rowPad[r.i].y, r: rowPad[r.i].r } : { x: MBW - 46, y: LY, r: 13 };
       if (ACCM) { const LR = Lo.rows.find(q => q.i === r.i), rg = railGeo(Lo); if (r.y < rg.y1) { const t = railTile(th), sh = Math.min(RH, rg.y1 + 4 - r.y); c.drawImage(t.cv, 0, 0, t.cv.width, Math.round(sh * DPR), rg.x - 10, r.y, 20, sh); }
         if (r.i === 0) { const t = railTile(th); c.drawImage(t.cv, 0, 0, t.cv.width, 8 * DPR, rg.x - 10, rg.y0 - 4, 20, 8); }
-        if (LR && !r.locked) { const w = waitGeo(LR), W0 = Math.round(w.w), bk = waitBack(th, P, W0), fr = waitFront(th, P, W0); c.drawImage(bk.cv, w.x - 2, w.y, bk.w, bk.h);
-          for (let q = 0; q < 3; q++) { const sp = WSPOT[q], pv = paxOf((r.i * 7 + q * 5 + 1) % PAX.length); drawFig(c, pv, 'idle', 0.3, 8, w.x + sp[0] * W0 / 60, w.y + sp[1], PH, q % 2 ? -1 : 1, 0.74); }
-          c.drawImage(fr.cv, w.x - 3, w.y + 2, fr.w, fr.h);
+        if (LR && !r.locked) { const w = termGeo(LR), lv = termLv(base); lv.i = r.i; lv.code = lineCode(base.routes[r.i]); const bk = waitBack(th, P, w.w, lv), fr = waitFront(th, P, w.w, lv); c.drawImage(bk.cv, w.x - 2, w.y, bk.w, bk.h);
+          for (let q = 0; q < 3; q++) { const sp = WSPOT[q], pv = paxOf((r.i * 7 + q * 5 + 1) % PAX.length); drawFig(c, pv, 'idle', 0.3, 8, w.x + sp[0], w.y + sp[1], PH, q % 2 ? -1 : 1, 0.74); }
+          c.drawImage(fr.cv, w.x - 3, w.y, fr.w, fr.h);
           const pd = o.pads[r.i], sl = dSlots(LR, MBW, pd), d = dlOf(r.i), cat = dCat((LMK[th] || LMK.sea)[r.i]); c.save(); c.translate(0, r.y);
           for (let q = 0; q < sl.n; q++) { const g = d.g[q] || d.g[0], sp = sl.out[q]; slotDecor(c, cat, sp[0], sp[1], g.s, 0, q); slotLife(c, cat, sp[0], sp[1], g.s, q, 0.74); } c.restore(); } } // v7.6 : rail, salles d'attente, vacanciers
       if (r.locked) { c.fillStyle = 'rgba(52,62,84,.62)'; c.fillRect(0, r.y, MBW, RH); c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(0, r.y, MBW, 1); }
@@ -7883,10 +9137,10 @@ function miniBase(ctx, x, y, w, h, G, S, k, now, clock) {
         const sc = Math.round((0.86 + i * 0.035) * 100) / 100 * RM.k, lv = RM.liv || livForRow(G, S, b, i);
         const managed = !!(b.mr && b.mr[i]), rr = !!(b.rr && b.rr[i]);
         const pd = o.pads[i] || { x: MBW - 46, y: LY, r: 13 }, cy = 12.5 * sc;
-        const Q = GEO; Q.hx = r.padX; Q.hy = r.padY - cy; Q.dx = pd.x; Q.dy = r.y + pd.y - cy; Q.d1x = Q.dx - 40; Q.d1y = r.y + 17; Q.h1x = Q.hx + 76; Q.h1y = r.y + 54; Q.top = r.y;
+        const Q = GEO; Q.hx = r.padX; Q.hy = r.padY - cy; Q.dx = pd.x; Q.dy = r.y + pd.y - cy; Q.d1x = Q.dx - 40; Q.d1y = r.y + 17; Q.h1x = Q.hx + 52; Q.h1y = r.y + 54; Q.top = r.y; Q.sc = sc; Q.ty = RM.ty; Q.edge = 82.5;
         let H0 = null, spin = false;
         if (managed || rr) { const T = 9 + i * 0.7, tau = managed ? ((clock / T + i * 0.37) % 1) : clamp(+b.rt[i] || 0, 0, 0.999); H0 = pose(tau, schedOf(1), Q, clock, i * 3); spin = true; }
-        const hx = H0 ? H0.x : Q.hx, hy = H0 ? H0.y : Q.hy, dir = H0 ? H0.dir : 1, tilt = H0 ? H0.tilt : 0, air = H0 ? H0.air : 0;
+        const hx = H0 ? H0.x : Q.hx, hy = H0 ? H0.y : Q.hy, dir = H0 ? H0.dir : 1, tilt = H0 ? H0.tilt : 0, bank = H0 ? H0.bank : 0, air = H0 ? H0.air : 0;
         const sp = heliSprite(HELI_COL[i % 10], tier, sc, false, spin, RM.ty, RM.reg, lv, MINISPR), sh = heliShadow(RM.ty, sc, air);
         // ombre au sol (suit l'altitude), lumières de l'aire la nuit
         const gy = hx <= Q.hx + 4 ? r.padY + 6 : hx >= Q.dx - 4 ? r.y + pd.y + 2 : lerp(r.padY + 6, r.y + pd.y + 2, (hx - Q.hx) / (Q.dx - Q.hx));
@@ -7895,7 +9149,7 @@ function miniBase(ctx, x, y, w, h, G, S, k, now, clock) {
         if (NK > 0.1) { for (let q = 0; q < 8; q++) { const a = q / 8 * TAU; glowAt(ctx, '#7dff9a', Q.hx + Math.cos(a) * 22, r.padY + 4 + Math.sin(a) * 5, 3.5, 0.8 * NK); } glowAt(ctx, '#ffd27a', pd.x, r.y + pd.y + 1, 9, 0.5 * NK); }
         if (air && alt < 26 && spin) downwash(ctx, hx, gy - 2, clamp(1 - alt / 26, 0, 1), 1, HT[RM.ty] ? HT[RM.ty].R * sc : 20, clock * 38 + i, clock, i, mbMode(th), P.grass, 4 + alt * 0.5);
         const bob = air ? Math.sin(clock * 3.1 + i) * 0.9 : 0;
-        drawHeli(ctx, sp, hx, hy + bob, dir, tilt, spin, clock, i * 3);
+        drawHeli(ctx, sp, hx, hy + bob, dir, tilt, spin, clock, i * 3, bank);
       }
     }
     rs(ctx);
@@ -7906,7 +9160,7 @@ function miniBase(ctx, x, y, w, h, G, S, k, now, clock) {
   }
   return ok;
 }
-function mbMode(th) { return th === 'city' ? 'sand' : th === 'north' ? 'spray' : th === 'peak' ? 'snow' : th === 'mount' ? (SZN.snow > 0.3 ? 'snow' : 'grass') : 'grass'; }
+function mbMode(th) { return th === 'city' || th === 'canyon' || th === 'aus' ? 'sand' : th === 'north' || th === 'ice' ? 'spray' : th === 'peak' ? 'snow' : th === 'mount' ? (SZN.snow > 0.3 ? 'snow' : 'grass') : 'grass'; }
 
 /* ---------- n°49 : équilibrage des pales (tracking, balourd, vibration 1/rev) ---------- */
 const BLD = { cols: ['#e8453c', '#2f7fd8', '#f2c230'], names: ['Rouge', 'Bleue', 'Jaune'] };
@@ -7982,7 +9236,26 @@ const BLDSPR = new Map();
    est remplacé par un repli conforme au contrat (api-v7.6). Aucun texte dans le décor hors du tableau des départs (codes de 3 lettres,
    inscrit dans labelBoxes). Aucune zone de toucher ajoutée hors de la cabine de l'accueil (pick {kind:'acc'}). */
 let ACCM = 0; // mode v7.6 actif pour la frame
-const AG = { acc: null, rail: null, W: 0 };
+const AG = { acc: null, rail: null, W: 0, lv: null };
+// v7.7 terminal vertical : niveaux qui font grandir le bâtiment (équipements accueil + bâtiments Boutique)
+function termLv(b) {
+  const u = (b && b.bup) || {}, g = id => Math.max(0, Math.floor(+u[id] || 0));
+  const lv = { eq: Math.min(14, Math.floor(Math.max(0, +((b && b.acc) || 0)) / 10)), term: g('term'), tour: g('tour'), light: g('light'), hang: g('hang'), fuel: g('fuel') };
+  lv.key = lv.eq + '.' + lv.term + '.' + lv.tour + '.' + lv.light + '.' + lv.hang + '.' + lv.fuel;
+  return lv;
+}
+const STOPF = new Int8Array(10), STOPAT = new Float64Array(10).fill(-9), GATEAT = new Float64Array(10).fill(-9); // ligne arrêtée / porte d'embarquement ouverte
+function seatedFig(c, pv, x, y, clock, ph, sc) { if (!QLT.pers) return; // assis : léger balancement, tête qui bouge, téléphone parfois
+  const bob = Math.sin(clock * 1.7 + ph * 9) * 0.35 * sc, tilt = Math.sin(clock * 0.6 + ph * 7) * 0.7 * sc;
+  c.fillStyle = pv.p; c.fillRect(x - 1.8 * sc, y - 1.6 * sc, 3.6 * sc, 1.8 * sc); // jambes pliées
+  c.fillStyle = pv.t; rr(c, x - 2 * sc, y - 6.4 * sc + bob, 4 * sc, 5.2 * sc, 1.4 * sc); c.fill();
+  c.strokeStyle = pv.t; c.lineWidth = 1.3 * sc; c.lineCap = 'round'; c.beginPath();
+  c.moveTo(x + 1.6 * sc, y - 5.4 * sc + bob); c.lineTo(x + 3 * sc, y - 2.8 * sc + Math.sin(clock * 2.2 + ph * 5) * 0.4 * sc); c.stroke();
+  if ((ph * 10 | 0) % 3 === 0) { c.fillStyle = '#18202a'; c.fillRect(x + 2.7 * sc, y - 3.6 * sc + bob, 1.1 * sc, 1.7 * sc); c.fillStyle = '#bfe0ee'; c.fillRect(x + 2.9 * sc, y - 3.4 * sc + bob, 0.7 * sc, 1.2 * sc); }
+  c.fillStyle = pv.sk; circ(c, x + tilt, y - 8 * sc + bob, 1.7 * sc); c.fill();
+  c.fillStyle = pv.hr || '#3a2a20'; c.beginPath(); c.arc(x + tilt, y - 8.4 * sc + bob, 1.75 * sc, PI, TAU); c.fill();
+}
+function termGeo(row) { return { x: 2, y: row.y, w: 80, h: RH }; } // étage-porte : colonne du terminal, alignée sur la ligne
 function accOn(G, Lo) { return !!(NOTERM && ((G && typeof G.accInfo === 'function') || (Lo && Lo.sky && Lo.sky.acc))); }
 const okR = r => r && isFinite(r.x) && isFinite(r.y) && r.w > 0 && r.h > 0;
 function accGeo(Lo) {
@@ -7995,7 +9268,7 @@ function waitGeo(row) { const w = row && row.wait; return okR(w) ? w : { x: 20, 
 function destGeo(row, W) { const d = row && row.dest; if (okR(d)) return d; const x = Math.round(W * 0.6); return { x, y: row.y + 4, w: W - x, h: 72 }; }
 function railGeo(Lo) {
   const r = Lo && Lo.rail; let y1 = Lo.head;
-  for (const row of Lo.rows) if (!row.locked) { const w = waitGeo(row); y1 = w.y + w.h; }
+  for (const row of Lo.rows) if (!row.locked) y1 = row.y + RH - 10;
   if (r && isFinite(r.x) && isFinite(r.y0) && isFinite(r.y1) && r.y1 > r.y0) return { x: clamp(+r.x, 6, 14), y0: +r.y0, y1: +r.y1 };
   return { x: 10, y0: Lo.head - 4, y1 };
 }
@@ -8008,72 +9281,168 @@ function wrReset(bk) { for (let k = 0; k < 10; k++) { const w = WR[k]; w.n = 2 +
 const A76 = new Map();
 function a76(key, w, h, fn) { key += '@' + DPR; let o = A76.get(key); if (o) return o; o = mk(w, h); fn(o.c, w, h); A76.set(key, o); if (A76.size > 220) { const k0 = A76.keys().next().value; A76.delete(k0); } return o; }
 const WOODY = th => th === 'mount' || th === 'peak' || th === 'south';
-// rail : tronçon vertical (poutre béton, deux rails, traverses) d'une hauteur de 128 px, raccordé au monde
+// gaine d'ascenseur du terminal : noyau béton, fente vitrée, guides, palier à chaque étage (tronçon de 128 px)
 function railTile(th) {
-  return a76('rail' + th, 20, 128, (c) => {
-    c.fillStyle = 'rgba(30,22,40,.22)'; c.fillRect(16, 0, 3, 128);
-    c.fillStyle = lgrad(c, 2, 0, 17, 0, '#e8e2d6', '#b9b2a6'); c.fillRect(2, 0, 15, 128);
-    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(2.4, 0, 1, 128);
-    c.fillStyle = 'rgba(60,50,40,.18)'; c.fillRect(15.6, 0, 1.4, 128);
-    for (let y = 2; y < 128; y += 8) { c.fillStyle = '#6f6a62'; c.fillRect(4, y, 11, 1.6); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(4, y, 11, 0.4); }
-    for (const x of [5.6, 12.4]) { c.fillStyle = '#4b5056'; c.fillRect(x - 0.9, 0, 1.8, 128); c.fillStyle = '#d6dde2'; c.fillRect(x - 0.6, 0, 0.6, 128); }
-    c.fillStyle = WOODY(th) ? '#c79a2c' : '#e0643f'; c.fillRect(9.4, 0, 0.6, 128); // rail d'alimentation
+  return a76('lift' + th, 20, 128, (c) => {
+    const wd = WOODY(th);
+    c.fillStyle = 'rgba(30,22,40,.22)'; c.fillRect(17, 0, 3, 128);
+    c.fillStyle = lgrad(c, 1, 0, 18, 0, wd ? '#a97c50' : th === 'north' ? '#dfe5e9' : '#f0e7d6', wd ? '#6e4a2c' : th === 'north' ? '#9aa7b1' : '#c3b49c'); c.fillRect(1, 0, 17, 128);
+    c.fillStyle = vgrad(c, 0, 128, ['rgba(38,58,74,.92)', 'rgba(24,38,50,.92)']); c.fillRect(4, 0, 11, 128); // fente vitrée
+    c.fillStyle = 'rgba(170,215,240,.28)'; poly(c, [5, 128, 8, 128, 13, 0, 10, 0]); c.fill();
+    c.fillStyle = '#59636b'; c.fillRect(5.2, 0, 0.8, 128); c.fillRect(12.8, 0, 0.8, 128); // guides
+    c.fillStyle = wd ? '#5a3c22' : '#4b5560'; c.fillRect(1, 0, 17, 2.4); c.fillRect(1, 60, 17, 2); // dalles d'étage
+    c.fillStyle = '#ffd98a'; c.fillRect(8.4, 4.6, 2.2, 1.4); // voyant de palier
   });
 }
-// salle d'attente vitrée surélevée (quai de la navette), escalier vers l'aire ; ox, oy : origine (coin haut gauche de wait)
-function waitBack(th, P, w) {
-  const wd = WOODY(th);
-  return a76('wb' + th + w, w + 4, 92, (c) => {
+// étage-porte d'embarquement du terminal vertical (un par ligne) : intérieur vu à travers la vitre ; ox, oy : coin haut gauche de termGeo vitrée surélevée (quai de la navette), escalier vers l'aire ; ox, oy : origine (coin haut gauche de wait)
+function termMat(th, P) { // matériaux du terminal selon la base (12 thèmes, même géométrie)
+  if (th === 'mount' || th === 'peak' || th === 'south') return { frame: '#5a3c22', slab: ['#8a5a34', '#5a3c22'], wall: ['#e8d2ae', '#c19a68'], wood: 1, snow: th !== 'south' };
+  if (th === 'city') return { frame: '#3d4658', slab: ['#46536a', '#232c3e'], wall: ['#e9e2d2', '#c9bda6'], glass: 1 };
+  if (th === 'north') return { frame: '#7d8a94', slab: ['#5d6870', '#39434c'], wall: ['#eef1f3', '#c2c9cf'], rig: 1 };
+  if (th === 'ice' || th === 'canyon' || th === 'aus') return { frame: '#4a4038', slab: ['#6b5a4c', '#453a30'], wall: ['#efe4d2', '#cbb69a'] };
+  return { frame: '#4b5560', slab: ['#36405a', '#1d2433'], wall: ['#f6ecd8', '#dcc7a4'] };
+}
+function waitBack(th, P, w, lv) {
+  const M = termMat(th, P), e = lv ? lv.eq : 0, tL = lv ? lv.term : 0, trim = tL > 0 ? prestCol(tL) : P.accent;
+  return a76('gateB' + th + '|' + e + '|' + tL, w + 4, RH, (c) => {
     c.translate(2, 0);
-    // piliers et escalier (sous la dalle)
-    c.fillStyle = 'rgba(30,22,40,.18)'; ell(c, w * 0.5, 88, w * 0.48, 3); c.fill();
-    for (const px of [6, w - 10]) { c.fillStyle = lgrad(c, px, 0, px + 5, 0, '#d9d2c4', '#a59d90'); c.fillRect(px, 46, 5, 40); c.fillStyle = 'rgba(40,30,20,.2)'; c.fillRect(px + 4, 46, 1, 40); }
-    const sx = 18, sw = 14; // escalier face à nous
-    c.fillStyle = '#8d877d'; c.fillRect(sx - 1, 46, sw + 2, 40);
-    for (let y = 47; y < 86; y += 3.2) { c.fillStyle = '#e9e3d6'; c.fillRect(sx, y, sw, 2.2); c.fillStyle = 'rgba(40,30,20,.25)'; c.fillRect(sx, y + 2.2, sw, 0.8); }
-    c.strokeStyle = '#59616a'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(sx - 0.5, 40); c.lineTo(sx - 0.5, 86); c.moveTo(sx + sw + 0.5, 40); c.lineTo(sx + sw + 0.5, 86); c.stroke();
-    // dalle du quai
-    c.fillStyle = '#b8b1a4'; c.fillRect(-2, 40, w + 4, 7); c.fillStyle = '#e7e1d5'; c.fillRect(-2, 40, w + 4, 2.4); c.fillStyle = HONEY; c.fillRect(-2, 42.4, 3, 4.6);
-    // intérieur (mur du fond chaud, banquettes)
-    c.fillStyle = vgrad(c, 4, 40, wd ? ['#e2c8a2', '#b88f62'] : ['#efe2c8', '#cdb994', '#b9a27c']); c.fillRect(0, 4, w, 36);
-    c.fillStyle = wd ? 'rgba(90,55,25,.25)' : 'rgba(120,90,50,.18)'; c.fillRect(0, 26, w, 14);
-    if (wd) { c.fillStyle = 'rgba(110,70,30,.18)'; for (let y = 7; y < 40; y += 3.4) c.fillRect(0, y, w, 0.6); }
-    c.fillStyle = 'rgba(40,30,20,.08)'; c.fillRect(0, 4, w, 3);
-    // écran des départs au mur, horloge
-    rr(c, w * 0.5 - 8, 8, 16, 7, 1); c.fillStyle = '#18202a'; c.fill(); c.fillStyle = '#ffb22e'; for (let k = 0; k < 3; k++) c.fillRect(w * 0.5 - 6, 9.6 + k * 1.8, 6 + (k % 2) * 3, 0.9);
-    c.fillStyle = '#3fd27a'; c.fillRect(w * 0.5 + 4.6, 9.6, 1.4, 0.9);
-    circ(c, w - 8, 11, 2.6); c.fillStyle = '#fbfaf6'; c.fill(); c.strokeStyle = '#59616a'; c.lineWidth = 0.6; c.stroke();
-    c.beginPath(); c.moveTo(w - 8, 11); c.lineTo(w - 8, 9.2); c.moveTo(w - 8, 11); c.lineTo(w - 6.8, 11.6); c.stroke();
-    // plantes en pot
-    for (const px of [5, w - 5]) { c.fillStyle = '#8a6a4a'; c.fillRect(px - 2, 34, 4, 5); c.fillStyle = '#4f8a45'; circ(c, px, 31.5, 3.4); c.fill(); c.fillStyle = '#6fae58'; circ(c, px - 1, 30.6, 1.8); c.fill(); }
+    // ombre portée du bâtiment sur l'aire, à droite
+    c.fillStyle = 'rgba(30,22,40,.18)'; c.fillRect(w - 1, 8, 4, RH - 12);
+    // noyau d'ascenseur (gauche) : gaine vitrée continue, porte palière de l'étage
+    c.fillStyle = lgrad(c, 0, 0, 18, 0, M.wall[0], M.wall[1]); c.fillRect(0, 0, 18, RH);
+    c.fillStyle = vgrad(c, 0, RH, ['rgba(38,58,74,.94)', 'rgba(22,36,48,.94)']); c.fillRect(3, 0, 11, RH);
+    c.fillStyle = 'rgba(170,215,240,.25)'; poly(c, [4, RH, 7, RH, 12, 0, 9, 0]); c.fill();
+    c.fillStyle = '#59636b'; c.fillRect(4.4, 0, 0.8, RH); c.fillRect(11.8, 0, 0.8, RH);
+    c.strokeStyle = 'rgba(220,232,240,.55)'; c.lineWidth = 0.6; c.strokeRect(3.4, 18, 10.2, 34); // porte palière
+    c.beginPath(); c.moveTo(8.5, 18); c.lineTo(8.5, 52); c.stroke();
+    c.fillStyle = '#ffd98a'; c.fillRect(7.4, 13.6, 2.2, 1.6);
+    // hall de la porte : mur du fond chaud, sol, plafond à caissons et suspensions
+    c.fillStyle = vgrad(c, 6, 52, M.wood ? ['#e2c8a2', '#b88f62'] : ['#f3e6ca', '#d8bf96', '#c2a87e']); c.fillRect(18, 6, w - 18, 46);
+    if (M.wood) { c.fillStyle = 'rgba(110,70,30,.18)'; for (let y = 9; y < 52; y += 3.4) c.fillRect(18, y, w - 18, 0.6); }
+    if (M.rig) { c.fillStyle = 'rgba(90,105,118,.22)'; for (let x = 20; x < w; x += 4) c.fillRect(x, 6, 0.7, 46); }
+    c.fillStyle = 'rgba(120,90,50,.16)'; c.fillRect(18, 40, w - 18, 12);
+    c.fillStyle = vgrad(c, 48, 52, ['#e8e0d0', '#b8ab94']); c.fillRect(18, 48, w - 18, 4); // sol brillant
+    c.fillStyle = 'rgba(255,214,150,.4)'; c.fillRect(20, 49.4, w - 24, 0.9);
+    for (const lx of [30, 48, 64]) { c.strokeStyle = 'rgba(80,60,40,.5)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(lx, 6); c.lineTo(lx, 10); c.stroke();
+      c.fillStyle = '#ffe2a8'; circ(c, lx, 11.2, 1.5); c.fill(); c.fillStyle = 'rgba(255,214,140,.3)'; circ(c, lx, 11.2, 2.9); c.fill(); }
+    if (e >= 13) { // mezzanine éclairée sous le plafond (étage gagné)
+      c.fillStyle = 'rgba(255,224,170,.75)'; c.fillRect(19, 7, w - 21, 5);
+      c.strokeStyle = M.frame; c.lineWidth = 0.6; c.beginPath(); c.moveTo(19, 12.4); c.lineTo(w - 2, 12.4);
+      for (let x = 21; x < w - 2; x += 4) { c.moveTo(x, 9); c.lineTo(x, 12.4); } c.stroke(); }
+    // écran des départs de la porte, horloge
+    const bw = e >= 7 ? 30 : 20;
+    rr(c, 46 - bw / 2, 15, bw, 9, 1); c.fillStyle = '#141c26'; c.fill();
+    c.fillStyle = '#ffb22e'; for (let k = 0; k < 3; k++) c.fillRect(46 - bw / 2 + 2, 16.8 + k * 2.2, bw * (0.55 - k * 0.1), 1);
+    c.fillStyle = '#3fd27a'; c.fillRect(46 + bw / 2 - 4, 16.8, 2, 1);
+    circ(c, 24, 19, 2.8); c.fillStyle = '#fbfaf6'; c.fill(); c.strokeStyle = M.frame; c.lineWidth = 0.6; c.stroke();
+    c.beginPath(); c.moveTo(24, 19); c.lineTo(24, 17.1); c.moveTo(24, 19); c.lineTo(25.3, 19.7); c.stroke();
+    // comptoir de porte + agent (animé à part), bornes d'enregistrement
+    c.fillStyle = '#6d4f37'; c.fillRect(62, 42, 15, 7); c.fillStyle = '#f6efe3'; c.fillRect(62, 41.2, 15, 1.4);
+    c.fillStyle = trim; c.fillRect(62, 44.6, 15, 1.2);
+    if (e >= 1) for (const kx of [21, 25.5]) { c.fillStyle = '#e9edf0'; rr(c, kx, 40, 3.4, 9, 0.8); c.fill(); c.fillStyle = '#2f6db0'; c.fillRect(kx + 0.7, 41.2, 2, 2.6); }
+    if (e >= 4) { const sx = 20; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { c.fillStyle = ['#e94f37', '#f4c430', '#2bb39a', '#8b5cf6'][(r + k) % 4]; c.fillRect(sx + k * 2.6, 26 + r * 3.4, 1.8, 2); }
+      c.fillStyle = '#8a6a4a'; for (let r = 0; r < 3; r++) c.fillRect(sx - 0.4, 28.2 + r * 3.4, 11, 0.6); } // boutique de la porte
+    if (e >= 8) { c.fillStyle = 'rgba(201,162,74,.9)'; c.fillRect(52, 24, 13, 1.2); c.fillStyle = '#141518'; rr(c, 53, 44, 11, 4, 1); c.fill(); } // salon VIP
+    for (const px of [20, w - 4]) { c.fillStyle = '#8a6a4a'; c.fillRect(px - 2, 44, 4, 5); c.fillStyle = '#4f8a45'; circ(c, px, 41.5, 3.2); c.fill(); c.fillStyle = '#6fae58'; circ(c, px - 1, 40.6, 1.7); c.fill(); }
+    // dalle d'étage (nez de dalle, liseré aux couleurs / prestige, pastilles de niveau)
+    c.fillStyle = vgrad(c, 52, 60, M.slab); c.fillRect(0, 52, w + 2, 8);
+    c.fillStyle = trim; c.fillRect(0, 58.2, w + 2, 1.8);
+    c.fillStyle = 'rgba(255,226,180,.45)'; c.fillRect(0, 52.4, w + 2, 0.7);
+    if (tL > 0) lvlPips(c, 22, 55.6, tL, prestCol(tL));
+    if (e >= 5) { // terrasse sur la dalle : garde-corps et parasol
+      c.strokeStyle = 'rgba(230,238,244,.85)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(20, 47); c.lineTo(58, 47);
+      for (let x = 20; x <= 58; x += 4.6) { c.moveTo(x, 47); c.lineTo(x, 52); } c.stroke();
+      c.fillStyle = P.accent; poly(c, [34, 44, 40, 40.6, 46, 44]); c.fill(); c.fillStyle = '#59636b'; c.fillRect(39.6, 43, 0.8, 9); }
+    // niveau bas : salle d'exploitation / café / bagages, en retrait sous la dalle (équipage devant)
+    c.fillStyle = vgrad(c, 60, 122, M.wood ? ['#c9a67c', '#8a6238'] : ['#e9dcc2', '#bfae8e']); c.fillRect(18, 60, w - 18, 62);
+    c.fillStyle = 'rgba(70,90,105,.28)'; c.fillRect(20, 66, w - 24, 34); // baie vitrée du rez-de-chaussée
+    c.fillStyle = 'rgba(255,214,150,.35)'; c.fillRect(20, 92, w - 24, 8);
+    for (let x = 20; x <= w - 4; x += 12) { c.fillStyle = M.frame; c.fillRect(x - 0.5, 66, 1, 34); }
+    c.fillStyle = M.frame; c.fillRect(20, 82, w - 24, 0.8);
+    // bureaux, écrans d'exploitation, casiers équipage
+    for (const dx of [26, 42]) { c.fillStyle = '#5d6a72'; c.fillRect(dx, 94, 13, 3); c.fillStyle = '#18202a'; c.fillRect(dx + 2, 88, 6, 4.6); c.fillStyle = '#7fd1ff'; c.fillRect(dx + 2.6, 88.6, 4.8, 0.7); c.fillRect(dx + 2.6, 90, 3.4, 0.7); }
+    for (let k = 0; k < 4; k++) { c.fillStyle = ['#3d7fd6', '#c0392b', '#2e7a5a', '#e0a514'][k]; c.fillRect(64 + k * 3.6, 86, 3, 12); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(64.6 + k * 3.6, 88, 1.8, 0.6); }
+    if (e >= 3) { const ax = 20, aw = 22; for (let k = 0; k < 6; k++) { c.fillStyle = k % 2 ? '#fbfaf6' : P.accent; poly(c, [ax + k * aw / 6, 62, ax + (k + 1) * aw / 6, 62, ax + (k + 1) * aw / 6 + 0.6, 65.4, ax + k * aw / 6 + 0.6, 65.4]); c.fill(); } } // café : store
+    if (e >= 6) { c.fillStyle = '#2b2f36'; c.fillRect(24, 114, 40, 3.4); c.fillStyle = 'rgba(255,255,255,.18)'; for (let x = 25; x < 63; x += 4) c.fillRect(x, 114.4, 2, 0.7); } // tapis à bagages
+    if (e >= 11) for (const px of [22, 74]) { c.fillStyle = '#8a6a4a'; c.fillRect(px - 2, 116, 4, 5); c.fillStyle = '#4f8a45'; circ(c, px, 113.5, 3); c.fill(); }
+    // poteaux de la dalle, terrasse équipage, socle
+    for (const px of [18, 48, w - 3]) { c.fillStyle = lgrad(c, px, 0, px + 4, 0, M.wall[0], M.wall[1]); c.fillRect(px, 60, 4, 62); c.fillStyle = 'rgba(40,30,20,.22)'; c.fillRect(px + 3.2, 60, 0.8, 62); }
+    c.strokeStyle = 'rgba(230,238,244,.7)'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(18, 102); c.lineTo(w - 1, 102);
+    for (let x = 20; x < w; x += 6) { c.moveTo(x, 102); c.lineTo(x, 108); } c.stroke(); // garde-corps de la terrasse équipage
+    c.fillStyle = vgrad(c, 120, RH, ['#cfc5b3', '#a69c8a']); c.fillRect(0, 120, w + 2, RH - 120);
+    c.fillStyle = M.rig ? '#e0a800' : trim; c.fillRect(0, 120, w + 2, 1.6);
+    if (M.rig) { c.fillStyle = '#1d2228'; for (let x = 0; x < w; x += 8) c.fillRect(x, 120, 4, 1.6); }
+    // bandeau d'étage en haut (plafond de l'étage inférieur / toit du dernier) + neige éventuelle
+    c.fillStyle = vgrad(c, 0, 6, M.slab); c.fillRect(0, 0, w + 2, 6);
+    c.fillStyle = trim; c.fillRect(0, 4.6, w + 2, 1.4);
+    if (M.snow) { c.fillStyle = '#ffffff'; rr(c, -1, -1.6, w + 4, 3, 1.4); c.fill(); }
+    if (e >= 10) { // verrière : arc vitré sur le hall
+      c.fillStyle = 'rgba(190,225,245,.5)'; poly(c, [22, 6, 34, -3, 62, -3, 74, 6]); c.fill();
+      c.strokeStyle = M.frame; c.lineWidth = 0.6; c.beginPath(); for (let x = 34; x <= 62; x += 7) { c.moveTo(x, -3); c.lineTo(x - (x - 48) * 0.35, 6); } c.stroke(); }
+    sunWash(c, 0, 0, w + 2, RH, 0.1);
   });
 }
-function waitFront(th, P, w) {
-  const wd = WOODY(th);
-  return a76('wf' + th + w, w + 6, 44, (c) => {
+function waitFront(th, P, w, lv) {
+  const M = termMat(th, P), e = lv ? lv.eq : 0, tL = lv ? lv.term : 0, lL = lv ? lv.light : 0, trim = tL > 0 ? prestCol(tL) : P.accent;
+  const i = lv ? lv.i : 0, code = lv && lv.code ? lv.code : '';
+  return a76('gateF' + th + '|' + e + '|' + tL + '|' + lL + '|' + i + code, w + 30, RH, (c) => {
     c.translate(3, 0);
-    // banquettes (devant les voyageurs assis)
-    for (const bx of [10, w - 30]) { c.fillStyle = wd ? '#7a5634' : '#3f5f7a'; rr(c, bx, 33, 20, 3.4, 1); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(bx + 1, 33.4, 18, 0.7); c.fillStyle = '#59616a'; c.fillRect(bx + 2, 36.4, 1, 3.6); c.fillRect(bx + 17, 36.4, 1, 3.6); }
-    // vitrage (reflets du ciel), montants
-    c.fillStyle = 'rgba(170,215,240,.16)'; c.fillRect(0, 4, w, 36);
-    c.fillStyle = 'rgba(255,255,255,.22)'; for (let k = 0; k < 4; k++) { const x0 = k * 16 + 2; poly(c, [x0, 40, x0 + 5, 40, x0 + 15, 4, x0 + 10, 4]); c.fill(); }
-    c.fillStyle = wd ? '#5a3c22' : '#4b5560';
-    for (let x = 0; x <= w; x += w / 5) c.fillRect(Math.min(w - 1.2, x - 0.6), 4, 1.2, 36);
-    c.fillRect(0, 22, w, 0.8); c.fillRect(0, 38.6, w, 1.4);
-    // porte coulissante côté quai (gauche)
-    c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0.6, 12, 1, 26);
-    // toit débordant, bandeau couleur de la base
-    rr(c, -3, 0, w + 6, 5, 1.2); c.fillStyle = vgrad(c, 0, 5, wd ? ['#4a3324', '#2b1d14'] : ['#36405a', INK]); c.fill();
-    c.fillStyle = P.accent; c.fillRect(-3, 3.6, w + 6, 1.4); c.fillStyle = 'rgba(255,226,180,.45)'; c.fillRect(-2.6, 0.5, w + 5, 0.7);
-    c.fillStyle = vgrad(c, 5, 9, [SHC + '.25)', SHC + '0)']); c.fillRect(0, 5, w, 4);
+    // banquettes devant les voyageurs assis
+    for (const bx of [24, 52]) { c.fillStyle = M.wood ? '#7a5634' : '#3f5f7a'; rr(c, bx, 45, 20, 3.6, 1); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(bx + 1, 45.4, 18, 0.7);
+      c.fillStyle = '#59616a'; c.fillRect(bx + 2, 48.6, 1, 3.4); c.fillRect(bx + 17, 48.6, 1, 3.4); }
+    // mur-rideau du hall : reflets, montants, traverse
+    c.fillStyle = 'rgba(170,215,240,.15)'; c.fillRect(18, 6, w - 18, 46);
+    c.fillStyle = 'rgba(255,255,255,.22)'; for (let k = 0; k < 4; k++) { const x0 = 20 + k * 16; poly(c, [x0, 52, x0 + 5, 52, x0 + 15, 6, x0 + 10, 6]); c.fill(); }
+    c.fillStyle = vgrad(c, 6, 15, ['rgba(190,225,250,.36)', 'rgba(190,225,250,0)']); c.fillRect(18, 6, w - 18, 9);
+    c.fillStyle = M.frame;
+    for (let x = 18; x <= w; x += (w - 18) / 5) c.fillRect(Math.min(w - 1.2, x - 0.6), 6, 1.2, 46);
+    c.fillRect(18, 28, w - 18, 0.8); c.fillRect(18, 50.6, w - 18, 1.4);
+    // plaque de porte : numéro + code destination (lisible depuis l'aire)
+    rr(c, w - 21, 7, 20, 11, 1.6); c.fillStyle = e >= 12 ? '#12283e' : 'rgba(14,24,36,.92)'; c.fill();
+    c.strokeStyle = trim; c.lineWidth = 0.8; c.stroke();
+    c.fillStyle = '#ffffff'; c.font = '800 8px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('P' + (i + 1), w - 11, 12.6);
+    if (code) { c.fillStyle = '#ffb22e'; c.font = '700 4.6px ' + FONT; c.fillText(code, w - 11, 16.4); }
+    // porte d'embarquement (vantaux vitrés, ouverts à part quand ça embarque)
+    c.fillStyle = 'rgba(40,60,75,.3)'; c.fillRect(w - 13, 20, 12, 32);
+    c.strokeStyle = M.frame; c.lineWidth = 1; c.strokeRect(w - 13, 20, 12, 32);
+    c.beginPath(); c.moveTo(w - 7, 20); c.lineTo(w - 7, 52); c.stroke();
+    c.fillStyle = '#d9dde0'; c.fillRect(w - 8.4, 33, 0.7, 3); c.fillRect(w - 6.3, 33, 0.7, 3);
+    // auvent de porte (grandit avec le terminal) + enseigne verticale éclairée
+    const can = 10 + Math.min(10, prestStep(Math.max(1, tL)) + (e >= 12 ? 4 : 0));
+    c.fillStyle = vgrad(c, 16, 20, M.slab); poly(c, [w - 15, 19.4, w + can, 17.4, w + can, 20, w - 15, 21.4]); c.fill();
+    c.fillStyle = trim; c.fillRect(w - 15, 20.6, can + 15, 1);
+    if (e >= 12) { rr(c, w + 1, 22, 5.4, 30, 1.4); c.fillStyle = '#12283e'; c.fill(); c.strokeStyle = trim; c.lineWidth = 0.7; c.stroke();
+      c.fillStyle = '#ffd98a'; c.font = '800 4.4px ' + FONT; c.textAlign = 'center';
+      const word = 'TERMINAL'; for (let k = 0; k < word.length; k++) c.fillText(word[k], w + 3.7, 26 + k * 3.3); }
+    // passerelle couverte : de la porte jusqu'au pied de l'aire (marche des passagers)
+    const ax = w - 4, ay = 50, bx = w + 22, by = 88;
+    c.fillStyle = 'rgba(30,22,40,.2)'; poly(c, [ax + 2, ay + 5, bx + 2, by + 5, bx + 2, by + 8, ax + 2, ay + 8]); c.fill();
+    c.fillStyle = 'rgba(170,215,240,.34)'; poly(c, [ax, ay - 13, bx, by - 13, bx, by, ax, ay]); c.fill(); // flanc vitré
+    c.fillStyle = 'rgba(255,255,255,.3)'; poly(c, [ax + 4, ay - 2, ax + 8, ay - 2, bx - 4, by - 13, bx - 8, by - 13]); c.fill();
+    c.strokeStyle = M.frame; c.lineWidth = 0.9; c.beginPath();
+    for (let k = 0; k <= 4; k++) { const u = k / 4, x = ax + (bx - ax) * u, y = ay + (by - ay) * u; c.moveTo(x, y - 13); c.lineTo(x, y); } c.stroke();
+    c.fillStyle = vgrad(c, ay - 16, by - 10, M.slab); poly(c, [ax - 2, ay - 13, bx + 3, by - 13, bx + 3, by - 10.4, ax - 2, ay - 10.4]); c.fill(); // toit
+    c.fillStyle = trim; poly(c, [ax - 2, ay - 10.8, bx + 3, by - 10.8, bx + 3, by - 9.6, ax - 2, ay - 9.6]); c.fill();
+    c.fillStyle = '#8d979e'; poly(c, [ax - 1, ay, bx + 2, by, bx + 2, by + 2.4, ax - 1, ay + 2.4]); c.fill(); // tablier
+    c.fillStyle = '#59636b'; c.fillRect(bx - 4, by + 2, 2.4, 14); c.fillRect(bx - 6, by + 15, 6.4, 1.6); // appui
+    // feux de guidage le long de la passerelle (balisage / éclairage gagné)
+    const nL = 2 + Math.min(5, prestStep(Math.max(1, lL)) + (lL > 0 ? 1 : 0));
+    for (let k = 0; k < nL; k++) { const u = (k + 0.5) / nL, x = ax + (bx - ax) * u, y = ay + (by - ay) * u;
+      c.fillStyle = 'rgba(90,150,255,.4)'; circ(c, x, y + 3.4, 1.7); c.fill(); c.fillStyle = '#cfe0ff'; circ(c, x, y + 3.4, 0.8); c.fill(); }
+    if (lL > 0) { // mât d'éclairage d'aire au pied de la passerelle, pastilles de niveau
+      c.fillStyle = '#4a545c'; c.fillRect(bx + 5, by - 26, 1.4, 42);
+      c.fillStyle = '#2b3238'; rr(c, bx + 1.6, by - 29, 8, 3.4, 1); c.fill();
+      c.fillStyle = '#fff1c2'; for (let k = 0; k < 3; k++) c.fillRect(bx + 2.6 + k * 2.4, by - 28.2, 1.6, 1.8);
+      lvlPips(c, bx - 2, by + 19, lL, prestCol(lL)); }
   });
 }
 // ---------- accueil passagers (bas du ciel, à gauche) ----------
 const EQX = ['bornes', 'salon', 'cafe', 'boutique', 'terrasse', 'tapis', 'ecran', 'vip', 'aireVip', 'hall'];
-function accSprite(th, P, A, eqN) {
-  const e = Math.min(eqN, 14), bt = A.btn;
-  return a76('acc' + th + '|' + e + '|' + A.x + ',' + A.y + ',' + bt.x + ',' + bt.y, 132, 64, (c) => {
-    c.translate(-(A.x - 6), -(A.y - 6)); // coordonnées monde dans le calque
+function accSprite(th, P, A, eqN, lv) {
+  const e = Math.min(eqN, 14), bt = A.btn, tL = lv ? lv.term : 0, twL = lv ? lv.tour : 0, trim = tL > 0 ? prestCol(tL) : P.accent;
+  const o = a76('acc' + th + '|' + e + '|' + tL + '|' + twL + '|' + A.x + ',' + A.y + ',' + bt.x + ',' + bt.y, 132, 118, (c) => {
+    c.translate(-(A.x - 6), -(A.y - 60)); // coordonnées monde dans le calque (place pour la tour de contrôle)
     const X = A.x, Y = A.y, fl = Y + A.h, hx0 = X + 18, hx1 = Math.min(bt.x - 4, X + 60), tall = e >= 10 ? 3 : 0, rf = Y + 8 - tall;
     const wd = WOODY(th);
     // terrasse dallée (bord du belvédère) et muret
@@ -8081,27 +9450,36 @@ function accSprite(th, P, A, eqN) {
     c.fillStyle = vgrad(c, fl - 7, fl, ['#ece4d4', '#cfc5b3']); c.fillRect(X - 6, fl - 7, bt.x + bt.w - X + 10, 7);
     c.fillStyle = 'rgba(90,70,50,.18)'; for (let x = X - 4; x < bt.x + bt.w + 4; x += 7) c.fillRect(x, fl - 7, 0.5, 7);
     c.fillStyle = '#a69c8a'; c.fillRect(X - 6, fl - 1.4, bt.x + bt.w - X + 10, 1.4);
-    // quai de la navette sous auvent courbe (à gauche)
-    c.fillStyle = '#b8b1a4'; c.fillRect(X - 6, fl - 9, 24, 3);
-    c.strokeStyle = '#59616a'; c.lineWidth = 1; c.beginPath(); c.moveTo(X - 4, fl - 8); c.lineTo(X - 4, Y + 24); c.moveTo(X + 16, fl - 8); c.lineTo(X + 16, Y + 22); c.stroke();
-    c.beginPath(); c.moveTo(X - 7, Y + 25); c.quadraticCurveTo(X + 5, Y + 15, X + 19, Y + 22); c.lineTo(X + 19, Y + 24.4); c.quadraticCurveTo(X + 5, Y + 17.6, X - 7, Y + 27.4); c.closePath();
-    c.fillStyle = 'rgba(200,232,248,.75)'; c.fill(); c.strokeStyle = '#4b5560'; c.lineWidth = 0.7; c.stroke();
-    c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(X - 3, Y + 20.5, 9, 0.6);
+    // noyau du terminal (gauche) : gaine d'ascenseur vitrée qui descend vers les étages-portes
+    c.fillStyle = lgrad(c, X - 1, 0, X + 17, 0, wd ? '#a97c50' : '#f0e7d6', wd ? '#6e4a2c' : '#c3b49c'); c.fillRect(X - 1, Y + 14, 18, fl - Y - 14);
+    c.fillStyle = vgrad(c, Y + 14, fl, ['rgba(38,58,74,.94)', 'rgba(22,36,48,.94)']); c.fillRect(X + 2, Y + 14, 11, fl - Y - 14);
+    c.fillStyle = 'rgba(170,215,240,.25)'; poly(c, [X + 3, fl, X + 6, fl, X + 11, Y + 14, X + 8, Y + 14]); c.fill();
+    c.fillStyle = '#59636b'; c.fillRect(X + 3.4, Y + 14, 0.8, fl - Y - 14); c.fillRect(X + 10.8, Y + 14, 0.8, fl - Y - 14);
+    c.strokeStyle = 'rgba(220,232,240,.55)'; c.lineWidth = 0.6; c.strokeRect(X + 2.4, fl - 34, 10.2, 27);
+    c.beginPath(); c.moveTo(X + 7.5, fl - 34); c.lineTo(X + 7.5, fl - 7); c.stroke();
+    c.fillStyle = '#ffd98a'; c.fillRect(X + 6.4, fl - 38.4, 2.2, 1.6);
+    c.fillStyle = trim; c.fillRect(X - 1, Y + 14, 18, 1.8);
     // hall vitré
     longShadow(c, hx0, fl - 7, hx1 - hx0, fl - 7 - rf, 0.22, 0.6);
     c.fillStyle = vgrad(c, rf, fl - 7, wd ? ['#f0dcc0', '#c9a67c'] : ['#fff3de', '#e7d4b4']); c.fillRect(hx0, rf + 3, hx1 - hx0, fl - 7 - rf - 3);
+    // fond du hall : panneaux du mur arrière, suspensions chaudes, sol brillant (lus à travers la vitre)
+    c.fillStyle = wd ? 'rgba(110,70,30,.16)' : 'rgba(140,110,70,.14)'; for (let x = hx0 + 5; x < hx1 - 2; x += 5) c.fillRect(x, rf + 3, 0.6, fl - 7 - rf - 3);
+    c.fillStyle = 'rgba(255,214,150,.35)'; c.fillRect(hx0, fl - 10, hx1 - hx0, 3);
+    for (const lx of [hx0 + 5, hx1 - 5]) { c.strokeStyle = 'rgba(80,60,40,.55)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(lx, rf + 3); c.lineTo(lx, rf + 7); c.stroke();
+      c.fillStyle = '#ffe2a8'; circ(c, lx, rf + 8.2, 1.5); c.fill(); c.fillStyle = 'rgba(255,214,140,.3)'; circ(c, lx, rf + 8.2, 2.8); c.fill(); }
     // intérieur : comptoir et agente, voyageurs, équipements
     const iy = fl - 7;
     c.fillStyle = '#6d4f37'; c.fillRect(hx0 + 2, iy - 7, 12, 5); c.fillStyle = '#f6efe3'; c.fillRect(hx0 + 2, iy - 7.6, 12, 1.2); // comptoir
-    c.fillStyle = '#22324f'; c.fillRect(hx0 + 6, iy - 12, 4, 5); c.fillStyle = SKN[2]; circ(c, hx0 + 8, iy - 13.4, 1.8); c.fill(); c.fillStyle = '#e0643f'; c.fillRect(hx0 + 6.4, iy - 11.4, 3.2, 0.8); // agente au foulard
-    for (let k = 0; k < 3; k++) { const px = hx0 + 18 + k * 7; c.fillStyle = ['#3d7fd6', '#c0392b', '#2e7a5a'][k]; c.fillRect(px - 1.6, iy - 8, 3.2, 6); c.fillStyle = SKN[(k * 2 + 1) % 6]; circ(c, px, iy - 9.3, 1.5); c.fill(); c.fillStyle = '#25282d'; c.fillRect(px + 1.8, iy - 4, 2, 3); }
+    // agente et voyageurs du hall : dessinés animés dans accDraw (aucun figurant figé)
     if (e >= 2) { for (let k = 0; k < 2; k++) { c.fillStyle = '#5a7a96'; rr(c, hx0 + 3 + k * 6, iy - 3.4, 5, 3, 1); c.fill(); } } // salon climatisé : fauteuils
     if (e >= 4) { const sx = hx1 - 13; for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { c.fillStyle = ['#e94f37', '#f4c430', '#2bb39a', '#8b5cf6'][(r + k) % 4]; c.fillRect(sx + k * 2.6, rf + 16 + r * 3.4, 1.8, 2); } c.fillStyle = "#8a6a4a"; for (let r = 0; r < 3; r++) c.fillRect(sx - 0.4, rf + 18.2 + r * 3.4, 11, 0.6); } // boutique
     if (e >= 6) { c.fillStyle = '#2b2f36'; c.fillRect(hx0 + 15, iy - 2.2, hx1 - hx0 - 17, 2.2); } // tapis à bagages (valises animées à part)
     if (e >= 8) { c.fillStyle = 'rgba(201,162,74,.85)'; c.fillRect(hx1 - 13, iy - 13, 11, 1.2); c.fillStyle = '#141518'; rr(c, hx1 - 12, iy - 4, 9, 3.4, 1); c.fill(); } // salon VIP
     // vitrage et montants
     c.fillStyle = 'rgba(160,210,240,.2)'; c.fillRect(hx0, rf + 3, hx1 - hx0, iy - rf - 3);
-    c.fillStyle = 'rgba(255,255,255,.28)'; for (let x0 = hx0 + 2; x0 < hx1; x0 += 14) { poly(c, [x0, iy, x0 + 4, iy, x0 + 12, rf + 3, x0 + 8, rf + 3]); c.fill(); }
+    c.fillStyle = vgrad(c, rf + 3, rf + 12, ['rgba(190,225,250,.4)', 'rgba(190,225,250,0)']); c.fillRect(hx0, rf + 3, hx1 - hx0, 9); // reflet du ciel en haut des baies
+    c.fillStyle = 'rgba(255,255,255,.3)'; for (let x0 = hx0 + 2; x0 < hx1; x0 += 14) { poly(c, [x0, iy, x0 + 4, iy, x0 + 12, rf + 3, x0 + 8, rf + 3]); c.fill(); }
+    c.fillStyle = 'rgba(255,244,214,.5)'; poly(c, [hx0 + 7, iy, hx0 + 9, iy, hx0 + 15, rf + 3, hx0 + 13.4, rf + 3]); c.fill(); // éclat du soleil sur une baie
     c.fillStyle = wd ? '#5a3c22' : '#4b5560';
     for (let x = hx0; x <= hx1 + 0.1; x += (hx1 - hx0) / 4) c.fillRect(Math.min(hx1 - 1, x - 0.5), rf + 3, 1, iy - rf - 3);
     c.fillRect(hx0, iy - 1, hx1 - hx0, 1); c.fillRect(hx0, rf + 13, hx1 - hx0, 0.8);
@@ -8110,10 +9488,18 @@ function accSprite(th, P, A, eqN) {
     c.strokeStyle = '#4b5560'; c.lineWidth = 0.7; c.strokeRect(dx - 4.5, iy - 12, 9, 12); c.beginPath(); c.moveTo(dx, iy - 12); c.lineTo(dx, iy); c.stroke();
     c.fillStyle = '#d9dde0'; c.fillRect(dx - 1.6, iy - 6.6, 0.6, 2.4); c.fillRect(dx + 1, iy - 6.6, 0.6, 2.4);
     c.fillStyle = 'rgba(30,22,40,.25)'; c.fillRect(dx - 7, iy - 13, 14, 2.4);
-    c.fillStyle = P.accent; poly(c, [dx - 8, iy - 15.4, dx + 8, iy - 15.4, dx + 7, iy - 13, dx - 7, iy - 13]); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(dx - 7.6, iy - 15.2, 15.2, 0.5);
+    const canW = 8 + Math.min(9, prestStep(Math.max(1, tL)) * 0.8 + (e >= 12 ? 3 : 0));
+    c.fillStyle = trim; poly(c, [dx - canW, iy - 15.4, dx + canW, iy - 15.4, dx + canW - 1, iy - 13, dx - canW + 1, iy - 13]); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(dx - canW + 0.4, iy - 15.2, canW * 2 - 0.8, 0.5);
     // toit plat débordant, bandeau couleur de la base, pictogramme hélicoptère
     rr(c, hx0 - 3, rf, hx1 - hx0 + 6, 4, 1); c.fillStyle = vgrad(c, rf, rf + 4, wd ? ['#4a3324', '#2b1d14'] : ['#36405a', INK]); c.fill();
-    c.fillStyle = P.accent; c.fillRect(hx0 - 3, rf + 2.6, hx1 - hx0 + 6, 1.4); c.fillStyle = 'rgba(255,226,180,.45)'; c.fillRect(hx0 - 2.6, rf + 0.4, hx1 - hx0 + 5, 0.6);
+    c.fillStyle = trim; c.fillRect(hx0 - 3, rf + 2.6, hx1 - hx0 + 6, 1.4); c.fillStyle = 'rgba(255,226,180,.45)'; c.fillRect(hx0 - 2.6, rf + 0.4, hx1 - hx0 + 5, 0.6);
+    // enseigne TERMINAL sur le toit du hall (plus grande et éclairée avec les améliorations)
+    { const sg = e >= 12 || tL >= 5 ? 1.25 : 1, sw = 34 * sg;
+      rr(c, (hx0 + hx1) / 2 - sw / 2, rf - 6.4 * sg, sw, 6 * sg, 1.4); c.fillStyle = '#12283e'; c.fill();
+      c.strokeStyle = trim; c.lineWidth = 0.8; c.stroke();
+      c.fillStyle = e >= 12 ? '#ffe9b0' : '#ffffff'; c.font = '800 ' + (4.6 * sg) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('TERMINAL', (hx0 + hx1) / 2, rf - 3.3 * sg);
+      if (tL > 0) lvlPips(c, hx0 - 1, rf + 6.6, tL, prestCol(tL)); }
     c.fillStyle = vgrad(c, rf + 4, rf + 8, [SHC + '.3)', SHC + '0)']); c.fillRect(hx0, rf + 4, hx1 - hx0, 4);
     // tableau des départs (cadre ; lignes allumées à part)
     const big = e >= 7, bw = big ? hx1 - hx0 - 4 : 26, bx = Math.round((hx0 + hx1) / 2 - bw / 2), by = rf + 5.4, bh = big ? 9 : 7.4;
@@ -8127,10 +9513,25 @@ function accSprite(th, P, A, eqN) {
     if (e >= 9) { c.fillStyle = '#b3202a'; c.fillRect(dx - 3, iy, 6, fl - iy - 1.4); c.fillStyle = '#c9a24a'; for (const px of [dx - 5, dx + 5]) { c.fillRect(px - 0.4, iy - 4, 0.8, 4); circ(c, px, iy - 4.4, 0.8); c.fill(); } } // aire VIP : tapis rouge
     if (e >= 10) { c.fillStyle = 'rgba(190,225,245,.8)'; poly(c, [hx0 + 6, rf, hx0 + 12, rf - 5, hx1 - 12, rf - 5, hx1 - 6, rf]); c.fill(); c.strokeStyle = '#4b5560'; c.lineWidth = 0.6; c.stroke(); c.beginPath(); for (let x = hx0 + 12; x <= hx1 - 12; x += 4) { c.moveTo(x, rf - 5); c.lineTo(x - (x - (hx0 + hx1) / 2) * 0.1, rf); } c.stroke(); } // hall vitré agrandi : verrière
     if (e >= 11) for (const px of [X - 2, hx1 + 2]) { c.fillStyle = '#8a6a4a'; c.fillRect(px - 2, fl - 12, 4, 5); c.fillStyle = '#4f8a45'; circ(c, px, fl - 14, 3); c.fill(); } // jardinières
+    // tour de contrôle sur le noyau du terminal : fût, vigie vitrée, radar, antenne (plus haute avec le niveau Tour)
+    { const tw = prestStep(Math.max(1, twL)), th2 = 26 + (twL > 0 ? tw * 3.2 : 0) + Math.min(8, e * 0.5), vx = X + 8, vy = Y + 14, top = vy - th2;
+      c.fillStyle = lgrad(c, vx - 5, 0, vx + 5, 0, wd ? '#c9a67c' : '#f4eedd', wd ? '#8a6238' : '#b7ab93');
+      poly(c, [vx - 5.4, vy, vx + 5.4, vy, vx + 3.6, top + 9, vx - 3.6, top + 9]); c.fill();
+      c.fillStyle = 'rgba(40,60,80,.55)'; for (let yy = top + 13; yy < vy - 3; yy += 6) c.fillRect(vx - 1, yy, 2, 3);
+      c.fillStyle = trim; c.fillRect(vx - 4.4, top + 8.2, 8.8, 1.2);
+      poly(c, [vx - 7.4, top + 9, vx + 7.4, top + 9, vx + 5.8, top, vx - 5.8, top]); // vigie trapézoïdale
+      c.fillStyle = vgrad(c, top, top + 9, ['#bfe0ee', '#5d87a0', '#2c4a5e']); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.5)'; poly(c, [vx - 5, top + 0.6, vx - 3, top + 0.6, vx - 4.4, top + 8.6, vx - 6.2, top + 8.6]); c.fill();
+      c.fillStyle = wd ? '#5a3c22' : '#3d4652'; for (const mx of [-5.8, -2, 2, 5.8]) c.fillRect(vx + mx - 0.4, top, 0.8, 9);
+      rr(c, vx - 8.2, top - 2.6, 16.4, 2.8, 1); c.fillStyle = vgrad(c, top - 2.6, top + 0.2, wd ? ['#4a3324', '#2b1d14'] : ['#36405a', INK]); c.fill();
+      c.fillStyle = twL > 0 ? prestCol(twL) : P.accent; c.fillRect(vx - 8.2, top - 0.6, 16.4, 1);
+      c.strokeStyle = '#59616a'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(vx + 4.6, top - 2.6); c.lineTo(vx + 4.6, top - 8); c.moveTo(vx + 2.6, top - 6.2); c.lineTo(vx + 6.6, top - 6.2); c.stroke(); // antenne
+      if (twL > 0) lvlPips(c, vx - 7, vy - 2.6, twL, prestCol(twL)); }
     // cabine « Niv. » de l'accueil (corps ; enseigne et plaque dessinées par l'interface)
     kioskBody(c, bt.x, bt.y, bt.w, bt.h, P.accent, th);
-    sunWash(c, X - 6, Y - 6, 132, 64, 0.16);
+    sunWash(c, X - 6, Y - 44, 132, 102, 0.12);
   });
+  o.ox = -6; o.oy = -60; return o;
 }
 // codes de 3 lettres des lignes ouvertes (tableau des départs)
 const LCC = new Map();
@@ -8150,7 +9551,15 @@ function accBoard(th, A, eqN, codes) {
 function accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1) {
   const A = AG.acc; if (!A || A.y + A.h + 8 < y0) return;
   const eqN = accEq(G, S, b);
-  const o = tintOf(accSprite(th, P, A, eqN)); c.drawImage(o.cv, A.x - 6, A.y - 6, o.w, o.h);
+  const o = tintOf(accSprite(th, P, A, eqN, AG.lv)); c.drawImage(o.cv, A.x + (o.ox || -6), A.y + (o.oy || -14), o.w, o.h);
+  vipDeckDraw(c, th, P, A, clock); // C2 : hélisurface VIP sur le toit (prolongement de l'accueil)
+  { const br = S && S.co && S.co.brand && S.co.brand.set ? S.co.brand : null; // tranche D : enseigne de la compagnie
+    if (br) { const sx = A.x + 21, sy2 = A.y + 1, sw = Math.max(34, A.btn.x - sx - 3);
+      rr(c, sx, sy2, sw, 11, 2); c.fillStyle = 'rgba(10,24,40,.94)'; c.fill();
+      c.fillStyle = br.c1; c.fillRect(sx, sy2, sw, 2); c.fillStyle = br.c2; c.fillRect(sx, sy2 + 9, sw, 2);
+      brandLogo(c, br.logo, sx + 6, sy2 + 5.5, 4, br.c1, br.c2);
+      c.fillStyle = '#f8f6f0'; c.font = '800 6.5px ' + FONT; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText((br.name || 'Compagnie').toUpperCase(), sx + 12, sy2 + 5.8, sw - 14); } }
   const e = Math.min(eqN, 14), hx0 = A.x + 18, hx1 = Math.min(A.btn.x - 4, A.x + 60), tall = e >= 10 ? 3 : 0, rf = A.y + 8 - tall, iy = A.y + A.h - 7, dxr = Math.round((hx0 + hx1) / 2) - 1;
   // tableau des départs : codes des lignes ouvertes qui défilent, voyant vert qui clignote
   { const codes = []; const base = G.BASES[b.k]; for (const r of Lo.rows) if (!r.locked) codes.push(lineCode(base.routes[r.i]));
@@ -8163,10 +9572,27 @@ function accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1) {
     for (let k = 1; k <= 4; k++) c.lineTo(mx + 0.4 + k * 2.2, top + 0.4 + Math.sin(wv - k) * 0.6 * k / 4);
     for (let k = 4; k >= 0; k--) c.lineTo(mx + 0.4 + k * 2.2, top + 4.6 + Math.sin(wv - k) * 0.6 * k / 4); c.closePath(); c.fill();
     c.fillStyle = '#ffffff'; c.fillRect(mx + 3.2, top + 2, 2.6, 0.8); }
+  // tour de contrôle : contrôleur assis qui travaille (tête/bras animés), radar tournant, voyant rouge
+  { const twL = AG.lv ? AG.lv.tour : 0, th2 = 26 + (twL > 0 ? prestStep(twL) * 3.2 : 0) + Math.min(8, e * 0.5), vx = A.x + 8, top = A.y + 14 - th2;
+    const bob = Math.sin(clock * 1.9) * 0.3;
+    c.fillStyle = '#22324f'; rr(c, vx - 2, top + 5.4 + bob, 4, 3.6, 1); c.fill();
+    c.fillStyle = SKN[3]; circ(c, vx + Math.sin(clock * 0.7) * 0.8, top + 4 + bob, 1.6); c.fill();
+    c.fillStyle = '#1d2228'; c.beginPath(); c.arc(vx + Math.sin(clock * 0.7) * 0.8, top + 3.7 + bob, 1.65, PI, TAU); c.fill();
+    c.strokeStyle = '#22324f'; c.lineWidth = 1.1; c.lineCap = 'round'; c.beginPath(); c.moveTo(vx + 1.6, top + 6 + bob);
+    c.lineTo(vx + 3.6, top + 7.6 + Math.sin(clock * 3.1) * 0.7); c.stroke(); // bras sur la console / radio
+    if (twL > 0) { const ra = clock * 1.8; c.strokeStyle = '#e9edf0'; c.lineWidth = 1.4; c.beginPath();
+      c.moveTo(vx - 3.4 - Math.cos(ra) * 3.4, top - 3.6 - Math.sin(ra) * 0.9); c.lineTo(vx - 3.4 + Math.cos(ra) * 3.4, top - 3.6 + Math.sin(ra) * 0.9); c.stroke();
+      c.fillStyle = '#59636b'; c.fillRect(vx - 3.9, top - 3.4, 1, 1.4); } // radar
+    if ((clock * 0.9) % 1 < 0.55) { c.fillStyle = 'rgba(255,70,60,.35)'; circ(c, vx + 4.6, top - 8.4, 3); c.fill(); c.fillStyle = '#ff4d4d'; circ(c, vx + 4.6, top - 8.4, 1.3); c.fill(); } }
+  // hall : agente au comptoir (geste de travail), voyageurs qui traversent, voyageur assis
+  drawFig(c, STAFF.marsh2, 'marsh', (clock * 0.55) % 1, 8, hx0 + 8, iy - 0.6, PH, 1, 0.66);
+  for (let k = 0; k < (W < 360 ? 2 : 3); k++) { const u = (clock * 0.045 + k * 0.47) % 1, dir = k % 2 ? -1 : 1, xx = dir > 0 ? lerp(hx0 + 16, hx1 - 4, u) : lerp(hx1 - 4, hx0 + 16, u);
+    drawFig(c, paxOf((k * 11 + 4) % PAX.length), 'walk', (clock * 1.5 + k * 0.4) % 1, 8, xx, iy - 0.4, PH, dir, 0.68); }
+  seatedFig(c, paxOf(7), hx0 + 6.5, iy - 2.6, clock, 0.31, 0.72);
   // tapis à bagages : valises qui défilent
   if (e >= 6) { const bx0 = hx0 + 15, bx1 = hx1 - 2; for (let k = 0; k < 3; k++) { const xx = bx0 + (((clock * 6 + k * 9) % (bx1 - bx0)) + (bx1 - bx0)) % (bx1 - bx0); c.fillStyle = ['#c0392b', '#1d8585', '#e9b949'][k]; c.fillRect(xx, iy - 4, 2.6, 2); } }
   // terrasse panoramique : deux silhouettes accoudées
-  if (e >= 5) { const tx = hx0 + 6; for (let k = 0; k < 2; k++) { c.fillStyle = ['#2f6db0', '#de6656'][k]; c.fillRect(tx + k * 5 - 1.2, rf - 5.4, 2.4, 4); c.fillStyle = SKN[k * 3]; circ(c, tx + k * 5, rf - 6.4, 1.2); c.fill(); } }
+  if (e >= 5) { const tx = hx0 + 6; for (let k = 0; k < 2; k++) drawFig(c, paxOf((k * 13 + 2) % PAX.length), k ? 'idle' : 'marsh', (clock * (k ? 0.8 : 0.65) + k * 0.37) % 1, 8, tx + k * 6, rf - 0.2, PH, 1, 0.52); } // C2 : une silhouette fait signe depuis la terrasse
   // voyageurs qui arrivent : taxi qui dépose (de la gauche, il repart en marche arrière), voyageurs à pied avec valise
   const fl = A.y + A.h - 3, per = 9;
   { const ph = (clock + 3) % per, n = Math.floor((clock + 3) / per), xs = A.x + 6;
@@ -8213,51 +9639,68 @@ function accUI(c, G, S, b, o, clock) {
   kioskLights(c, A.btn, false, clock);
   upBtn(c, A.btn, bi, clock, 11, +I.eqN || Math.floor(L / 10));
 }
-// ---------- salles d'attente, rail, navette ----------
-const WSPOT = [[12, 35], [20, 35.5], [42, 35], [50, 35.5], [31, 37], [27, 36.6]];
-const WCMP = [];
+// ---------- terminal vertical : étages-portes, ascenseur, passerelles ----------
+const WSPOT = [[30, 50], [40, 50.5], [56, 50], [48, 51], [25, 50.5], [63, 50]]; // voyageurs debout derrière la vitre (coordonnées de l'étage)
+const SSEAT = [[29, 47.4], [37, 47.4], [57, 47.4], [65, 47.4]]; // voyageurs assis sur les banquettes
 function waitDraw(c, row, G, b, P, th, clock) {
-  const w = waitGeo(row), i = row.i, R = WR[i], W0 = Math.round(w.w), n = Math.min(6, R.n), key = (GQ * 2 + LT.eve) + '|' + th + '|' + W0 + '|' + n;
-  let C = WCMP[i];
-  if (!C || C.key !== key) { // calque de la salle (structure, voyageurs assis et debout), reconstruit quand le nombre de voyageurs change
-    if (!C || C.w !== W0 + 6) C = WCMP[i] = mk(W0 + 6, 92); C.key = key; const q = C.c; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, C.cv.width, C.cv.height); q.setTransform(DPR, 0, 0, DPR, 3 * DPR, 0);
-    const bk = tintOf(waitBack(th, P, W0)); q.drawImage(bk.cv, -2, 0, bk.w, bk.h);
-    for (let k = 0; k < 4; k++) { if (((i * 5 + k * 3) % 7) > 4) continue; // voyageurs assis (dos aux banquettes) : bustes au-dessus du dossier
-      const bx = k < 2 ? 13 + k * 8 : W0 - 27 + (k - 2) * 8, by = 31.5, pv = paxOf((i * 3 + k * 7 + 4) % PAX.length);
-      q.fillStyle = tintCol(pv.tc || '#556677'); rr(q, bx - 2.2, by - 3.6, 4.4, 5, 1.4); q.fill(); q.fillStyle = tintCol(pv.sk); circ(q, bx, by - 5.4, 1.7); q.fill();
-      q.fillStyle = tintCol(pv.hr || '#3a2a20'); q.beginPath(); q.arc(bx, by - 5.8, 1.75, PI * 1.05, PI * 1.95); q.fill(); }
-    for (let k = 0; k < n; k++) { const sp = WSPOT[k], pv = paxOf((i * 7 + k * 5 + 1) % PAX.length);
-      drawFig(q, pv, 'idle', ((k * 0.31 + i * 0.13) % 1), 8, sp[0] * W0 / 60, sp[1], PH, k % 2 ? -1 : 1, 0.74); }
-    const fr = tintOf(waitFront(th, P, W0)); q.drawImage(fr.cv, -3, 2, fr.w, fr.h);
-  }
-  c.drawImage(C.cv, w.x - 3, w.y, C.w, C.h);
-  // voyageurs qui descendent l'escalier et vont attendre au bord de l'aire
+  const w = termGeo(row), i = row.i, R = WR[i], n = Math.min(6, R.n);
+  const lv = AG.lv || termLv(b); lv.i = i; lv.code = lineCode(G.BASES[b.k].routes[i]);
+  const bk = tintOf(waitBack(th, P, w.w, lv)); c.drawImage(bk.cv, w.x - 2, w.y, bk.w, bk.h);
+  // voyageurs assis (banquettes) et debout, animés derrière la vitre ; agent de porte au comptoir
+  for (let k = 0; k < SSEAT.length; k++) { if (((i * 5 + k * 3) % 7) > 4 && !STOPF[i]) continue;
+    seatedFig(c, paxOf((i * 3 + k * 7 + 4) % PAX.length), w.x + SSEAT[k][0], w.y + SSEAT[k][1], clock, i * 0.37 + k * 0.61, 0.78); }
+  for (let k = 0; k < n; k++) { const sp = WSPOT[k], pv = paxOf((i * 7 + k * 5 + 1) % PAX.length);
+    drawFig(c, pv, 'idle', (clock * 0.8 + k * 0.31 + i * 0.13) % 1, 8, w.x + sp[0], w.y + sp[1], PH, k % 2 ? -1 : 1, 0.74); }
+  for (let k = 0; k < (lastW < 360 ? 1 : 2); k++) { const pp = pingPong(clock, 11 + k * 3, i * 0.27 + k * 0.53); // C2 : voyageurs qui traversent le hall
+    drawFig(c, paxOf((i * 4 + k * 6 + 3) % PAX.length), pp[2] ? 'walk' : 'idle', pp[2] ? (clock * 1.5 + k * 0.4) % 1 : (clock / 3.6 + k * 0.3) % 1, 8, w.x + lerp(28, 60, pp[0]), w.y + 50.4, PH, pp[1], 0.72); }
+  drawFig(c, STAFF.ramp2, 'marsh', (clock * 0.5 + i * 0.2) % 1, 8, w.x + 71, w.y + 50, PH, -1, 0.7); // agent de porte (geste)
+  const fr = tintOf(waitFront(th, P, w.w, lv)); c.drawImage(fr.cv, w.x - 3, w.y, fr.w, fr.h);
+  // décorations d'accueil sur le terminal vertical (visibles à chaque étage-porte)
+  if (dh('jardin')) { planter(c, w.x + 20, w.y + 58, 26); planter(c, w.x + 50, w.y + 58, 24); }
+  if (dh('guirlandes')) bulbStrand(c, w.x + 20, w.y + 8, w.x + 78, w.y + 8, 0, 8);
+  if (dh('drapeaux')) bulbStrand(c, w.x + 20, w.y + 13, w.x + 78, w.y + 13, 1, 9);
+  if (dh('lanternes')) bulbStrand(c, w.x + 24, w.y + 17, w.x + 74, w.y + 17, 2, 6);
+  if (dh('terrasse')) { parasolDeco(c, w.x + 34, w.y + 58, 15, '#d1495b'); cafeTable(c, w.x + 34, w.y + 58); }
+  if (lv.eq >= 5) { drawFig(c, paxOf((i * 3 + 8) % PAX.length), 'marsh', (clock * 0.8 + i * 0.37) % 1, 8, w.x + 30, w.y + 52, PH, 1, 0.6); // C2 : visiteurs de la terrasse (un fait signe, un est assis)
+    if (lastW >= 360) seatedFig(c, paxOf((i * 5 + 1) % PAX.length), w.x + 46, w.y + 50.6, clock, i * 0.43, 0.72); }
+  // porte ouverte quand ça embarque / revient, voyant vert (embarquement) ou rouge clignotant (ligne arrêtée)
+  const boarding = clock - GATEAT[i] < 7, open = boarding || R.wk.length > 0 || (STOPF[i] && clock - STOPAT[i] < 6);
+  if (open) { c.fillStyle = 'rgba(24,36,46,.88)'; c.fillRect(w.x + 68, w.y + 20, 12, 32);
+    c.fillStyle = 'rgba(170,215,240,.45)'; c.fillRect(w.x + 66.4, w.y + 20, 3, 32); c.fillRect(w.x + 78.6, w.y + 20, 3, 32);
+    c.strokeStyle = '#3d4652'; c.lineWidth = 0.7; c.strokeRect(w.x + 66.4, w.y + 20, 3, 32); c.strokeRect(w.x + 78.6, w.y + 20, 3, 32); }
+  if (STOPF[i]) { if ((clock * 1.6) % 1 < 0.6) { c.fillStyle = 'rgba(255,70,60,.4)'; circ(c, w.x + 74, w.y + 17.6, 3.2); c.fill(); c.fillStyle = '#ff4d4d'; circ(c, w.x + 74, w.y + 17.6, 1.5); c.fill(); } }
+  else if (boarding) { c.fillStyle = 'rgba(63,210,122,.4)'; circ(c, w.x + 74, w.y + 17.6, 3.2); c.fill(); c.fillStyle = '#3fd27a'; circ(c, w.x + 74, w.y + 17.6, 1.5); c.fill(); }
+  if (lv.eq >= 9) { c.fillStyle = '#b3202a'; poly(c, [96, w.y + 88, 112, w.y + 88, 114, w.y + 93, 94, w.y + 93]); c.fill();
+    c.fillStyle = '#c9a24a'; c.fillRect(95, w.y + 88.4, 18, 0.7); } // tapis rouge VIP, pied de passerelle -> aire
+  // voyageurs qui sortent par la porte et descendent la passerelle vers l'hélicoptère de leur ligne
   for (let k = 0; k < R.wk.length; k++) { const t = clock - R.wk[k], p = wkPos(row, w, t); if (!p) continue;
     drawFig(c, paxFor(GKR[i] || 'tour', R.qs + R.q + k), 'walk', (clock * 1.7 + k * 0.37) % 1, 8, p[0], p[1], PH, p[2], p[3]); }
 }
-// trajet de la porte de la salle (en haut de l'escalier) jusqu'au bord de l'aire : [x, y, dir, échelle] ou null (arrivé)
-const WK_T = [1.1, 2.8, 4.6];
+// trajet porte d'embarquement -> passerelle -> file au bord de l'aire : [x, y, dir, échelle] ou null (arrivé)
+const WK_T = [1.1, 3.0, 4.6];
 function wkPos(row, w, t) {
-  const sx = w.x + 25, y = row.y, qx = row.padX - 34 - 0;
+  const y = row.y;
   if (t < 0) return null;
-  if (t < WK_T[0]) { const u = t / WK_T[0]; return [lerp(w.x + 44, sx, u), w.y + 44, -1, 0.74]; } // dans la salle vers l'escalier
-  if (t < WK_T[1]) { const u = (t - WK_T[0]) / (WK_T[1] - WK_T[0]); return [sx, lerp(w.y + 46, y + 92, u), 1, lerp(0.76, 0.92, u)]; } // descente de l'escalier
-  if (t < WK_T[2]) { const u = (t - WK_T[1]) / (WK_T[2] - WK_T[1]); return [lerp(sx + 2, qx, u), lerp(y + 93, y + 89, u), 1, 0.95]; } // le long du sentier
+  if (t < WK_T[0]) { const u = t / WK_T[0]; return [lerp(w.x + 42, w.x + 73, u), y + 50, 1, 0.74]; } // dans le hall de la porte, vers la porte coulissante
+  if (t < WK_T[1]) { const u = (t - WK_T[0]) / (WK_T[1] - WK_T[0]); return [lerp(78, 102, u), lerp(y + 52, y + 89, u), 1, lerp(0.74, 0.95, u)]; } // descente de la passerelle
+  if (t < WK_T[2]) { const u = (t - WK_T[1]) / (WK_T[2] - WK_T[1]); return [lerp(102, 100, u), y + 90, 1, 0.95]; } // pied de passerelle -> file
   return null;
 }
 const GKR = [];
 function wrStep(Lo, clock, dt) {
   for (const row of Lo.rows) { if (row.locked) continue; const R = WR[row.i];
     for (let k = R.wk.length - 1; k >= 0; k--) if (clock - R.wk[k] >= WK_T[2]) { R.wk.splice(k, 1); R.q = Math.min(3, R.q + 1); }
-    if (R.q + R.wk.length < 3 && (!R.wk.length || clock - R.wk[R.wk.length - 1] > 1.3)) { R.wk.push(clock); R.n = Math.max(0, R.n - 1); } // quelqu'un se lève (debout d'abord, sinon un voyageur assis)
+    if (STOPF[row.i]) continue; // ligne arrêtée : personne ne sort vers l'aire
+    if (R.q + R.wk.length < 3 && (!R.wk.length || clock - R.wk[R.wk.length - 1] > 1.3)) { R.wk.push(clock); R.n = Math.max(0, R.n - 1); } // quelqu'un se lève et sort par la porte
   }
 }
-function boardEvent(i, nP) { const R = WR[i]; R.bs = R.qs; R.qs += 7; R.q = Math.max(0, R.q - nP); }
-function queueDraw(c, row, clock) { // voyageurs prêts au bord de l'aire, derrière la ligne jaune
+function boardEvent(i, nP) { const R = WR[i]; R.bs = R.qs; R.qs += 7; R.q = Math.max(0, R.q - nP); GATEAT[i] = nowClock; }
+function queueDraw(c, row, clock) { // voyageurs prêts au pied de la passerelle, derrière la ligne jaune
+  if (STOPF[row.i]) return; // ligne arrêtée : pas de file sur l'aire
   const R = WR[row.i], n = Math.min(3, R.q); if (!n) return;
-  for (let k = 0; k < n; k++) qFig(paxFor(GKR[row.i] || 'tour', R.qs + k), row.padX - 34 - k * 6.5, row.y + 89 + (k % 2) * 1.4, 1, (clock / 3.4 + k * 0.3) % 1, 1, 0.95, 0, 'idle');
+  for (let k = 0; k < n; k++) qFig(paxFor(GKR[row.i] || 'tour', R.qs + k), 100 - k * 6.5, row.y + 90 + (k % 2) * 1.4, 1, (clock / 3.4 + k * 0.3) % 1, 1, 0.95, 0, 'idle');
 }
-// navette : machine d'état (0 quai de l'accueil, 1 descente, 2 arrêt à une salle, 3 remontée)
+// ascenseur du terminal : machine d'état (0 rez-de-chaussée accueil, 1 descente, 2 arrêt à un étage-porte, 3 remontée) (0 quai de l'accueil, 1 descente, 2 arrêt à une salle, 3 remontée)
 function movTarget(Lo, b) {
   let best = -1, bs = 1e9;
   for (const row of Lo.rows) { if (row.locked) continue; const R = WR[row.i], need = R.n + R.q + R.wk.length - (b.mr[row.i] || b.rr[row.i] ? 1.5 : 0) + (row.i === MOV.tgt ? 0.8 : 0) + row.i * 0.05; if (need < bs) { bs = need; best = row.i; } }
@@ -8270,29 +9713,29 @@ function movStep(Lo, b, clock, dt) {
   if (MOV.st === 0) { MOV.y = dock; MOV.dir = 1; if (MOV.t > 2.6) { MOV.tgt = movTarget(Lo, b); if (MOV.tgt >= 0) { MOV.st = 1; MOV.t = 0; MOV.load = 3 + (Math.floor(clock * 7) % 3); MOV.seed = (MOV.seed * 7 + 3) % 97; MOV.y0 = dock; } else MOV.t = 0; } }
   else if (MOV.st === 1 || MOV.st === 3) {
     const row = Lo.rows[MOV.tgt]; if (!row || row.locked) { MOV.st = 3; }
-    const ys = row ? (() => { const w = waitGeo(row); return w.y + w.h / 2 + 4; })() : dock, a = MOV.st === 1 ? dock : ys, z = MOV.st === 1 ? ys : dock, d = Math.abs(z - a), T = Math.max(1.2, d / 150 + 0.8);
-    const u = clamp(MOV.t / T, 0, 1); MOV.y = lerp(a, z, trap(u, 0.25)); MOV.dir = MOV.st === 1 ? 1 : -1;
+    const ys = row ? row.y + 34 : dock, a = MOV.st === 1 ? dock : ys, z = MOV.st === 1 ? ys : dock, d = Math.abs(z - a), T = Math.max(1.2, d / 150 + 0.8);
+    const u = clamp(MOV.t / T, 0, 1); MOV.y = lerp(a, z, glide(u)); MOV.dir = MOV.st === 1 ? 1 : -1;
     if (u >= 1) { if (MOV.st === 1) { MOV.st = 2; MOV.t = 0; } else { MOV.st = 0; MOV.t = 0; MOV.load = 0; } }
   } else if (MOV.st === 2) { if (MOV.t > 1.0 && MOV.load > 0) { const R2 = WR[MOV.tgt]; R2.n = Math.min(6, R2.n + MOV.load); MOV.load = 0; } if (MOV.t > 2.6) { MOV.st = 3; MOV.t = 0; } }
 }
 function movSpr(th, P, front, full) {
-  return a76('mov' + th + (front ? 'f' : 'r') + full, 18, 17, (c) => {
-    c.fillStyle = 'rgba(20,14,30,.28)'; ell(c, 9, 16, 8.4, 1.4); c.fill();
-    rr(c, 1, 1, 16, 14.4, 4); c.fillStyle = lgrad(c, 1, 0, 17, 0, '#fbfaf6', '#cfd4d8'); c.fill();
-    c.fillStyle = P.accent; c.fillRect(1, 10.4, 16, 1.8);
-    rr(c, 3, 2.6, 12, 6.4, 2); c.fillStyle = front ? vgrad(c, 2.6, 9, ['#9fc7dd', '#3c5566']) : '#4a5d6c'; c.fill();
-    if (full) for (let k = 0; k < 3; k++) { c.fillStyle = HCOL[['dbr', 'bln', 'blk'][k]]; circ(c, 5.4 + k * 3.6, 7.4, 1.3); c.fill(); }
-    c.fillStyle = 'rgba(255,255,255,.4)'; poly(c, [4, 8.6, 6, 8.6, 9, 3, 7, 3]); c.fill();
-    c.fillStyle = front ? '#fff4d6' : '#ff3b30'; c.fillRect(2.4, 12.6, 2.4, 1.2); c.fillRect(13.2, 12.6, 2.4, 1.2);
-    c.fillStyle = '#3a4047'; c.fillRect(4, 15, 2, 1.4); c.fillRect(12, 15, 2, 1.4);
+  return a76('liftcab' + th + full, 18, 32, (c) => {
+    rr(c, 1, 1, 16, 29, 2); c.fillStyle = lgrad(c, 1, 0, 17, 0, '#fbfaf6', '#cfd4d8'); c.fill();
+    c.fillStyle = P.accent; c.fillRect(1, 24.4, 16, 2);
+    rr(c, 2.6, 3, 12.8, 20, 1.4); c.fillStyle = vgrad(c, 3, 23, ['#9fc7dd', '#3c5566']); c.fill(); // cabine vitrée
+    c.strokeStyle = 'rgba(230,238,244,.8)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(9, 3); c.lineTo(9, 23); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.4)'; poly(c, [4, 22, 6, 22, 10, 3, 8, 3]); c.fill();
+    c.fillStyle = '#3a4047'; c.fillRect(3, 30, 3, 1.6); c.fillRect(12, 30, 3, 1.6);
+    c.fillStyle = '#ffd98a'; c.fillRect(7.8, 0.2, 2.4, 1.4);
   });
 }
 function movDraw(c, P, th, clock, y0, y1) {
   const x = AG.rail.x, y = MOV.y; if (y < y0 - 20 || y > y1 + 20) return;
   const front = MOV.dir > 0, full = MOV.load > 0 || MOV.st === 0 && MOV.t > 1.5;
-  const o = tintOf(movSpr(th, P, front, full ? 1 : 0)); c.drawImage(o.cv, x - 9, y - 9, o.w, o.h);
-  if (MOV.st === 2 && MOV.t > 0.5 && MOV.t < 2.2) { const row = lastLo.rows[MOV.tgt]; if (row) { const w = waitGeo(row);
-    for (let k = 0; k < 3; k++) { const s = (MOV.t - 0.6 - k * 0.35) / 0.9; if (s <= 0 || s >= 1) continue; drawFig(c, paxOf((MOV.seed + k * 5) % PAX.length), 'walk', (clock * 1.6 + k * 0.3) % 1, 8, lerp(x + 6, w.x + 10, s), w.y + 39, PH, 1, 0.74); } } }
+  const o = tintOf(movSpr(th, P, front, full ? 1 : 0)); c.drawImage(o.cv, x - 9, y - 16, o.w, o.h);
+  if (full) for (let k = 0; k < 2; k++) seatedFig(c, paxOf((MOV.seed + k * 5) % PAX.length), x - 3.4 + k * 6.8, y + 6.4, clock, k * 0.43, 0.62); // voyageurs dans la cabine
+  if (MOV.st === 2 && MOV.t > 0.5 && MOV.t < 2.2) { const row = lastLo.rows[MOV.tgt]; if (row) {
+    for (let k = 0; k < 3; k++) { const s = (MOV.t - 0.6 - k * 0.35) / 0.9; if (s <= 0 || s >= 1) continue; drawFig(c, paxOf((MOV.seed + k * 5) % PAX.length), 'walk', (clock * 1.6 + k * 0.3) % 1, 8, lerp(x + 6, 36, s), row.y + 50, PH, 1, 0.74); } } }
   if (NK > 0.05) LQ76.push(x, y, front ? 1 : 0);
 }
 const LQ76 = [];
@@ -8300,7 +9743,7 @@ function railDraw(c, th, y0, y1) {
   const R = AG.rail, t = tintOf(railTile(th)), a = Math.max(y0 - 2, R.y0 - 26), z = Math.min(y1 + 2, R.y1 + 4); if (z <= a) return;
   for (let yy = Math.floor((a - R.y0) / 128) * 128 + R.y0; yy < z; yy += 128) { const s0 = Math.max(yy, a), s1 = Math.min(yy + 128, z); if (s1 <= s0) continue;
     c.drawImage(t.cv, 0, (s0 - yy) * DPR, t.cv.width, (s1 - s0) * DPR, R.x - 10, s0, 20, s1 - s0); }
-  if (R.y1 + 4 > y0 && R.y1 < y1) { c.fillStyle = '#59616a'; rr(c, R.x - 7, R.y1 + 2, 14, 3, 1); c.fill(); c.fillStyle = HONEY; c.fillRect(R.x - 6, R.y1 + 2.6, 12, 1); } // butoir
+  if (R.y1 + 4 > y0 && R.y1 < y1) { c.fillStyle = '#59616a'; rr(c, R.x - 7, R.y1 + 2, 14, 3, 1); c.fill(); c.fillStyle = HONEY; c.fillRect(R.x - 6, R.y1 + 2.6, 12, 1); } // dalle du dernier palier
 }
 // ---------- destination vivante ----------
 // catégorie de décor de la destination : plage, neige, pont offshore, belvédère
@@ -8343,8 +9786,9 @@ function destDraw(c, row, G, b, P, th, lk, pd, Q, clock, kind, pax) {
   for (let k = 0; k < sl.n; k++) { const g = d.g[k] || d.g[0], a = pax && clock - g.t < gT * 0.6 + 3.2; arr.push(a); key += '|' + g.s + (a ? 'a' : 's'); }
   let C = DCMP[i]; const x0 = Math.floor(sl.D.x - 16), cw = W - x0, top = GY - 30, ch = 40;
   if (!C || C.key !== key) { if (!C || C.w !== cw) C = DCMP[i] = mk(cw, ch); C.key = key; const q = C.c; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, C.cv.width, C.cv.height); q.setTransform(DPR, 0, 0, DPR, -x0 * DPR, -top * DPR);
-    for (let k = 0; k < sl.n; k++) { const g = d.g[k] || d.g[0], s = sp[k]; slotDecor(q, cat, s[0], s[1], g.s, 0, k); if (!arr[k]) slotLife(q, cat, s[0], s[1], g.s, k, sc); } }
+    for (let k = 0; k < sl.n; k++) { const g = d.g[k] || d.g[0], s = sp[k]; slotDecor(q, cat, s[0], s[1], g.s, 0, k); } }
   c.drawImage(C.cv, x0, y + top, cw, ch);
+  for (let k = 0; k < sl.n; k++) if (!arr[k]) { const g = d.g[k] || d.g[0], s = sp[k]; slotLife(c, cat, s[0], y + s[1], g.s, k, sc, clock); }
   for (let k = 0; k < sl.n; k++) { const g = d.g[k] || d.g[0], s = sp[k], gx = s[0], gy = y + s[1], age = clock - g.t;
     if (arr[k]) for (let q = 0; q < 2; q++) { const st = gT * (0.48 + 0.12 * q); if (age < st) continue; const u = clamp((age - st) / 3, 0, 1); // arrivée : du bord de l'aire jusqu'à la place libérée
       qFig(destPax(cat, kind, g.s + q), lerp(wx - q * 5, gx + q * 7 - 4, u), lerp(wy, gy - (q ? 0 : 1), u), -1, (clock * 1.5 + q * 0.4) % 1, 1, sc, fl, u < 1 ? 'walk' : 'idle'); }
@@ -8407,13 +9851,13 @@ function decSpr(cat, k, v) {
   });
 }
 // vie d'une place : allongés, assis, debout, photographe
-function slotLife(c, cat, x, y, s, k, sc) { // vacanciers installés (image fixe, dans le calque des places)
-  const fig = (P0, xx, yy, dir, m, fl) => { drawFig(c, P0, m || 'idle', ((s * 0.37 + xx * 0.01) % 1 + 1) % 1, 8, xx, yy, PH, dir, sc);
+function slotLife(c, cat, x, y, s, k, sc, clock) { // vacanciers installés, animés (idle / geste / allongés qui respirent)
+  const fig = (P0, xx, yy, dir, m, fl) => { drawFig(c, P0, m || 'idle', ((clock || 0) * 0.8 + s * 0.37 + xx * 0.01) % 1, 8, xx, yy, PH, dir, sc);
     if (fl === 2) { const hy = yy - PH * sc * 0.9; c.strokeStyle = SKIC[((s % 4) + 4) % 4]; c.lineWidth = 0.9; c.beginPath(); c.moveTo(xx - dir * 5, hy + 4); c.lineTo(xx + dir * 4.4, hy - 5); c.stroke(); } };
   if (cat === 'b') {
-    lyingFig(c, x - 7, y, s, 0, 0);
+    lyingFig(c, x - 7, y, s, clock || 0, 0);
     if (k === 1) fig(beachOf(s + 1), x + 3, y - 1, -1); // photographe
-    else lyingFig(c, x + 3, y, s + 1, 0, 1);
+    else lyingFig(c, x + 3, y, s + 1, clock || 0, 1);
     if (k === 2) fig(beachOf(s + 2), x + 9, y - 2, -1);
   } else if (cat === 's') {
     fig(coldOf(PAX[[8, 2, 3, 10][((s % 4) + 4) % 4]]), x - 6, y - 1, 1, 'idle', 2);
@@ -8433,7 +9877,7 @@ function lyingFig(c, x, y, s, clock, v) {
     q.fillStyle = P0.tc; rr(q, 5.4, 2.1, 4.6, 2.4, 1); q.fill(); // maillot / haut
     q.fillStyle = sk; circ(q, 11.4, 2.9, 1.5); q.fill(); q.fillStyle = P0.hr || '#3a2a20'; q.beginPath(); q.arc(11.8, 2.7, 1.5, -PI * 0.6, PI * 0.4); q.fill();
   }));
-  c.drawImage(o.cv, x - 7, y - 4.6, o.w, o.h);
+  c.drawImage(o.cv, x - 7, y - 4.6 + Math.sin((clock || 0) * 1.6 + s) * 0.35, o.w, o.h); // respiration
 }
 function swimmers(c, row, W, D, clock, i) {
   const y = row.y, bt = row.btn, m = row.mgr;
@@ -8476,12 +9920,13 @@ function destStatic(c, W, P, th, lk, R, D) {
 function night76(c, Lo, W, y0, y1, clock) {
   const k = NK; if (k <= 0.03) { LQ76.length = 0; return; }
   c.globalCompositeOperation = LIGHT_OP;
-  for (const row of Lo.rows) { if (row.locked || row.y + RH < y0 || row.y > y1) continue; const w = waitGeo(row);
-    c.fillStyle = 'rgba(255,196,120,' + (0.32 * k).toFixed(3) + ')'; c.fillRect(w.x + 0.5, w.y + 5, w.w - 1, 34);
-    glowAt(c, '#ffc870', w.x + w.w / 2, w.y + 30, w.w * 0.75, 0.32 * k); glowAt(c, '#ffe2b0', w.x + 25, w.y + 66, 14, 0.25 * k); }
+  for (const row of Lo.rows) { if (row.locked || row.y + RH < y0 || row.y > y1) continue; const w = termGeo(row);
+    c.fillStyle = 'rgba(255,196,120,' + (0.32 * k).toFixed(3) + ')'; c.fillRect(w.x + 18, w.y + 6, w.w - 18, 46);
+    c.fillStyle = 'rgba(255,210,150,' + (0.2 * k).toFixed(3) + ')'; c.fillRect(w.x + 20, w.y + 66, w.w - 24, 34);
+    glowAt(c, '#ffc870', w.x + w.w / 2 + 8, w.y + 30, w.w * 0.75, 0.32 * k); glowAt(c, '#ffe2b0', 92, w.y + 72, 20, 0.22 * k); } // hall de porte + passerelle
   const A = AG.acc; if (A && A.y + A.h > y0) { const hx0 = A.x + 18, hx1 = Math.min(A.btn.x - 4, A.x + 60), e = AG.b ? accEq(lastG, lastS, AG.b) : 0;
     c.fillStyle = 'rgba(255,200,130,' + (0.38 * k).toFixed(3) + ')'; c.fillRect(hx0, A.y + 18, hx1 - hx0, A.h - 25);
-    glowAt(c, '#ffc870', (hx0 + hx1) / 2, A.y + A.h - 10, 34, 0.38 * k); glowAt(c, '#ffe9c0', A.x + 6, A.y + A.h - 14, 12, 0.3 * k); }
+    glowAt(c, '#ffc870', (hx0 + hx1) / 2, A.y + A.h - 10, 34, 0.38 * k); glowAt(c, '#ffe9c0', A.x + 8, A.y - 16, 16, 0.34 * k); } // vigie de la tour
   for (let q = 0; q < LQ76.length; q += 3) { const x = LQ76[q], y = LQ76[q + 1], f = LQ76[q + 2];
     if (f) { glowAt(c, '#fff4d6', x - 5, y + 4, 5, k); glowAt(c, '#fff4d6', x + 5, y + 4, 5, k); } else { glowAt(c, '#ff3b30', x - 5, y + 4, 4, 0.8 * k); glowAt(c, '#ff3b30', x + 5, y + 4, 4, 0.8 * k); }
     glowAt(c, '#ffd9a0', x, y - 2, 7, 0.4 * k); }
@@ -8492,8 +9937,278 @@ const TCC = new Map(); let TCCk = -1;
 function tintCol(col) { if (GQ <= 0 || !TINT) return col; const ek = GQ * 2 + LT.eve; if (ek !== TCCk) { TCC.clear(); TCCk = ek; } let v = TCC.get(col); if (!v) { const a = rgbOf(col), m = rgbOf(mix(gradeAt(GQ, LT.eve).mid, '#ffffff', 0.12)); v = 'rgb(' + Math.round(a[0] * m[0] / 255) + ',' + Math.round(a[1] * m[1] / 255) + ',' + Math.round(a[2] * m[2] / 255) + ')'; TCC.set(col, v); } return v; }
 const ACCPK = { kind: 'acc', id: '', i: -1, bk: 0, allow: 'kioskAccueil' };
 
-window.HTR = { mxVisible: () => !!MX.vis, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
-  labelBoxes, pick, pickList, beacon, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.6-parcours', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
+
+// ---------- v7.7 Boutique : vignettes d'articles, bâtiments qui grandissent, aperçu fantôme ----------
+// Un bâtiment au niveau L : il grandit dans le cycle (1..10), puis matériau de prestige supérieur.
+function buildingDraw(c, id, x, y, w, h, L, clock) {
+  const gy = y + h, step = prestStep(L), col = prestCol(L), k = Math.min(w / 104, h / 48);
+  c.save(); c.translate(x + w / 2, gy); c.scale(k, k); c.translate(-52, 0);
+  c.fillStyle = 'rgba(10,20,30,.22)'; ell(c, 52, 1, 50, 3.4); c.fill();
+  const wall = lgrad(c, 6, 0, 98, 0, '#f1efe9', '#c9c3b4'), glass = vgrad(c, -30, 0, ['#bfe0ee', '#3f6c84', '#1d3a4c']);
+  if (id === 'term') { const bw = 52 + step * 4.6, bx = 52 - bw / 2, bh = 20 + step * 1.7 + (step >= 6 ? 9 : 0);
+    c.fillStyle = wall; c.fillRect(bx, -bh, bw, bh);
+    c.fillStyle = glass; c.fillRect(bx + 3, -bh + 8, bw - 6, bh - 9);
+    c.fillStyle = 'rgba(255,255,255,.3)'; poly(c, [bx + 8, -1, bx + 18, -bh + 8, bx + 25, -bh + 8, bx + 15, -1]); c.fill();
+    c.fillStyle = '#46525e'; c.fillRect(bx - 2, -bh - 3, bw + 4, 3.4);
+    c.fillStyle = col; rr(c, 52 - (12 + step * 2.6), -bh - 11 - step * 0.5, 24 + step * 5.2, 7 + step * 0.5, 2); c.fill();
+    c.fillStyle = '#ffffff'; for (let q = 0; q < 4 + step; q++) c.fillRect(52 - (10 + step * 2.4) + q * 4.6, -bh - 8.6 - step * 0.5, 2.6, 2.2);
+    c.fillStyle = col; c.fillRect(34, -12, 36, 2.2); // auvent
+    for (let q = 0; q < Math.min(7, 2 + Math.floor(step / 2)); q++) { const px = bx + 8 + q * (bw - 16) / 6; // passagers en attente
+      c.fillStyle = ['#2f4a6b', '#9a4a22', '#4b7a5f', '#6b4a6e', '#c9a227', '#2c6b75', '#d1495b'][q % 7];
+      const bb = Math.sin((clock || 0) * 2 + px) * 0.5; rr(c, px - 1.7, -8.6 + bb, 3.4, 7.4, 1.4); c.fill(); c.fillStyle = '#eac0a0'; circ(c, px, -10.6 + bb, 1.7); c.fill(); }
+    if (step >= 9) { c.strokeStyle = '#ffffff'; c.lineWidth = 1.2; ell(c, 52, -bh - 3.4, 13, 2.6); c.stroke(); c.fillStyle = '#ffffff'; c.font = '700 5px ' + F; c.textAlign = 'center'; c.fillText('H', 52, -bh - 1.6); }
+    lvlPips(c, bx + 4, -3.4, L, col);
+  } else if (id === 'hang' || id === 'chf') { const bw = 58 + step * 4, bx = 52 - bw / 2;
+    c.fillStyle = lgrad(c, bx, 0, bx + bw, 0, '#9fb3b8', '#64777e');
+    c.beginPath(); c.moveTo(bx, 0); c.lineTo(bx, -20); c.quadraticCurveTo(52, -42 - step, bx + bw, -20); c.lineTo(bx + bw, 0); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(20,30,36,.4)'; c.lineWidth = 0.8; for (let q = 1; q < 6; q++) { c.beginPath(); c.moveTo(bx + q * bw / 6, 0); c.lineTo(bx + q * bw / 6, -24 - step * 0.6); c.stroke(); }
+    c.fillStyle = '#39434c'; c.fillRect(52 - 16 - step, -24, 32 + step * 2, 24);
+    c.fillStyle = 'rgba(255,240,200,.5)'; c.fillRect(52 - 16 - step, -24, 32 + step * 2, 1.6);
+    { const hx = 52 - step * 0.4; // appareil en visite, porte ouverte
+      c.fillStyle = '#f4f1ea'; ell(c, hx, -9, 13, 5.6); c.fill();
+      c.fillStyle = col; c.fillRect(hx - 13, -8.4, 26, 2.2);
+      c.fillStyle = '#27404f'; ell(c, hx + 8, -11.4, 4.4, 3.4); c.fill();
+      c.strokeStyle = '#f4f1ea'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(hx - 12, -10); c.lineTo(hx - 24, -13); c.stroke();
+      c.strokeStyle = '#22252a'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(hx - 15, -17.4); c.lineTo(hx + 15, -17.4); c.moveTo(hx, -17.4); c.lineTo(hx, -14.6); c.stroke();
+      c.strokeStyle = '#39434c'; c.lineWidth = 1; c.beginPath(); c.moveTo(hx - 8, -2.4); c.lineTo(hx + 9, -2.4); c.stroke();
+      const mech = (mx, tc) => { const bb = Math.sin((clock || 0) * 2.6 + mx) * 0.55; // mécanicien au travail (geste animé)
+        c.fillStyle = tc; rr(c, mx - 1.8, -8.8 + bb, 3.6, 8.8, 1.4); c.fill();
+        c.strokeStyle = tc; c.lineWidth = 1.3; c.lineCap = 'round'; c.beginPath(); c.moveTo(mx - 1.4, -7 + bb); c.lineTo(mx - 4.2, -4.6 + Math.sin((clock || 0) * 3.4 + mx) * 1.1); c.stroke();
+        c.fillStyle = '#d39b74'; circ(c, mx, -10.8 + bb, 1.9); c.fill(); c.fillStyle = '#1f2b3a'; c.fillRect(mx - 2.1, -12.8 + bb, 4.2, 1.7); };
+      mech(hx + 16 + step * 0.5, '#34495e'); if (step >= 3) mech(hx - 19 - step * 0.4, '#9a4a22');
+      c.fillStyle = '#c62828'; c.fillRect(hx + 19 + step * 0.5, -6.4, 6.4, 6.4); // chariot à outils
+      c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(hx + 19.8 + step * 0.5, -5, 4.8, 0.9); }
+    c.fillStyle = col; c.fillRect(bx + 3, -33 - step * 0.7, 20 + step * 2.4, 4.4);
+    if (id === 'chf' || step >= 4) for (let q = 0; q < Math.min(5, 1 + Math.floor(step / 2)); q++) { c.fillStyle = q % 2 ? '#c0392b' : '#2f6db0'; c.fillRect(16 + q * 7, -8, 6, 8); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(17 + q * 7, -6.4, 4, 0.8); }
+    if (step >= 7) { c.strokeStyle = '#e8a33d'; c.lineWidth = 2; c.beginPath(); c.moveTo(84, 0); c.lineTo(84, -34); c.lineTo(58, -34); c.stroke(); c.beginPath(); c.moveTo(62, -34); c.lineTo(62, -27); c.stroke(); }
+    lvlPips(c, bx + 4, -3.4, L, col);
+  } else if (id === 'tour' || id === 'radio') { const th = id === 'tour' ? 26 + step * 3.4 : 22 + step * 2.6;
+    if (id === 'tour') { c.fillStyle = wall; poly(c, [42, 0, 46, -th + 12, 58, -th + 12, 62, 0]); c.fill();
+      c.fillStyle = glass; c.fillRect(40, -th, 24, 12); c.strokeStyle = col; c.lineWidth = 1.4; c.strokeRect(40, -th, 24, 12);
+      c.fillStyle = '#46525e'; c.fillRect(38, -th - 3, 28, 3);
+      c.fillStyle = '#1d2b44'; rr(c, 49.6, -th + 5.4 + Math.sin((clock || 0) * 1.9) * 0.4, 4.8, 6.6, 1.6); c.fill(); c.fillStyle = '#eac0a0'; circ(c, 52 + Math.sin((clock || 0) * 0.7) * 0.9, -th + 3.8 + Math.sin((clock || 0) * 1.9) * 0.4, 2.1); c.fill();
+      c.strokeStyle = '#1d2b44'; c.lineWidth = 1; c.beginPath(); c.arc(52, -th + 3.8, 2.7, 3.4, 6); c.stroke(); // casque radio
+      c.fillStyle = col; for (let q = 0; q < step; q++) c.fillRect(46, -8 - q * 3.6, 12, 1.7);
+    } else { c.fillStyle = wall; c.fillRect(38, -14, 28, 14); c.fillStyle = glass; c.fillRect(41, -11, 22, 7); }
+    c.strokeStyle = '#39434c'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(52, id === 'tour' ? -th - 3 : -14); c.lineTo(52, -th - 12 - step); c.stroke();
+    c.fillStyle = '#e0342c'; circ(c, 52, -th - 13 - step, 1.8); c.fill();
+    c.strokeStyle = col; c.lineWidth = 1.1; for (let q = 0; q < Math.min(4, 1 + Math.floor(step / 3)); q++) { c.beginPath(); c.arc(52, -th - 13 - step, 5 + q * 4.4, -0.9, 0.5); c.stroke(); }
+    if (step >= 6) { c.save(); c.translate(52, -th - 8); c.rotate((clock || 0) * 0.9); c.strokeStyle = '#39434c'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-8, 0); c.lineTo(8, 0); c.stroke(); c.restore(); }
+    lvlPips(c, 42, -3.4, L, col);
+  } else if (id === 'fuel') { const n = 1 + Math.floor(step / 3);
+    for (let q = 0; q < n; q++) { const bx = 52 - n * 17 + q * 34;
+      c.fillStyle = lgrad(c, bx, 0, bx + 30, 0, '#f4f6f8', '#aeb9c1'); rr(c, bx, -20 - step * 0.8, 30, 20 + step * 0.8, 5); c.fill();
+      c.strokeStyle = 'rgba(20,30,36,.35)'; c.lineWidth = 0.7; c.stroke();
+      c.fillStyle = col; c.fillRect(bx, -13, 30, 3.4); c.fillStyle = '#26303a'; c.font = '800 5.4px ' + F; c.textAlign = 'center'; c.fillText('JET A-1', bx + 15, -15.4); }
+    c.strokeStyle = '#59636b'; c.lineWidth = 2; c.beginPath(); c.moveTo(14, -4); c.lineTo(92, -4); c.stroke();
+    c.strokeStyle = '#26303a'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(88, -4); c.quadraticCurveTo(96, -2, 94, 0); c.stroke();
+    for (const cx of [12, 90]) { c.fillStyle = '#e85d04'; poly(c, [cx - 2.6, 0, cx, -6.4, cx + 2.6, 0]); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(cx - 1.5, -3.6, 3, 1.3); }
+    lvlPips(c, 16, -1.6, L, col);
+  } else if (id === 'light') { ell(c, 52, -6, 46, 13); c.fillStyle = '#3c454e'; c.fill();
+    c.strokeStyle = '#f4f2ec'; c.lineWidth = 1.6; ell(c, 52, -6, 40, 10.4); c.stroke();
+    c.fillStyle = '#f4f2ec'; c.font = '800 13px ' + F; c.textAlign = 'center'; c.fillText('H', 52, -1.6);
+    const n = 4 + step; for (let q = 0; q < n; q++) { const a = q / n * TAU;
+      c.fillStyle = 'rgba(255,220,120,.4)'; circ(c, 52 + Math.cos(a) * 46, -6 + Math.sin(a) * 13, 3.4 + step * 0.16); c.fill();
+      c.fillStyle = col; circ(c, 52 + Math.cos(a) * 46, -6 + Math.sin(a) * 13, 1.5); c.fill(); }
+    if (step >= 6) { c.strokeStyle = col; c.lineWidth = 1.2; ell(c, 52, -6, 33, 8); c.stroke(); }
+    lvlPips(c, 14, -17.4, L, col);
+  } else if (id === 'park') { c.fillStyle = '#4a535a'; c.fillRect(6, -13, 92, 13);
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1; for (let q = 0; q <= 6; q++) { c.beginPath(); c.moveTo(8 + q * 15, -13); c.lineTo(8 + q * 15, 0); c.stroke(); }
+    const CC = ['#d1495b', '#2f6db0', '#f2c230', '#eef1f3', '#2f8f6d', col];
+    for (let q = 0; q < Math.min(6, 1 + Math.floor(step / 2)); q++) { const bx = 11 + q * 15;
+      c.fillStyle = CC[q % CC.length]; rr(c, bx, -10.4, 11, 5.4, 2); c.fill(); rr(c, bx + 2.4, -13.4, 6, 3.6, 1.4); c.fill();
+      c.fillStyle = '#1b2530'; circ(c, bx + 2.6, -4.8, 1.5); c.fill(); circ(c, bx + 8.6, -4.8, 1.5); c.fill(); }
+    lvlPips(c, 10, -16.4, L, col);
+  } else if (id === 'secours') { const bw = 50 + step * 4, bx = 52 - bw / 2;
+    c.fillStyle = wall; c.fillRect(bx, -26 - step, bw, 26 + step);
+    c.fillStyle = '#c62828'; c.fillRect(bx, -26 - step, bw, 5);
+    c.fillStyle = '#ffffff'; c.fillRect(49, -22 - step, 6, 16); c.fillRect(44, -17 - step, 16, 6);
+    c.fillStyle = glass; c.fillRect(bx + 4, -14, 12, 12); c.fillRect(bx + bw - 16, -14, 12, 12);
+    c.fillStyle = col; for (let q = 0; q < step; q++) c.fillRect(bx + 4 + q * 4.6, -3.6, 3, 2);
+    if (step >= 7) { c.strokeStyle = '#ffffff'; c.lineWidth = 1.2; ell(c, 52, -30 - step, 15, 3); c.stroke(); }
+    lvlPips(c, bx + 4, -1.6, L, col);
+  } else if (id === 'solaire') { const n = 2 + Math.floor(step / 2);
+    for (let q = 0; q < n; q++) { const bx = 52 - n * 15 + q * 30;
+      c.strokeStyle = '#59636b'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx + 12, 0); c.lineTo(bx + 12, -13); c.stroke();
+      c.fillStyle = lgrad(c, bx, -24, bx + 27, -10, '#2b5f8a', '#16324a'); poly(c, [bx, -13, bx + 6, -24, bx + 33, -24, bx + 27, -13]); c.fill();
+      c.strokeStyle = 'rgba(160,210,240,.55)'; c.lineWidth = 0.7; for (let t = 1; t < 4; t++) { c.beginPath(); c.moveTo(bx + t * 6.6, -13); c.lineTo(bx + 6 + t * 6.6, -24); c.stroke(); } }
+    c.fillStyle = col; for (let q = 0; q < step; q++) { circ(c, 18 + q * 7.4, -27.4, 1.3); c.fill(); }
+    lvlPips(c, 16, -1.6, L, col);
+  } else if (id === 'slot') { c.fillStyle = wall; c.fillRect(22, -26, 60, 26);
+    const n = 2 + Math.floor(step / 2);
+    for (let q = 0; q < n; q++) { const bx = 52 - n * 10 + q * 20;
+      c.fillStyle = '#14202c'; rr(c, bx, -23, 17, 12, 1.6); c.fill();
+      c.strokeStyle = col; c.lineWidth = 0.8; c.beginPath(); c.moveTo(bx + 2, -15); c.lineTo(bx + 6, -19); c.lineTo(bx + 10, -16.4); c.lineTo(bx + 15, -20.4); c.stroke();
+      c.fillStyle = '#ffd36a'; circ(c, bx + 13.6, -13.4, 1); c.fill(); }
+    c.fillStyle = col; c.fillRect(30, -8, 44, 2.4); lvlPips(c, 30, -3.4, L, col);
+  }
+  c.restore();
+}
+const BUILD_IDS = ['term', 'hang', 'tour', 'fuel', 'light', 'park', 'secours', 'solaire', 'radio', 'slot', 'chf'];
+function decoDrawBig(c, id, x, y, w, h) {
+  const gy = y + h - 3, k = Math.min(w / 46, h / 34);
+  c.save(); c.translate(x + w / 2, gy); c.scale(k, k); c.translate(-20, 0);
+  if (id === 'chat') catOnBox(c, 8, 0);
+  else if (id === 'fresque') mural(c, 0, -26, 40, 26);
+  else if (id === 'musee') vitrine(c, 2, 0);
+  else if (id === 'manche') windsock(c, 14, 0, 30, 1);
+  else if (id === 'jardin') { planter(c, 2, 0, 17); planter(c, 22, 0, 15); }
+  else if (id === 'terrasse') { parasolDeco(c, 14, 0, 17, '#d1495b'); cafeTable(c, 14, 0); cafeTable(c, 32, 0); }
+  else if (id === 'guirlandes' || id === 'lanternes' || id === 'drapeaux' || id === 'fanions') {
+    c.strokeStyle = '#6b4f35'; c.lineWidth = 1.4; for (const px of [2, 38]) { c.beginPath(); c.moveTo(px, 0); c.lineTo(px, -20); c.stroke(); }
+    bulbStrand(c, 2, -20, 38, -20, id === 'lanternes' ? 2 : id === 'guirlandes' ? 0 : 1, 7); }
+  else if (id === 'chalet' || id === 'refuge') chaletDeco(c, 4, 0, id === 'refuge');
+  else gardItem(c, id, 0, 0, null, null);
+  c.restore();
+}
+function moneyDraw(c, id, x, y, w, h) {
+  const gy = y + h - 4, cx = x + w / 2, k = Math.min(w / 104, h / 48);
+  c.save(); c.translate(cx, gy); c.scale(k, k);
+  if (id === 'cash') { // affrètement express : billets + horloge (4 h tout de suite)
+    for (let q = 0; q < 3; q++) { c.save(); c.translate(-22 + q * 7, -6 - q * 5); c.rotate(-0.14 + q * 0.12);
+      c.fillStyle = lgrad(c, -24, -9, 24, 9, '#7fb069', '#4b7a5f'); rr(c, -24, -9, 48, 18, 2); c.fill();
+      c.strokeStyle = 'rgba(20,50,30,.55)'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.85)'; circ(c, 0, 0, 6); c.fill(); c.fillStyle = '#2f5d3a'; c.font = '800 8px ' + F; c.textAlign = 'center'; c.fillText('€', 0, 2.8); c.restore(); }
+    circ(c, 30, -20, 11); c.fillStyle = '#f4f1ea'; c.fill(); c.strokeStyle = '#39434c'; c.lineWidth = 2.2; c.stroke();
+    c.strokeStyle = '#e85d04'; c.lineWidth = 2; c.lineCap = 'round'; c.beginPath(); c.moveTo(30, -20); c.lineTo(30, -27.4); c.moveTo(30, -20); c.lineTo(35.4, -17.4); c.stroke();
+  } else if (id === 'chg') { // lingots d'or + pièces
+    const ing = (ix, iy) => { c.fillStyle = lgrad(c, ix, iy - 9, ix + 26, iy, '#ffe27a', '#c9971c');
+      poly(c, [ix, iy, ix + 5, iy - 9, ix + 21, iy - 9, ix + 26, iy]); c.fill(); c.strokeStyle = 'rgba(120,80,10,.55)'; c.lineWidth = 0.8; c.stroke(); };
+    ing(-34, 0); ing(-6, 0); ing(-20, -9);
+    for (let q = 0; q < 4; q++) { circ(c, 24 + (q % 2) * 13, -5 - Math.floor(q / 2) * 11, 6.4); c.fillStyle = '#f2c230'; c.fill();
+      c.strokeStyle = '#a87c10'; c.lineWidth = 1; c.stroke(); c.fillStyle = '#7a5808'; c.font = '800 7px ' + F; c.textAlign = 'center'; c.fillText('€', 24 + (q % 2) * 13, -2.6 - Math.floor(q / 2) * 11); }
+    c.strokeStyle = '#2f7a4a'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(-2, -24); c.quadraticCurveTo(12, -30, 24, -25); c.stroke();
+    c.fillStyle = '#2f7a4a'; poly(c, [24, -29.4, 29, -24.6, 21.4, -22.4]); c.fill();
+  }
+  c.restore();
+}
+function heliThumbDraw(c, spec, x, y, w, h) {
+  const oldP = window.HT_PARTS, oldL = window.HT_LVL, oldS = window.HT_LVLSIG;
+  let ty = 'l', liv = spec.liv || null;
+  if (spec.kind === 'model') ty = (MODEL[spec.id] || {}).g || 'l';
+  if (spec.kind === 'part') { window.HT_PARTS = PARTBIT[spec.id] || 0;
+    window.HT_LVL = {}; window.HT_LVL[spec.id] = spec.lv || 1; window.HT_LVLSIG = spec.id + (spec.lv || 1); }
+  if (spec.kind === 'inst' && spec.id === 'turbo') { window.HT_PARTS = PARTBIT.rev; window.HT_LVL = { rev: 3 }; window.HT_LVLSIG = 'turbo3'; }
+  const spr = heliSprite(ty, liv, '#f4f1ea', 0, false, false, '');
+  window.HT_PARTS = oldP; window.HT_LVL = oldL; window.HT_LVLSIG = oldS;
+  if (!spr) return;
+  const sc = Math.min(w / (spr.w / 3), h / (spr.h / 3)) * 0.96;
+  c.fillStyle = 'rgba(10,20,30,.22)'; ell(c, x + w / 2, y + h - 5, w * 0.34, 4); c.fill();
+  c.drawImage(spr.cv, x + w / 2 - spr.w / 3 * sc / 2, y + h / 2 - spr.h / 3 * sc / 2, spr.w / 3 * sc, spr.h / 3 * sc);
+  if (spec.kind === 'part') partBadge(c, spec.id, spec.lv || 1, x + w - 21, y + h - 21, 17);
+  if (spec.kind === 'inst' && spec.id === 'turbo') { c.fillStyle = '#ffd23f'; c.strokeStyle = '#c9971c'; c.lineWidth = 1.4;
+    poly(c, [x + w * 0.8, y + 4, x + w * 0.66, y + h * 0.52, x + w * 0.78, y + h * 0.52, x + w * 0.68, y + h - 4, x + w * 0.9, y + h * 0.42, x + w * 0.78, y + h * 0.42]); c.fill(); c.stroke(); }
+}
+function partBadge(c, id, L, cx, cy, r) { // pièce en gros plan dans un médaillon riveté
+  const col = prestCol(L);
+  circ(c, cx, cy, r); c.fillStyle = '#26292e'; c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke();
+  c.save(); c.beginPath(); c.arc(cx, cy, r - 2, 0, TAU); c.clip(); c.translate(cx, cy);
+  const dk = '#39434c', lt = '#e9edf0';
+  if (id === 'rev') { c.fillStyle = dk; rr(c, -11, -6, 22, 12, 3); c.fill(); c.fillStyle = 'rgba(255,140,40,.95)'; circ(c, -7, 0, 3.4); c.fill();
+    c.strokeStyle = col; c.lineWidth = 1.6; for (let q = 0; q < 4; q++) { c.beginPath(); c.moveTo(0 + q * 3.4, -6); c.lineTo(0 + q * 3.4, 6); c.stroke(); } }
+  else if (id === 'hq') { circ(c, 0, 0, 8); c.fillStyle = dk; c.fill(); c.strokeStyle = col; c.lineWidth = 3;
+    for (let q = 0; q < 6; q++) { const a = q / 6 * TAU; c.beginPath(); c.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); c.lineTo(Math.cos(a) * 12, Math.sin(a) * 12); c.stroke(); }
+    circ(c, 0, 0, 3); c.fillStyle = lt; c.fill(); }
+  else if (id === 'spd') { c.strokeStyle = lt; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(-13, -3); c.lineTo(13, -3); c.stroke();
+    c.fillStyle = col; c.fillRect(-13, -4.6, 5, 3.2); c.fillRect(8, -4.6, 5, 3.2); c.fillStyle = dk; c.fillRect(-2.4, -3, 4.8, 8); }
+  else if (id === 'bst') { ell(c, 0, -2, 11, 7); c.fillStyle = dk; c.fill(); c.strokeStyle = col; c.lineWidth = 1.6; c.stroke();
+    c.fillStyle = '#7fd1ff'; circ(c, 0, -2, 3.2); c.fill(); c.fillStyle = lt; c.fillRect(-8, 7, 16, 2.4); }
+  else if (id === 'off') { rr(c, -13, -5.4, 26, 10.8, 5); c.fillStyle = '#565d64'; c.fill(); c.fillStyle = col; c.fillRect(-13, -1.4, 26, 2.8);
+    c.fillStyle = lt; c.font = '800 6px ' + F; c.textAlign = 'center'; c.fillText('JET', 0, -7.6); }
+  else if (id === 'vip') { c.fillStyle = dk; rr(c, -12, -4.4, 13, 8.8, 2.4); c.fill();
+    c.fillStyle = 'rgba(255,243,196,.35)'; poly(c, [1, -4, 14, -10, 14, 10, 1, 4]); c.fill(); c.fillStyle = '#fff3c4'; circ(c, 2, 0, 3); c.fill(); }
+  else if (id === 'winch') { c.fillStyle = dk; rr(c, -12, -11, 24, 6, 2); c.fill(); c.fillStyle = col; c.fillRect(-12, -7.4, 24, 2);
+    c.strokeStyle = lt; c.lineWidth = 1.4; c.beginPath(); c.moveTo(6, -5); c.lineTo(6, 6); c.stroke();
+    c.strokeStyle = '#ffb300'; c.lineWidth = 2.2; c.beginPath(); c.arc(6, 8.4, 3.4, 0.4, 5.4); c.stroke(); }
+  else if (id === 'hook') { c.strokeStyle = lt; c.lineWidth = 1.6; c.beginPath(); c.moveTo(0, -13); c.lineTo(0, -2); c.stroke();
+    c.fillStyle = col; rr(c, -5, -3, 10, 6.4, 1.6); c.fill(); c.strokeStyle = '#ffb300'; c.lineWidth = 2.6;
+    c.beginPath(); c.arc(0, 7.6, 4.6, 0.2, 5.2); c.stroke(); }
+  else if (id === 'float') { ell(c, 0, 3, 14, 5); c.fillStyle = lt; c.fill(); c.strokeStyle = col; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-14, 3); c.lineTo(14, 3); c.stroke(); c.strokeStyle = dk; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(-7, -1); c.lineTo(-5, -9); c.moveTo(7, -1); c.lineTo(5, -9); c.stroke(); }
+  else if (id === 'ski') { c.strokeStyle = dk; c.lineWidth = 2; c.strokeRect(-12, -4, 24, 9);
+    const SC = ['#ffd23f', '#3fa7ff', '#ff4f6d', '#ffffff']; for (let q = 0; q < 4; q++) { c.fillStyle = SC[q]; c.fillRect(-10.4 + q * 5.6, -2.4, 3.6, 5.8); } }
+  else if (id === 'cam') { circ(c, 0, 1, 9.4); c.fillStyle = lt; c.fill(); circ(c, 2.6, 1, 4.6); c.fillStyle = '#1b2530'; c.fill();
+    c.fillStyle = col; circ(c, 4.2, -0.6, 1.6); c.fill(); c.fillStyle = dk; c.fillRect(-3, -13, 6, 5); }
+  else if (id === 'seat') { c.fillStyle = '#7a4a2b'; rr(c, -10, -11, 7, 15, 2.6); c.fill(); rr(c, -10, 3.4, 16, 5.4, 2.4); c.fill();
+    c.strokeStyle = col; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-10, -5); c.lineTo(-3, -5); c.moveTo(-10, 1); c.lineTo(-3, 1); c.stroke(); }
+  else if (id === 'radar') { ell(c, 0, -4, 11, 7.4); c.fillStyle = lt; c.fill(); c.strokeStyle = col; c.lineWidth = 1.8; c.stroke();
+    c.fillStyle = col; circ(c, 0, -4, 2.4); c.fill(); c.strokeStyle = col; c.lineWidth = 1.4;
+    for (let q = 0; q < 3; q++) { c.beginPath(); c.arc(0, -4, 6 + q * 4.4, -1.1, 0.2); c.stroke(); } c.fillStyle = dk; c.fillRect(-6, 4, 12, 4.4); }
+  else if (id === 'filter') { rr(c, -11, -9, 22, 18, 2.6); c.fillStyle = dk; c.fill(); c.strokeStyle = col; c.lineWidth = 1.8; c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.65)'; for (let q = 0; q < 5; q++) c.fillRect(-8 + q * 4, -6.4, 1.8, 12.8); }
+  else { c.fillStyle = col; circ(c, 0, 0, 6); c.fill(); }
+  c.restore(); lvlPips(c, cx - r + 3, cy + r - 3.4, L, col);
+}
+const thumbCache = new Map();
+function shopThumb(cv, spec) { // vignette d'article, dessinée une fois puis copiée (cache)
+  if (!cv || !spec) return;
+  const W = cv.width || 168, H = cv.height || 104, key = spec.kind + ':' + spec.id + ':' + (spec.lv || 1) + ':' + (spec.liv || '') + ':' + W + 'x' + H;
+  let src = thumbCache.get(key);
+  if (!src) { src = document.createElement('canvas'); src.width = W; src.height = H; const c = src.getContext('2d');
+    c.fillStyle = vgrad(c, 0, H, ['#bfe3f2', '#eaf6fb', '#d9e8c8']); c.fillRect(0, 0, W, H);
+    c.fillStyle = '#a9c98a'; c.fillRect(0, H - 16, W, 16);
+    c.fillStyle = 'rgba(255,255,255,.8)'; ell(c, W * 0.22, 16, 22, 6); c.fill(); ell(c, W * 0.8, 24, 26, 7); c.fill();
+    if (spec.kind === 'build') buildingDraw(c, spec.id, 6, 8, W - 12, H - 18, spec.lv || 1, 0);
+    else if (spec.kind === 'deco') decoDrawBig(c, spec.id, 8, 10, W - 16, H - 20);
+    else if (spec.kind === 'chg' || spec.id === 'cash') moneyDraw(c, spec.id, 6, 8, W - 12, H - 16);
+    else heliThumbDraw(c, spec, 4, 4, W - 8, H - 12);
+    if (thumbCache.size > 240) thumbCache.clear();
+    thumbCache.set(key, src); }
+  cv.getContext('2d').drawImage(src, 0, 0);
+}
+// emplacements réels dans la base (coordonnées monde) : bâtiments, décorations, lignes
+function shopSpot(id, W, Lo) {
+  const fy = Lo.head + Lo.rows.length * Lo.row;
+  const SP = { term: [8, 42, 108, 36], radio: [104, 30, 26, 48], slot: [8, 80, 56, 48], tour: [126, 26, 52, 100],
+    light: [74, Lo.head + 48, 104, 52], park: [4, fy + 92, 110, 46], hang: [W - 138, fy + 4, 124, 60], chf: [W - 78, fy + 30, 66, 34],
+    fuel: [2, fy + 16, 84, 48], secours: [88, fy + 14, 84, 50], solaire: [116, fy + 94, 112, 44] };
+  return SP[id] || [8, fy + 80, 110, 52];
+}
+function shopWorldDraw(c, W, Lo, b, clock) {
+  const LV = window.HT_LVL || {};
+  for (const id of BUILD_IDS) { const L = id === 'radio' || id === 'slot' || id === 'chf' ? (LV[id] | 0) : (b && b.bup ? (b.bup[id] | 0) : 0);
+    if (ACCM && (id === 'term' || id === 'tour')) continue; // intégrés au terminal vertical (enseigne, tour plus haute, pastilles)
+    if (L > 0) { const r = shopSpot(id, W, Lo);
+      if (id !== 'light') { // dalle béton + marquages au sol sous le bâtiment
+        c.fillStyle = 'rgba(58,63,70,.5)'; rr(c, r[0] - 3, r[1] + r[3] - 7, r[2] + 6, 9, 3); c.fill();
+        c.strokeStyle = 'rgba(244,242,236,.75)'; c.lineWidth = 1.2; c.setLineDash([6, 5]);
+        c.beginPath(); c.moveTo(r[0] - 1, r[1] + r[3] - 2.6); c.lineTo(r[0] + r[2] + 1, r[1] + r[3] - 2.6); c.stroke(); c.setLineDash([]);
+        c.fillStyle = '#f2c230'; c.fillRect(r[0] + r[2] / 2 - 14, r[1] + r[3] - 1.4, 28, 1.8); }
+      buildingDraw(c, id, r[0], r[1], r[2], r[3], L, clock); } }
+  const gh = window.HT_GHOST; if (!gh) return;
+  const t = clock || 0, pulse = 0.55 + 0.35 * Math.sin(t * 5);
+  c.save();
+  if (gh.kind === 'build') { const r = shopSpot(gh.id, W, Lo);
+    c.globalAlpha = gh.done ? 0.95 : 0.72 + 0.2 * Math.sin(t * 5);
+    buildingDraw(c, gh.id, r[0], r[1], r[2], r[3], gh.lv || 1, clock); c.globalAlpha = 1;
+    ghostFrame(c, r[0], r[1], r[2], r[3], gh, pulse, t);
+  } else if (gh.kind === 'deco') {
+    c.globalAlpha = gh.done ? 0.95 : 0.72 + 0.2 * Math.sin(t * 5);
+    decoDrawBig(c, gh.id, gh.x, gh.y, gh.w, gh.h); c.globalAlpha = 1;
+    ghostFrame(c, gh.x, gh.y, gh.w, gh.h, gh, pulse, t);
+  } else if (gh.kind === 'heli' || gh.kind === 'model' || gh.kind === 'part' || gh.kind === 'liv') {
+    const spec = { kind: gh.kind === 'liv' ? 'liv' : gh.kind, id: gh.id, lv: gh.lv || 1, liv: gh.liv || null };
+    c.globalAlpha = gh.done ? 0.97 : 0.78 + 0.16 * Math.sin(t * 5);
+    heliThumbDraw(c, spec, gh.x, gh.y, gh.w, gh.h); c.globalAlpha = 1;
+    ghostFrame(c, gh.x + 6, gh.y + 8, gh.w - 12, gh.h - 16, gh, pulse, t);
+  }
+  c.restore();
+}
+function ghostFrame(c, x, y, w, h, gh, pulse, t) {
+  c.strokeStyle = gh.done ? '#2f9e5f' : 'rgba(232,93,4,' + pulse.toFixed(2) + ')';
+  c.lineWidth = 2.4; c.setLineDash(gh.done ? [] : [7, 5]); c.lineDashOffset = -(t * 26) % 12;
+  rr(c, x - 3, y - 3, w + 6, h + 6, 10); c.stroke(); c.setLineDash([]);
+  const ax = x + w / 2, ay = y - 16 + Math.sin(t * 4) * 2.4;
+  c.fillStyle = gh.done ? '#2f9e5f' : '#e85d04';
+  if (gh.done) { circ(c, ax, ay, 9); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(ax - 4, ay); c.lineTo(ax - 1, ay + 3.4); c.lineTo(ax + 4.6, ay - 3.6); c.stroke(); }
+  else { poly(c, [ax - 7, ay - 8, ax + 7, ay - 8, ax, ay + 2]); c.fill();
+    c.fillRect(ax - 2.4, ay - 15, 4.8, 7.4); }
+}
+
+window.HTR = { mxVisible: () => !!MX.vis, vipDy: () => VIPAV.dy, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,
+  labelBoxes, pick, pickList, beacon, setQuality, brandLogo, record: recordBanner, portrait, season, snapshot, fx: fxIn, models: () => ({ heli: Object.keys(MODEL), exception: Object.keys(RSHAPE), bus: Object.keys(BUSM) }), version: 'art-v7.6-parcours', miniBase, setHalo, followStart, drawFollow, following: () => !!FOL.on, drawBlades,
   // bandes d'écran (px CSS) où le décor reste calme : aucun texte canvas (gains, bulles, pastilles de mission) ; l'UI y écrit l'argent (haut) et y pose ses objets (bas)
-  safeTop: SAFE.top, safeBottom: SAFE.bottom }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
+  safeTop: SAFE.top, safeBottom: SAFE.bottom, shopThumb }; // headGeo : géométrie de l'en-tête (tests de chevauchement)
 })();
