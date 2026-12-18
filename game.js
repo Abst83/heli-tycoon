@@ -493,6 +493,7 @@ function migrate(S) {
   coFix(S); qltFix(S); // v7.7 tranche D : compagnie + qualité (défauts si absents, normalisés si corrompus)
   duelFix(S); // v7.7 tranche E : défis entre amis (défaut si absent, normalisé si corrompu)
   wxlFix(S); // v7.7 tranche E : météo réelle (défaut si absente, normalisée si corrompue)
+  ensureLinePilots(S); // chaque ligne ouverte a son pilote, sauvegarde existante comprise
   fillContracts(S);
   return S;
 }
@@ -688,7 +689,7 @@ function openRoute(S, i) {
   const b = S.bases[S.cur];
   if (b.rl[i] || i >= maxRoutes(b) || (i > 0 && !b.rl[i - 1])) return false;
   const c = routeOpenCost(b, i); if (b.cash < c) return false;
-  b.cash -= c; b.rl[i] = 1; cnt(S, 'open', 1); addXp(S, CFG.xpOpen); return true;
+  b.cash -= c; b.rl[i] = 1; cnt(S, 'open', 1); addXp(S, CFG.xpOpen); ensureLinePilots(S); return true;
 }
 function tapStage(S, kind, i) { // lancer à la main
   const b = S.bases[S.cur];
@@ -736,7 +737,7 @@ function openBase(S, k) {
   const nb = S.bases[k], b = S.bases.filter(x => x.open).sort((x, y) => y.cash - x.cash)[0];
   b.cash -= CFG.baseOpen[k]; nb.open = true; S.cur = k; addXp(S, CFG.xpBase * k);
   if (!S.baseSeen) S.baseSeen = {}; const first = !S.baseSeen[k]; S.baseSeen[k] = 1;
-  fx({ type: 'base', bk: k, n: BASES[k].n, first, lvl: 4 }); crewCheck(S); bxV++; return true;
+  fx({ type: 'base', bk: k, n: BASES[k].n, first, lvl: 4 }); crewCheck(S); ensureLinePilots(S); bxV++; return true;
 }
 
 // ===================== SIMULATION =====================
@@ -2617,6 +2618,12 @@ CFG.crew = [
   { id: 'pema', n: 'Pema', job: 'pilote', f: 1, bk: 5, bio: 'Née à Lukla, elle vole en altitude comme d\'autres marchent.', how: { t: 'base', v: 5 } },
   { id: 'dawa', n: 'Dawa', job: 'meca', f: 1, bk: 5, bio: 'Règle les turbines pour l\'air rare. Ses moteurs ne toussent jamais.', how: { t: 'day', v: 14 } },
   { id: 'tenzing', n: 'Tenzing', job: 'chef', f: 0, bk: 5, bio: 'Ancien guide, il connaît chaque expédition depuis trente ans.', how: { t: 'conc', v: 1 } },
+  { id: 'sigrid', n: 'Sigrid', job: 'pilote', f: 1, bk: 6, bio: 'Née face aux volcans, elle lit la météo islandaise comme une carte.', how: { t: 'base', v: 6 } },
+  { id: 'yuki', n: 'Yuki', job: 'pilote', f: 1, bk: 7, bio: 'Précise au mètre près, du Fuji aux îles du sud.', how: { t: 'base', v: 7 } },
+  { id: 'maya', n: 'Maya', job: 'pilote', f: 1, bk: 8, bio: 'Connaît chaque méandre du Colorado et chaque lumière du soir.', how: { t: 'base', v: 8 } },
+  { id: 'zuri', n: 'Zuri', job: 'pilote', f: 1, bk: 9, bio: 'Repère les troupeaux avant tout le monde, sans jamais les déranger.', how: { t: 'base', v: 9 } },
+  { id: 'coral', n: 'Coral', job: 'pilote', f: 1, bk: 10, bio: 'Ancienne skippeuse, elle pose entre les alizés comme sur un pont de bateau.', how: { t: 'base', v: 10 } },
+  { id: 'billie', n: 'Billie', job: 'pilote', f: 1, bk: 11, bio: 'Pilote de brousse, elle traverse l\'outback sans une hésitation.', how: { t: 'base', v: 11 } },
   { id: 'juliette', n: 'Juliette', job: 'pilote', f: 1, bk: 0, bio: 'Jeune pilote fraîchement brevetée, fière de son premier vol solo chez vous.', how: { t: 'stagiaire', v: 1, alt: { t: 'rank', v: 60 } } },
   { id: 'mei', n: 'Mei', job: 'meca', f: 1, bk: 2, bio: 'Avionicienne, elle lit les calculateurs de bord comme des romans policiers.', how: { t: 'album', v: 150 } }
 ];
@@ -2943,10 +2950,11 @@ function layout(W, b) {
   const rows = [];
   for (let i = 0; i < n + showLocked; i++) {
     const y = head + i * row, info = { x: 84, y: y + 92, w: 80, h: 20 }, mx = { x: info.x + info.w + 6, y: info.y + 2, w: 32, h: 32 };
-    // v6 phase 2 : 17 px entre le cercle du chef et la cabine « Niv. » (zones de toucher élargies r+8 et ±8 sans recouvrement)
+    // bouton niveau/prix d'origine v7.6 (demande de Julien) : cabine 56×42, enseigne prix + plaque niveau ;
+    // « Détails » discret à sa droite, zones tactiles sans recouvrement et priorité tactile conservée.
     const mgr = { cx: mx.x + mx.w + 6 + 15, cy: y + 101, r: 15 }, bt = { x: mgr.cx + mgr.r + 17, y: y + 80, w: KW, h: KH };
-    // v7.7 : bouton « Détails » bien visible à droite de la cabine (le décor, lui, n'ouvre plus aucun menu)
-    const det = { x: bt.x + bt.w + 6, y: bt.y, w: Math.max(44, Math.min(84, W - bt.x - bt.w - 12)), h: KH };
+    const detW = Math.max(36, Math.min(48, W - 6 - (bt.x + bt.w + 8)));
+    const det = { x: bt.x + bt.w + 8, y: bt.y, w: detW, h: KH };
     rows.push({ i, y, h: row, locked: i >= n, padX: 126, padY: y + row * 0.62, destX: W - 46,
       band: { x: 0, y, w: W, h: row }, // v7.4 : la rangée occupe toute la largeur (décor naturel continu de la ligne)
       btn: bt, mgr, det, // chef debout devant sa cabine ; la cabine elle-même est le bouton
@@ -2958,7 +2966,7 @@ function layout(W, b) {
   }
   // v7.6 : parcours passager — accueil en bas du ciel à gauche (cabine « Niv. » = seule nouvelle zone de toucher), navette sur le bord gauche
   let lastOpen = 0; for (const r of rows) if (!r.locked) lastOpen = r.i;
-  const acc = { x: 2, y: 76, w: 56, h: 56, btn: { x: 2, y: 48, w: 56, h: KH } }; // colonne de bâtiments alignée à gauche (x=2, 56 px) // prix + niveau en plaque au-dessus du terminal (plus de cabine à côté)
+  const acc = { x: 2, y: 76, w: 56, h: 56, btn: { x: 4, y: 48, w: 56, h: KH } }; // colonne de bâtiments alignée à gauche (x=2, 56 px) // prix + niveau en plaque au-dessus du terminal (plus de cabine à côté)
   const rail = { x: 10, y0: 128, y1: rows.length ? rows[lastOpen].y + 52 : head };
   const OFF = -1000; // leurres hors écran (dépréciés) : du code non migré ne plante pas, rien n'apparaît ni ne se touche
   return { W, head, row, rows, height: head + rows.length * row + 220, noBus: true, noTerm: true,
@@ -4738,6 +4746,36 @@ function crewCard(S, id) { S = S || curS; if (id === 'boss') return Object.assig
   const stories = CFG.story.filter(c => c.arc === id && S.story && S.story.got && S.story.got[c.id]).map(c => ({ id: c.id, n: c.n, read: !!(S.story.read && S.story.read[c.id]) }));
   const at = crewAt(S, m ? m.bk : S.cur).find(p => p.id === id);
   return { id, n: crewNm(S, id), n0: d.n, job: d.job, jobN: crewJobN(d), f: !!d.f, grade: G.n, nextGrade: G.next, nextAt: G.nextAt, lv, xp: m ? m.xp || 0 : 0, need: m ? crewNeed(lv) : 0, have: !!m, bio: d.bio, look: crewLook(S, id), quals, pairs: pairState(S, m ? m.bk : S.cur).filter(p => p.a === id || p.b === id), bk: m ? m.bk : -1, base: m ? BASES[m.bk].n : '', post: at ? at.post : 'rest', i: at ? at.i : -1, stories, gen: !!d.gen, bonus: CFG.crewBonus[d.job] || '' }; }
+
+// v7.7 retour joueuse : chaque ligne ouverte a SON pilote. Les bases sans pilote défini (nouvelles bases,
+// pilotes au repos ou déplacés) recevaient des lignes « sans pilote » et un cockpit vide. On matérialise
+// des pilotes de ligne (recrues persistantes, formables) pour couvrir toutes les lignes ouvertes.
+const LINE_PILOT_N = ['Alice','Chloé','Nour','Maëlle','Zoé','Clara','Lina','Sarah','Jade','Manon','Elsa','Anaïs','Salomé','Leïla','Agathe','Romane','Fatou','Hana','Marta','Sienna','Ayla','Louise','Noémie','Yuna','Ambre','Lou','Iris','Victoire','Malik','Baptiste','Noah','Sacha','Théo','Rayan','Lucas','Elias','Jules','Nathan','Adam','Gabriel'];
+function linePilotDef(bk, i) {
+  const id = 'lp' + bk + '_' + i;
+  if (!CREW_BY[id]) { const n = LINE_PILOT_N[(bk * 10 + i) % LINE_PILOT_N.length];
+    CREW_BY[id] = { id, n, job: 'pilote', f: (bk * 10 + i) % 3 ? 1 : 0, bk, bio: 'Pilote de ligne affectée à ' + BASES[bk].n + '.', spec: '', how: { t: 'recrue' }, gen: 1 }; }
+  return CREW_BY[id];
+}
+function ensureLinePilots(S) {
+  if (!S || !S.bases) return 0; if (!isObj(S.crew)) S.crew = {}; if (!isObj(S.crewX)) S.crewX = {};
+  let added = 0;
+  for (const b of S.bases) {
+    if (!b.open) continue;
+    const lines = []; for (let i = 0; i < 10; i++) if (b.rl[i]) lines.push(i);
+    let avail = 0; for (const id in S.crew) { const m = S.crew[id], d = crewDef(id); if (m && d && d.job === 'pilote' && m.bk === b.k && !m.rest) avail++; }
+    for (const i of lines) {
+      if (avail >= lines.length) break;
+      const d = linePilotDef(b.k, i); if (S.crew[d.id] && !S.crew[d.id].rest && S.crew[d.id].bk === b.k) { avail++; continue; }
+      if (!S.crew[d.id]) { const x = crewXOf(S, d.id); x.gen = { n: d.n, job: 'pilote', f: d.f, bk: b.k, bio: d.bio, spec: '' };
+        S.crew[d.id] = { lv: 1, xp: 0, bk: b.k, t: Date.now(), ln: i, fat: 0, rest: 0 }; added++; }
+      else { S.crew[d.id].bk = b.k; S.crew[d.id].ln = i; S.crew[d.id].rest = 0; }
+      avail++;
+    }
+  }
+  if (added) bxV++;
+  return added;
+}
 // qui est où dans la scène de la base bk : [{id, n, job, post 'pad'|'cabin'|'hangar'|'rest' (v7.2 : plus de 'bus' ; v7.4 : plus de 'desk'), i (ligne ; -1), slot (rang sur l'aire), look, lv, grade, f}]
 // pilotes (du plus expérimenté) en cabine des lignes ouvertes ; mécanicienne au hangar pendant une visite, sinon tour du mécano sur une aire ;
 // accueil au comptoir puis au minibus et en agent de piste ; chef·fe au bureau ; treuillistes sur l'aire pendant un sauvetage ; patron·ne au bureau (base affichée)
@@ -4754,7 +4792,8 @@ function crewAt(S, bk, now) {
     const taken = {}, placed = {};
     for (const [id, lv] of by.pilote) { const m = S.crew[id]; if (m && !m.rest && m.ln >= 0 && lines.indexOf(m.ln) >= 0 && !taken[m.ln]) { taken[m.ln] = id; placed[id] = 1; put(id, lv, 'cabin', m.ln); } }
     const free = lines.filter(i => !taken[i]); let fk = 0;
-    for (const [id, lv] of by.pilote) { if (placed[id]) continue; const m = S.crew[id]; if (m && !m.rest && fk < free.length) put(id, lv, 'cabin', free[fk++]); else put(id, lv, 'rest', -1); } }
+    for (const [id, lv] of by.pilote) { if (placed[id]) continue; const m = S.crew[id]; if (m && !m.rest && fk < free.length) { taken[free[fk]] = id; put(id, lv, 'cabin', free[fk++]); } else put(id, lv, 'rest', -1); }
+    for (const i of lines) if (!taken[i]) { const d = linePilotDef(bk, i); put(d.id, 1, 'cabin', i); } } // relève : jamais de ligne ouverte sans pilote
   const mk = mxBusy(b); by.meca.forEach(([id, lv], k) => k === 0 ? (mk >= 0 ? put(id, lv, 'hangar', mk) : put(id, lv, 'pad', lines.length ? lines[(slot + k) % lines.length] : -1)) : put(id, lv, k === 1 && mk >= 0 ? 'hangar' : 'rest', k === 1 && mk >= 0 ? mk : -1));
   // v7.4 : plus d'accueil (poste 'desk' supprimé) : cheffe·chef de base sur l'aire de la ligne 1, agents d'escale sur les aires (accueil des passagers)
   const L0 = lines.length ? lines[0] : 0;
@@ -4808,8 +4847,8 @@ const fatWord = (fat, rest) => rest ? 'Au repos' : fat >= 85 ? 'Très fatigué' 
 // multiplicateur apporté par le pilote de la ligne i (1 si personne) : +2 % +0,3 %/niveau, +3 % si spécialité adaptée, réduit par la fatigue
 function pilotMul(S, b, i, id) {
   id = id || pilotOf(S, b, i); if (!id) return 1;
-  const m = S.crew && S.crew[id]; if (!m || m.rest) return 1;
-  const bonus = (CFG.team.base + CFG.team.perLv * Math.min(CFG.crewMax, m.lv || 1) + (specMatch(specOf(S, id), b.k, i) ? CFG.team.spec : 0)) * fatK(m.fat || 0);
+  const m = S.crew && S.crew[id]; if (m && m.rest) return 1;
+  const bonus = (CFG.team.base + CFG.team.perLv * Math.min(CFG.crewMax, (m && m.lv) || 1) + (specMatch(specOf(S, id), b.k, i) ? CFG.team.spec : 0)) * fatK((m && m.fat) || 0);
   return 1 + bonus;
 }
 function pilotApply(S, b, x) {
@@ -5082,7 +5121,7 @@ for (const d of EVD) if (!EVD_BY[d.id]) EVD_BY[d.id] = d;
 // =====================================================================================================
 // S.v71 = 1 ; S.v71o = {gd (objectif guide), fu (modèles annoncés), fuInit, lcd {ligne: fin du délai}, lb {ligne: bonus du prochain vol}} ;
 // S.crewX {id: {look, nn, q, gen}} ; S.boss {n, title, look, set} ; S.rec71 {day, n, list} ; S.fleet71 {bk*10+i: modèle} ; S.bus71 {bk: bus} ; S.tripAcc ; S.ingFr
-function v71Reg(S) { if (!S || !isObj(S.crewX)) return; for (const id in S.crewX) { const x = S.crewX[id]; if (isObj(x) && isObj(x.gen) && /^r\d+$/.test(id) && CFG.crewJobs[x.gen.job] && typeof x.gen.n === 'string') { x.gen.n = nameClean(x.gen.n, 'Recrue'); x.gen.bk = clamp(Math.floor(num(x.gen.bk, 0)), 0, BASES.length - 1); x.gen.bio = typeof x.gen.bio === 'string' ? x.gen.bio.slice(0, 160) : ''; if (typeof x.gen.spec !== 'string') x.gen.spec = ''; recruitReg(id, x.gen); } } }
+function v71Reg(S) { if (!S || !isObj(S.crewX)) return; for (const id in S.crewX) { const x = S.crewX[id]; if (isObj(x) && isObj(x.gen) && /^(r\d+|lp\d+_\d+)$/.test(id) && CFG.crewJobs[x.gen.job] && typeof x.gen.n === 'string') { x.gen.n = nameClean(x.gen.n, 'Recrue'); x.gen.bk = clamp(Math.floor(num(x.gen.bk, 0)), 0, BASES.length - 1); x.gen.bio = typeof x.gen.bio === 'string' ? x.gen.bio.slice(0, 160) : ''; if (typeof x.gen.spec !== 'string') x.gen.spec = ''; recruitReg(id, x.gen); } } }
 function v71Fix(S) {
   S.v71 = 1;
   if (!isObj(S.v71o)) S.v71o = {}; const o = S.v71o; if (typeof o.gd !== 'string') o.gd = ''; if (!isObj(o.fu)) o.fu = {}; o.fuInit = o.fuInit ? 1 : 0; for (const k of ['lcd', 'lb']) { if (!isObj(o[k])) o[k] = {}; for (const x in o[k]) if (!Number.isFinite(+o[k][x])) delete o[k][x]; }

@@ -932,8 +932,8 @@ function rowVerge(c, W, th, P, i) {
     for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 8.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
     c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2; c.beginPath();
     for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 12.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
-    // parasols de plage plantés dans le sable, hors des boutons (cabine x255-311, détails x317+, y80-122)
-    for (const [px, pc] of [[104, '#e0453a'], [206, '#1f8fbf'], [W - 16, '#f2a81d']]) {
+    // parasols de plage plantés dans le sable, hors des boutons (amélioration + détails à droite, y80-122)
+    for (const [px, pc] of [[104, '#e0453a'], [150, '#1f8fbf'], [W - 16, '#f2a81d']]) {
       c.strokeStyle = '#7a5a3c'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(px, RH - 3); c.lineTo(px + 1.6, yT + 1.6); c.stroke();
       c.fillStyle = pc; c.beginPath(); c.moveTo(px - 11, yT + 4.6); c.quadraticCurveTo(px + 1.6, yT - 4.4, px + 14, yT + 4.6);
       c.quadraticCurveTo(px + 8, yT + 2.4, px + 1.6, yT + 4.4); c.quadraticCurveTo(px - 5, yT + 2.4, px - 11, yT + 4.6); c.closePath(); c.fill();
@@ -3830,9 +3830,9 @@ function chefUI(c, m, kind, idx, hired, G, S, b, key, clock, k, now) {
     const w = m.r * 2, h = 19; let ps = eur(st.cost), pf = 0;
     for (const fs of [9, 8.4, 7.8, 7.2, 6.6]) { c.font = '700 ' + fs + 'px ' + FONT; if (c.measureText(ps).width <= w - 4) { pf = fs; break; } }
     if (!pf) { ps = fmt(st.cost).replace(/[\s\u202f]/g, '') + '\u20ac'; pf = 6.6; for (const fs of [8, 7.4, 6.8, 6.2]) { c.font = '700 ' + fs + 'px ' + FONT; if (c.measureText(ps).width <= w - 3) { pf = fs; break; } } }
-    if (can) glow(c, cx, py, 12, 7, '228,88,11', 0.12 + 0.12 * Math.sin(clock * 5 + idx));
-    rr(c, cx - w / 2, py - h / 2, w, h, 3); c.fillStyle = can ? ACC : 'rgba(22,28,34,.9)'; c.fill();
-    if (!can) { c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 1; rr(c, cx - w / 2 + 0.5, py - h / 2 + 0.5, w - 1, h - 1, 2.5); c.stroke(); }
+    if (can) glow(c, cx, py, 12, 7, '228,88,11', 0.08 + 0.08 * Math.sin(clock * 5 + idx));
+    rr(c, cx - w / 2, py - h / 2, w, h, 3); c.fillStyle = can ? 'rgba(228,88,11,.72)' : 'rgba(22,28,34,.52)'; c.fill();
+    if (!can) { c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 1; rr(c, cx - w / 2 + 0.5, py - h / 2 + 0.5, w - 1, h - 1, 2.5); c.stroke(); }
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = '600 6.4px ' + FONT; spc(c, '0.8px'); c.fillStyle = can ? 'rgba(255,255,255,.85)' : 'rgba(242,194,48,.85)'; c.fillText('CHEF', cx + 0.4, py - 4.2); spc(c, '0px');
     c.font = '700 ' + pf + 'px ' + FONT; c.fillStyle = can ? '#ffffff' : 'rgba(255,255,255,.7)'; c.fillText(ps, cx, py + 3.6);
@@ -3941,6 +3941,46 @@ function upBtn(c, bt, bi, clock, k, tiersN) {
   c.drawImage(f.cv, x - f.p, sy - f.p, f.w, f.h);
   if (tp < 0.25) { rr(c, x, sy, w, KSIGN - 2, 1.6); c.fillStyle = 'rgba(255,255,255,' + (0.35 * (1 - tp / 0.25)) + ')'; c.fill(); }
   if (tt < 0.8) { const a = 1 - tt / 0.8; rr(c, x - 2 - tt * 8, sy - 2 - tt * 8, w + 4 + tt * 16, KSIGN + 2 + tt * 16, 3 + tt * 8); c.strokeStyle = 'rgba(255,255,255,' + 0.8 * a + ')'; c.lineWidth = 1.5; c.stroke(); }
+}
+// v7.7 : bouton d'amélioration compact et translucide (62×34, plaque verre/ardoise) posé sur la cabine :
+// prix + niveau lisibles, voyant vert quand abordable, décor visible au travers et autour.
+function rowUpBtn(c, bt, bi, clock, k, tiersN) {
+  const x = bt.x, y = bt.y, w = bt.w, h = bt.h;
+  const tp = since(popT[k]), tq = since(pressT[k]), tt = since(tierT[k]), held = heldK === k;
+  const press = held || tq < 0.12 ? 1.5 : 0, on = bi.afford;
+  if (on && !held) glow(c, x + w / 2, y + h / 2, Math.round(w / 2 - 4), 10, '255,120,40', 0.1 + 0.06 * Math.sin(clock * 3.2 + k * 0.7));
+  sv(c); softShadow(c, 0.25, 2.5, 1.2); rr(c, x, y + press, w, h - press, 8);
+  c.fillStyle = on ? vgrad(c, y, y + h, ['rgba(255,138,69,.8)', 'rgba(228,88,11,.74)', 'rgba(196,74,8,.7)']) : vgrad(c, y, y + h, ['rgba(58,69,79,.6)', 'rgba(35,43,51,.54)']); c.fill(); rs(c);
+  rr(c, x + 0.5, y + 0.5 + press, w - 1, h - 1 - press, 7.5);
+  c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; c.stroke();
+  c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x + 4, y + 2.5 + press, w - 8, 7); // reflet de verre
+  // voyant : vert allumé quand abordable, éteint sinon
+  const vx = x + 8, vy = y + 10 + press;
+  if (on) glowAt(c, '#57e389', vx, vy, 6, 0.55 + 0.3 * Math.sin(clock * 4 + k));
+  circ(c, vx, vy, 3); c.fillStyle = on ? '#57e389' : 'rgba(255,255,255,.22)'; c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.8; c.stroke();
+  c.textBaseline = 'middle';
+  // prix en gros (ou MAX), badge +n si achat multiple
+  const cs = bi.maxed ? 'MAX' : eur(bi.cost), q0 = bi.maxed ? '' : bi.isMax ? 'Max +' + fmt(bi.n) : bi.n > 1 ? '+' + fmt(bi.n) : '';
+  let tx = x + 14, tw = w - 18;
+  if (q0) { c.font = '700 8px ' + FONT; const qw = c.measureText(q0).width + 6;
+    rr(c, x + w - qw - 4, y + 4 + press, qw, 11, 3); c.fillStyle = on ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.16)'; c.fill();
+    c.fillStyle = on ? ACC : 'rgba(255,255,255,.85)'; c.textAlign = 'center'; c.fillText(q0, x + w - qw / 2 - 4, y + 10 + press);
+    tw = w - 18 - qw - 2; }
+  fitF(c, cs, '800', 13.5, 8, tw);
+  c.textAlign = 'left'; c.fillStyle = on ? '#ffffff' : 'rgba(255,255,255,.92)';
+  c.fillText(cs, tx, y + 11 + press);
+  // niveau dessous, bien lisible
+  const lv = bi.maxed ? 'Niveau max' : 'NIV ' + fmt(bi.L) + (tiersN > 0 ? '  ★' + (tiersN > 99 ? '99+' : tiersN) : '');
+  fitF(c, lv, '700', 9.5, 7, w - 14);
+  c.fillStyle = on ? 'rgba(255,255,255,.92)' : 'rgba(244,196,48,.9)';
+  c.fillText(lv, x + 7, y + h - 9);
+  // progression vers le prochain palier
+  c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x + 5, y + h - 4, w - 10, 2);
+  c.fillStyle = on ? '#ffd9b8' : 'rgba(244,196,48,.8)';
+  c.fillRect(x + 5, y + h - 4, Math.max(0, (w - 10) * (bi.maxed ? 1 : bi.prog)), 2);
+  if (tp < 0.25) { rr(c, x, y, w, h, 8); c.fillStyle = 'rgba(255,255,255,' + (0.35 * (1 - tp / 0.25)) + ')'; c.fill(); }
+  if (tt < 0.8) { const a = 1 - tt / 0.8; rr(c, x - 2 - tt * 8, y - 2 - tt * 8, w + 4 + tt * 16, h + 4 + tt * 16, 8 + tt * 8); c.strokeStyle = 'rgba(255,255,255,' + 0.8 * a + ')'; c.lineWidth = 1.5; c.stroke(); }
 }
 // gyrophare ambre sur le toit de la cabine (boost actif) et lumière du guichet la nuit
 function kioskLights(c, bt, on, clock) {
@@ -5047,22 +5087,23 @@ const RU = []; for (let k = 0; k < 10; k++) RU.push({ n: 1, L: 0, tier: 0, sp: n
 function detBtn(c, row, clock) {
   const d = row.det; if (!d) return;
   const tq = since(infoT[row.i]), press = tq < 0.16 ? 1.5 : 0, x = d.x, y = d.y + press, w = d.w, h = d.h - press;
-  sv(c); softShadow(c, 0.4, 3, 1.5); rr(c, x, y, w, h, 9); c.fillStyle = '#fbf6ea'; c.fill(); rs(c);
-  rr(c, x, y, w, h, 9); c.fillStyle = vgrad(c, y, y + h, ['#fffdf6', '#f1e6d2']); c.fill();
-  c.strokeStyle = 'rgba(38,49,62,.45)'; c.lineWidth = 1.2; c.stroke();
-  const ink = '#26313e', wide = w >= 66;
+  sv(c); softShadow(c, 0.22, 2.5, 1.2); rr(c, x, y, w, h, 8);
+  c.fillStyle = vgrad(c, y, y + h, ['rgba(255,253,246,.62)', 'rgba(241,230,210,.54)']); c.fill(); rs(c);
+  rr(c, x + 0.5, y + 0.5, w - 1, h - 1, 7.5);
+  c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1; c.stroke();
+  const ink = '#1d2733', wide = w >= 66;
   // icône « i » cerclée
-  const ix = wide ? x + 15 : x + w / 2, iy = wide ? y + h / 2 : y + 13;
-  circ(c, ix, iy, 7.5); c.strokeStyle = ink; c.lineWidth = 1.8; c.stroke();
+  const ix = wide ? x + 15 : x + w / 2, iy = wide ? y + h / 2 : y + 11;
+  circ(c, ix, iy, 6.5); c.strokeStyle = ink; c.lineWidth = 1.7; c.stroke();
   circ(c, ix, iy - 3.4, 1.35); c.fillStyle = ink; c.fill();
   c.fillRect(ix - 1.1, iy - 0.6, 2.2, 5.2);
   c.fillStyle = ink; c.textBaseline = 'middle';
   if (wide) { c.font = '700 12.5px ' + FONT; c.textAlign = 'left'; c.fillText('Détails', x + 27, y + h / 2 + 0.5); }
-  else { c.font = '700 9.5px ' + FONT; c.textAlign = 'center'; c.fillText('Détails', x + w / 2, y + h - 9); }
+  else { c.font = '700 9px ' + FONT; c.textAlign = 'center'; c.fillText('Détails', x + w / 2, y + h - 7.5); }
 }
 function drawRowUI(c, o, row, G, S, b, P, now, clock, tw) {
-  const i = row.i, y = row.y, W = o.W, U = RU[i]; if (!U.sp) return;
-  const L = U.L, padX = row.padX, st = b.rs[i];
+  const i = row.i, y = row.y, W = o.W, U = RU[i]; // boutons toujours dessinés, même si drawRow n'a pas rempli RU (erreur/scène sautée)
+  const L = U.sp ? U.L : ((b.rl && b.rl[i]) || 1), padX = row.padX, st = b.rs[i];
   // afficheur de l'abri : montant qui attend le minibus sur cette ligne
   if (!NOBUS && (st > 0 || !b.mr[i])) bivDisplay(c, y, st, !(st > 0));
   // étiquette de visite sur le potelet (ou étiquette verte du bonus)
@@ -5085,7 +5126,7 @@ function drawRowUI(c, o, row, G, S, b, P, now, clock, tw) {
     const bx = row.btn.x + 6, by = row.btn.y - 2.5, f = 0.5 + 0.5 * Math.sin(clock * 10);
     glowAt(c, '#ff3b30', bx, by, 9, 0.35 + 0.45 * f); c.fillStyle = f > 0.5 ? '#ff6a5c' : '#c41e1e'; circ(c, bx, by, 1.8); c.fill();
   }
-  if (HALO && haloFor('line', row)) haloRect(c, row.btn.x, row.btn.y, row.btn.w, KSIGN, 2, clock); // v7.5 (n°80) : meilleur achat
+  if (HALO && haloFor('line', row)) haloRect(c, row.btn.x, row.btn.y, row.btn.w, row.btn.h, 8, clock); // v7.5 (n°80) : meilleur achat
   upBtn(c, row.btn, buyInfo(G, b, 'r', i, o.buyMode), clock, i, G.tiers(L, G.CFG.mile));
   if (HALO && haloFor('mgr', row)) haloCirc(c, row.mgr.cx, row.mgr.cy, row.mgr.r, clock);
   chefUI(c, row.mgr, 'r', i, b.mr[i], G, S, b, key, clock, i, now);
@@ -6773,14 +6814,24 @@ function drawInner(c, o) {
   vignette(c, W, H, -shx, sy - shy); // vignettage sous l'interface (les plaques et enseignes restent pleines)
   // interface : lignes verrouillées, pastilles, boutons, chefs (jamais assombris)
   TINT = 0;
+  // passe boutons blindée : état canvas propre, une ligne qui plante n'empêche jamais les autres ni ses propres boutons
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; if (c.setLineDash) c.setLineDash([]);
+  const uiOff = UIOFF && SNAP; // l'interface ne s'éteint que pendant une vraie photo, jamais en jeu
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r]; if (row.y + row.h < y0 - 40 || row.y > y1 + 40) continue;
-    if (UIOFF) { if (row.locked) { const ls = lockedScene(row, W); if (ls) c.drawImage(ls.cv, 0, row.y, W, RH); } continue; } // mode photo sans interface
-    if (row.locked) { if (HALO && haloFor('open', row) && row.open) haloRect(c, row.open.x, row.open.y, row.open.w, row.open.h, 8, clock); drawLocked(c, o, row, G, b, base, clock); }
-    else drawRowUI(c, o, row, G, S, b, P, now, clock, base);
+    if (uiOff) { if (row.locked) { const ls = lockedScene(row, W); if (ls) c.drawImage(ls.cv, 0, row.y, W, RH); } continue; } // mode photo sans interface
+    try {
+      if (row.locked) { if (HALO && haloFor('open', row) && row.open) haloRect(c, row.open.x, row.open.y, row.open.w, row.open.h, 8, clock); drawLocked(c, o, row, G, b, base, clock); }
+      else drawRowUI(c, o, row, G, S, b, P, now, clock, base);
+    } catch (e) {
+      if (!errLogged) { errLogged = true; console.error('HTR.rowUI', e); }
+      try { c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0;
+        if (!row.locked) { upBtn(c, row.btn, buyInfo(G, b, 'r', row.i, o.buyMode), clock, row.i, 0); chefUI(c, row.mgr, 'r', row.i, b.mr[row.i], G, S, b, 'r' + row.i, clock, row.i, now); detBtn(c, row, clock); }
+      } catch (_) { /* rien */ }
+    }
   }
-  if (fy < y1 && !UIOFF) footUI(c, G, b, fy, W);
-  if (ACCM && !UIOFF && y0 < AG.acc.y + AG.acc.h + 10) { accUI(c, G, S, b, o, clock); const bt = AG.acc.btn; pkAdd(bt.x - 2, bt.y - 2, bt.w + 4, bt.h + 4, ACCPK); ACCPK.bk = b.k; }
+  if (fy < y1 && !(UIOFF && SNAP)) footUI(c, G, b, fy, W);
+  if (ACCM && !(UIOFF && SNAP) && y0 < AG.acc.y + AG.acc.h + 10) { accUI(c, G, S, b, o, clock); const bt = AG.acc.btn; pkAdd(bt.x - 2, bt.y - 2, bt.w + 4, bt.h + 4, ACCPK); ACCPK.bk = b.k; }
   if (!UIOFF && !NOBUS) drawShuttleUI(c, b, clock, Lo);
   if (!UIOFF && !SNAP) { crewNamesDraw(c); crewFxStep(); crewTagDraw(c); } else NQN = 0;
   // boutons de l'en-tête
@@ -8590,6 +8641,21 @@ function draw(ctx, o) {
   catch (e) {
     if (!errLogged) { errLogged = true; console.error('HTR.draw', e); }
     try { while (depth > 0) { ctx.restore(); depth--; } ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.setLineDash([]); } catch (_) { /* rien */ }
+    // filet de sécurité : même si la scène plante avant la passe interface, les boutons de ligne se dessinent
+    try {
+      const G = o && o.G, b = o && o.b, Lo = o && (o.L || (G && G.layout(o.W, b)));
+      if (G && b && Lo && Lo.rows && !SNAP) {
+        const clock = o.clock != null ? o.clock : performance.now() / 1000, sy = o.scrollY || 0;
+        ctx.save(); ctx.translate(0, -sy); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        for (const row of Lo.rows) {
+          if (row.locked || row.y + row.h < sy - 40 || row.y > sy + (o.H || 800) + 40) continue;
+          try { upBtn(ctx, row.btn, buyInfo(G, b, 'r', row.i, o.buyMode), clock, row.i, 0); } catch (_) {}
+          try { chefUI(ctx, row.mgr, 'r', row.i, b.mr[row.i], G, o.S, b, 'r' + row.i, clock, row.i, Date.now()); } catch (_) {}
+          try { detBtn(ctx, row, clock); } catch (_) {}
+        }
+        ctx.restore();
+      }
+    } catch (_) { /* rien */ }
   }
 }
 
@@ -9170,7 +9236,7 @@ const okR = r => r && isFinite(r.x) && isFinite(r.y) && r.w > 0 && r.h > 0;
 function accGeo(Lo) {
   const a = Lo && Lo.sky && Lo.sky.acc, h = (Lo && Lo.head) || 132;
   const g = okR(a) ? { x: 2, y: +a.y, w: 56, h: +a.h } : { x: 2, y: h - 56, w: 56, h: 56 }; // bord gauche commun x=2
-  g.btn = a && okR(a.btn) ? { x: 2, y: +a.btn.y, w: 56, h: +a.btn.h } : { x: 2, y: g.y - 28, w: 56, h: 42 };
+  g.btn = a && okR(a.btn) ? { x: 4, y: +a.btn.y, w: 56, h: +a.btn.h } : { x: 2, y: g.y - 28, w: 56, h: 42 };
   return g;
 }
 function waitGeo(row) { const w = row && row.wait; return okR(w) ? w : { x: 20, y: row.y + 6, w: 60, h: 46 }; }

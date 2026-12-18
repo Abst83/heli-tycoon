@@ -2715,7 +2715,7 @@ body.u72tuto #photoBtn{display:none}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-base-vivante-37">
+<meta name="ht-build" content="v77-base-vivante-41">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -3037,6 +3037,11 @@ function pickTap(x,y,sy){if(!R||typeof R.pick!=='function')return false;let p=nu
  return true}
 world.addEventListener('click',e=>{if(shopPrev)return;const x=e.clientX,sy=e.clientY-WT,y=sy+world.scrollTop,b=B(),L=G.layout(W,b);lastAct=performance.now();
  if(u76AccHit(x,y,L)){if(!holdUsed)doBuy('acc',0);holdUsed=0;return}
+ // v7.7 : les vrais boutons de ligne passent avant tout objet du décor (pick) — jamais volés
+ for(const r of L.rows){if(r.locked||y<r.y||y>r.y+r.h)continue;
+  if(inBtn(x,y,r.btn,r.mgr)){if(!holdUsed)doBuy('r',r.i);holdUsed=0;return}
+  if(r.det&&inR(x,y,r.det,2)){openSheet('r',r.i);return}
+  if(inC(x,y,r.mgr)){mgrTap('r',r.i);return}}
  if(pickTap(x,y,sy))return;
  if(gold&&Math.hypot(gold.x-x,gold.y-sy)<50){catchGold();return}
  for(const r of L.rows){if(y<r.y||y>r.y+r.h)continue;
@@ -4757,8 +4762,40 @@ function carSheet(){carNorm();const tabs=carTabs();
    +u75HaloSec()+u75AwaySec()+svSec()+HOLD('reset','Réinitialiser','Maintenir · efface tout','ghost'));
   return h}
  // Aujourd'hui : les actions d'abord, les contrats en bas
- h+=u7BriefTop()+coSec()+duelSec()+wxLiveSec()+briefSec()+u7PostTop();
+ h+=u7BriefTop()+coSec()+duelSec()+wxLiveSec()+briefSec()+u7PostTop()+postSec();
  h+='<div data-carsec="ct"></div>'+ctSec();
+ return h}
+
+
+// ----- Courrier restauré (v7.6) : campagne détaillée, courrier du jour, ce qui arrive, nouveautés reçues -----
+function letter(it){const k=it.kind||'bonus';return`<div class="p-let"><span class="ic ${k==='bonus'||k==='liv'?'h':k==='deco'||k==='crew'?'s':''}">${LI(PROGI[k]||'mail')}</span><div class="tx"><span>${esc(it.kn||'Courrier de la compagnie')}</span><b>${esc(it.n||'')}</b>${it.txt?`<small>${esc(it.txt)}</small>`:''}</div></div>`}
+function campSec(no){const cp=campS();if(!cp)return'';let h='';const c=cp.cur;
+ if(c&&c.id){const st=Array.isArray(c.steps)?c.steps:[],dn=st.filter(x=>x&&x.done).length,cur=Math.max(0,+c.st||0);
+  h+=`<div class="p-camp"><span class="ey">Campagne de saison · ${esc(c.base||bName(+c.bk||0))}</span><h4>${esc(c.n||'')}</h4>${c.d?`<p>${esc(c.d)}</p>`:''}${c.livN?`<span class="lvx">${LI('heli')}Livrée exclusive à la clé : ${esc(c.livN)}</span>`:''}</div>`;
+  h+=DSEC(no(),'Étapes de la campagne',dn+' / '+st.length);
+  h+='<table class="d-t p-stp"><tbody>'+st.map((s,i)=>{const f=Math.max(0,Math.min(1,+s.f||0)),cl=s.done?'ok':i===cur?'cur':i>cur?'lk':'';
+   return`<tr class="${cl}"><td class="no">${i+1}</td><td><b>${esc(s.txt||'')}</b><small>${esc(s.rw||'')}</small>${!s.done&&i===cur?`<span class="c-bar"><i style="width:${(f*100).toFixed(1)}%"></i></span>`:''}</td><td class="n">${s.done?`<span class="stp s${i%3}">Fait</span>`:i===cur?LV(fmt(Math.min(+s.cur||0,+s.goal||0))+' / '+fmt(+s.goal||0)):''}</td></tr>`}).join('')+'</tbody></table>';
+  h+=c.done?`<p class="d-nt">${LI('check')}Campagne accomplie · elle reviendra la saison prochaine.</p>`:`<p class="d-nt">${LI('sun')}Saison en cours ${+c.left>0?'encore '+plur(+c.left,'jour'):'jusqu\'à ce soir'} · à ton rythme : une campagne inachevée revient l'année suivante.</p>`}
+ else if(cp.next&&cp.next.n)h+=`<div class="p-let"><span class="ic">${LI('flag')}</span><div class="tx"><span>Prochaine campagne de saison</span><b>${esc(cp.next.n)}</b><small>${esc(cp.next.base||'')} · ${jours(+cp.next.in||0)}</small></div></div>`;
+ return h}
+function calItems(){const K=gCall('calState');if(!K)return[];const out=[];
+ const cs=Array.isArray(K.bases)?K.bases.filter(x=>x&&!x.open).slice(0,2):[];
+ for(const x of cs){const dl=+x.dayLeft||0,why=[];if(dl>0)why.push('licence d\'exploitation '+jours(dl));if(+x.presNeed>0&&x.k>0)why.push(fmt(+x.presNeed)+' agrandissements de '+bName(x.k-1));out.push({b:'Base '+(x.n||''),s:why.join(' · ')||'prête à ouvrir',e:dl>0?'J+'+dl:'Prête',c:dl>0?'':'hot',d:dl})}
+ if(K.conc&&!((S.concN||0)>0&&gCall('canConcede'))){const dl=+K.conc.dayLeft||0;out.push({b:(S.concN||0)>0?'Nouvelle Concession':'Première Concession',s:(dl>0?'dossier à l\'étude, '+jours(dl):'possible')+(+K.conc.presNeed>0?' · '+fmt(+K.conc.presNeed)+' agrandissements à l\'Himalaya':''),e:dl>0?'J+'+dl:'Prête',c:dl>0?'':'hot',d:dl})}
+ if(K.prog&&K.prog.next){const p=progS(),dl=p?+p.nextIn||1:1;out.push({b:'Nouveauté · '+(K.prog.next.n||''),s:K.prog.next.kn||'',e:'J+'+dl,d:dl})}
+ if(K.camp&&K.camp.next&&K.camp.next.n&&!(K.camp.cur&&K.camp.cur.id)){const dl=+K.camp.next.in||0;out.push({b:'Campagne · '+K.camp.next.n,s:K.camp.next.base||'',e:'J+'+dl,d:dl})}
+ if(K.jalon&&K.jalon.n){const dl=+K.jalon.left||0;out.push({b:String(K.jalon.n).replace(/^J\d+\s*·\s*/,''),s:'Jalon du jour '+fmt(+K.jalon.d||0),e:dl>0?'J+'+dl:'Aujourd\'hui',d:dl})}
+ if(K.lic&&+K.lic.pts>0)out.unshift({b:plur(+K.lic.pts,'point')+' de licence',s:'à placer dans Agrandir › Concession',e:'Prêt',c:'hot',d:-1});
+ return out.sort((a,b)=>a.d-b.d)}
+function postSec(){let h='',n=1;const no=()=>p2(n++);
+ h+=campSec(no);
+ const P=progS();
+ if(P){const td=Array.isArray(P.today)?P.today:[];h+=DSEC(no(),'Courrier du jour','Jour '+fmt((+P.day||0)+1));
+  h+=td.length?td.map(letter).join(''):`<div class="p-let"><span class="ic h">${LI('mail')}</span><div class="tx"><span>Courrier de la compagnie</span><b>${P.next?'Bientôt : '+esc(P.next.n||''):'Rien de neuf pour l\'instant'}</b><small>${P.next?esc(P.next.kn||'')+' · '+jours(+P.nextIn||1):'Le facteur repasse demain.'}</small></div></div>`}
+ const it=calItems();if(it.length){h+=DSEC(no(),'Ce qui arrive','');h+='<ul class="p-tl">'+it.map(x=>`<li class="${x.c||''}"><div><b>${esc(x.b)}</b>${x.s?`<small>${esc(x.s)}</small>`:''}</div><em>${esc(x.e)}</em></li>`).join('')+'</ul>'}
+ if(P&&Array.isArray(P.list)&&P.list.length){const f=Math.min(1,(+P.n||0)/Math.max(1,+P.tot||1));h+=DSEC(no(),'Nouveautés reçues','');
+  h+=`<div class="p-cnt"><span class="c-bar"><i style="width:${(f*100).toFixed(1)}%"></i></span><b>${fmt(+P.n||0)} / ${fmt(+P.tot||0)}</b></div>`;
+  h+='<table class="d-t p-hist"><tbody>'+P.list.slice(0,14).map(x=>`<tr><td class="no">J${fmt((+x.d||0)+1)}</td><td><b>${esc(x.n||'')}</b><small>${esc(x.kn||'')}${x.bk>=0&&x.bk!=null&&x.kind!=='mech'?' · '+esc(bName(+x.bk)):''}</small></td></tr>`).join('')+'</tbody></table>'}
  return h}
 
 // ----- Aujourd'hui : 3 missions, coffre, prime du jour (gros boutons chiffrés) -----
