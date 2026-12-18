@@ -2587,7 +2587,7 @@ function addWalker(delay) { const w = walkers[wNext]; wNext = (wNext + 1) % WMAX
 
 let walkNear = 0, unloadT = -99, termIdleT = -99;
 const SH_PARK = 5;
-let lastClock = -1, lastRowText = new Float32Array(10);
+let lastClock = -1, parSy = -1, parAt = -9, lastRowText = new Float32Array(10);
 
 /* ===================== « jus » : réactions aux achats, secousses, appuis =====================
    Aucun crochet supplémentaire n'est nécessaire : on compare l'état de la base d'une frame à l'autre
@@ -5375,9 +5375,19 @@ const MPK = [];
 const RU = []; for (let k = 0; k < 10; k++) RU.push({ n: 1, L: 0, tier: 0, sp: null });
 // v7.7 : vrai bouton « Détails » de la ligne (icône + mot) — seul accès à la fiche depuis le monde,
 // le nom peint, la plage et tout le décor ne font plus que le toucher normal de la ligne.
+const detCache = new Map();
 function detBtn(c, row, clock) {
   const d = row.det; if (!d) return;
   const tq = since(infoT[row.i]), press = tq < 0.16 ? 1.5 : 0, x = d.x, y = d.y + press, w = d.w, h = d.h - press;
+  // -50 : bouton « Détails » en sprite caché (ombre floue + dégradé + texte cuits une fois)
+  const dk = Math.round(w) + 'x' + Math.round(h) + '|' + DPR;
+  let ds = detCache.get(dk);
+  if (!ds) { if (detCache.size > 24) detCache.clear();
+    ds = mk(w + 10, h + 10); const q = ds.c; q.translate(5, 5);
+    detPaint(q, 0, 0, w, h); detCache.set(dk, ds); }
+  c.drawImage(ds.cv, x - 5, y - 5, w + 10, h + 10);
+}
+function detPaint(c, x, y, w, h) {
   sv(c); softShadow(c, 0.22, 2.5, 1.2); rr(c, x, y, w, h, 8);
   c.fillStyle = vgrad(c, y, y + h, ['rgba(255,253,246,.62)', 'rgba(241,230,210,.54)']); c.fill(); rs(c);
   rr(c, x + 0.5, y + 0.5, w - 1, h - 1, 7.5);
@@ -6883,11 +6893,14 @@ let vigO = null;
 function vignette(c, W, H, ox, oy) {
   const nn = NK >= 0.5 ? 1 : 0;
   if (!vigO || vigO.W !== W || vigO.H !== H || vigO.nn !== nn) {
-    vigO = mk(W, H); vigO.W = W; vigO.H = H; vigO.nn = nn; const q = vigO.c;
-    if (nn) { const g = q.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.3, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.6); g.addColorStop(0, 'rgba(8,12,30,0)'); g.addColorStop(1, 'rgba(6,10,28,.38)'); q.fillStyle = g; q.fillRect(0, 0, W, H); }
+    // -50 : vignette cuite au quart de résolution (dégradé très doux, invisible) :
+    // le drawImage plein écran lit 16x moins de pixels source.
+    const vw = Math.max(2, W >> 2), vh = Math.max(2, H >> 2);
+    vigO = mk(vw, vh); vigO.W = W; vigO.H = H; vigO.nn = nn; const q = vigO.c;
+    if (nn) { const g = q.createRadialGradient(vw * 0.5, vh * 0.45, Math.min(vw, vh) * 0.3, vw * 0.5, vh * 0.5, Math.hypot(vw, vh) * 0.6); g.addColorStop(0, 'rgba(8,12,30,0)'); g.addColorStop(1, 'rgba(6,10,28,.38)'); q.fillStyle = g; q.fillRect(0, 0, vw, vh); }
     else {
-    const g = q.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.42, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.62);
-    g.addColorStop(0, 'rgba(8,14,30,0)'); g.addColorStop(0.8, 'rgba(8,14,30,.07)'); g.addColorStop(1, 'rgba(6,10,24,.2)'); q.fillStyle = g; q.fillRect(0, 0, W, H); }
+    const g = q.createRadialGradient(vw * 0.5, vh * 0.45, Math.min(vw, vh) * 0.42, vw * 0.5, vh * 0.5, Math.hypot(vw, vh) * 0.62);
+    g.addColorStop(0, 'rgba(8,14,30,0)'); g.addColorStop(0.8, 'rgba(8,14,30,.07)'); g.addColorStop(1, 'rgba(6,10,24,.2)'); q.fillStyle = g; q.fillRect(0, 0, vw, vh); }
   }
   c.drawImage(vigO.cv, ox || 0, oy || 0, W, H);
 }
@@ -6986,8 +6999,12 @@ function drawInner(c, o) {
     }
   }
 
-  // fond plein \u00e9cran
-  c.fillStyle = P.ground2; c.fillRect(0, 0, W, H);
+  // -50 : fond seulement là où rien d'autre ne peint (pied de page + marges de secousse) :
+  // l'en-tête et les composites de lignes couvrent le reste, un plein écran de moins par frame.
+  { const fy0 = Lo.rows.length ? Lo.rows[Lo.rows.length - 1].y + RH : Lo.head;
+    c.fillStyle = P.ground2;
+    if (fy0 - sy < H) c.fillRect(0, Math.max(0, fy0 - sy), W, H - Math.max(0, fy0 - sy));
+    if (shakeA > 0) c.fillRect(0, 0, W, H); }
   let shx = 0, shy = 0;
   if (shakeA > 0) {
     if (!REDUCED) { shx = (Math.random() - 0.5) * 2 * shakeA; shy = (Math.random() - 0.5) * 2 * shakeA; }
@@ -7022,7 +7039,11 @@ function drawInner(c, o) {
     let cv = rowCache[row.i]; if (!cv) cv = rowCache[row.i] = buildRow(W, th, P, row.i, base.routes[row.i]);
     // calque lointain légèrement décalé selon la position à l'écran (parallaxe)
     // (composé une fois par décalage entier : quasi gratuit hors défilement)
-    const off = Math.round(clamp(((row.y + RH / 2) - (sy + H / 2)) * 0.03, -PM + 1, PM - 1));
+    // -50 : parallaxe gelée pendant le défilement (recomposer chaque ligne à chaque pixel
+    // de scroll = saccades) ; elle se recale en douceur 140 ms après l'arrêt.
+    if (sy !== parSy) { parSy = sy; parAt = clock; }
+    const off = (clock - parAt < 0.14 && cv.compOff != null) ? cv.compOff
+      : Math.round(clamp(((row.y + RH / 2) - (sy + H / 2)) * 0.03, -PM + 1, PM - 1));
     if (!cv.comp) cv.comp = mk(W, RH);
     if (cv.compOff !== off || (cv.compQ | 0) !== GQ * 2 + LT.eve) {
       cv.compOff = off; cv.compQ = GQ * 2 + LT.eve; const cc = cv.comp.c;
@@ -7066,9 +7087,9 @@ function drawInner(c, o) {
   TRAFN = 0;
   TINT = 1;
   MX.vis = 0;
-  if (ACCM) { railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 10 || row.y > y1 + 10) continue; waitDraw(c, row, G, b, P, th, clock); } movDraw(c, P, th, clock, y0, y1); }
+  if (ACCM) { railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 4 || row.y > y1 + 4) continue; waitDraw(c, row, G, b, P, th, clock); } movDraw(c, P, th, clock, y0, y1); }
   for (let r = 0; r < rows.length; r++) {
-    const row = rows[r]; if (row.y + row.h < y0 - 40 || row.y > y1 + 40) continue;
+    const row = rows[r]; if (row.y + row.h < y0 - 12 || row.y > y1 + 12) continue;
     if (!row.locked) {
       // filet par ligne : une erreur sur une ligne ne doit jamais faire disparaître les hélicoptères des autres
       const dep0 = depth;
@@ -7118,7 +7139,7 @@ function drawInner(c, o) {
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; if (c.setLineDash) c.setLineDash([]);
   const uiOff = UIOFF && SNAP; // l'interface ne s'éteint que pendant une vraie photo, jamais en jeu
   for (let r = 0; r < rows.length; r++) {
-    const row = rows[r]; if (row.y + row.h < y0 - 40 || row.y > y1 + 40) continue;
+    const row = rows[r]; if (row.y + row.h < y0 - 12 || row.y > y1 + 12) continue;
     if (uiOff) { if (row.locked) { const ls = lockedScene(row, W); if (ls) c.drawImage(ls.cv, 0, row.y, W, RH); } continue; } // mode photo sans interface
     try {
       if (row.locked) { if (HALO && haloFor('open', row) && row.open) haloRect(c, row.open.x, row.open.y, row.open.w, row.open.h, 8, clock); drawLocked(c, o, row, G, b, base, clock); }
@@ -8449,6 +8470,8 @@ function evScene(c, G, S, b, Lo, W, now, clock) {
   const age = clock - EVV.t0, gone = EVV.doneAt >= 0 ? clock - EVV.doneAt : -1, offer = e.st === 'offer';
   const rowOf = i => { const r = Lo.rows[i]; return r && !r.locked ? r : null; };
   const row = rowOf(e.i), row2 = e.j >= 0 ? rowOf(e.j) : null;
+  // -50 : scène d'événement hors écran = rien à dessiner (l'état ci-dessus reste suivi)
+  if (row && NOTERM && (row.y + RH < lastSY - 30 || row.y > lastSY + lastH + 30)) return;
   // v7.4 sans accueil : les scènes qui se jouaient sur le parvis se jouent dans la bande naturelle (à gauche) de la ligne concernée
   const NR = NOTERM ? (row || rowOf(0)) : null; if (NOTERM && !NR) return;
   const g = NOTERM ? { T: { x: -10, y: NR.y + 40, w: 0, h: 30 }, base: NR.y + 70, tx: -70, dy: NR.y - 10, plY1: NR.y + 96, tp: { roofH: 0, glassY: 0 } } : headGeo(Lo), T = g.T, gy = g.base, ZW = 94 + g.tx;
@@ -10438,6 +10461,7 @@ function shopWorldDraw(c, W, Lo, b, clock) {
   for (const id of BUILD_IDS) { const L = id === 'radio' || id === 'slot' || id === 'chf' ? (LV[id] | 0) : (b && b.bup ? (b.bup[id] | 0) : 0);
     if (ACCM && (id === 'term' || id === 'tour')) continue; // intégrés au terminal vertical (enseigne, tour plus haute, pastilles)
     if (L > 0) { const r = shopSpot(id, W, Lo);
+      if (r[1] + r[3] < lastSY - 20 || r[1] > lastSY + lastH + 20) continue; // -50 culling vertical
       if (id !== 'light') { // dalle béton + marquages au sol sous le bâtiment
         c.fillStyle = 'rgba(58,63,70,.5)'; rr(c, r[0] - 3, r[1] + r[3] - 7, r[2] + 6, 9, 3); c.fill();
         c.strokeStyle = 'rgba(244,242,236,.75)'; c.lineWidth = 1.2; c.setLineDash([6, 5]);
