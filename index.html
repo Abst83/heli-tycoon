@@ -2715,7 +2715,7 @@ body.u72tuto #photoBtn{display:none}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-base-vivante-31">
+<meta name="ht-build" content="v77-base-vivante-37">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -4810,6 +4810,7 @@ function planSec(){
  let h='';
  if(plan.alerts&&plan.alerts.length)h+=`<div class="pl-alerts" role="status">${plan.alerts.map(a=>`<span class="pl-al ${esc(a.k)}">${LI('alert')}${esc(a.txt)}</span>`).join('')}</div>`;
  if(ob.length>1)h+=`<div class="d-lns pl-bases">${ob.map(k=>`<button data-planbk="${k}" class="${planBk===k?'act':''}" aria-pressed="${planBk===k}">${esc(bShort(k))}</button>`).join('')}</div>`;
+ try{const tr=G.trioRoles(S,planBk);if(Array.isArray(tr)&&tr.length)h+=plqSec('Qui fait quoi','')+'<div class="pl-lines">'+tr.map(t=>`<div class="pl-line"><div class="pl-lh"><b>${esc(t.n)}</b><small>${esc(t.role)}</small></div><span class="pl-hint">${esc(t.txt)}</span></div>`).join('')+'</div>'}catch(e){}
  h+=plqSec('Planning · '+esc(plan.base),LV('Bonus +'+eur(plan.bonusEur)+'/s'));
  h+='<div class="pl-lines">'+plan.lines.map(l=>{
   const chef=l.chef.have?`<span class="pl-chef">Chef · <b>${esc(l.chef.n)}</b></span>`
@@ -6582,7 +6583,7 @@ function loop(){requestAnimationFrame(loop);const t=performance.now()/1000,dt=Ma
   }else{gold.x+=gold.vx*dt; // survol du toit du terminal (montée/descente douce), jamais à travers le bâtiment
    const k=1-(()=>{const u=Math.max(0,Math.min(1,(gold.x-180)/110));return u*u*(3-2*u)})();
    gold.y0=gold.y00+(54-gold.y00)*k;gold.y=gold.y0+(R&&R.vipDy?R.vipDy():0)}
-  if(gold.t>gold.ttl)gold=null}else{nextG-=dt;if(nextG<=0){const dir=Math.random()<.5?1:-1;const y0=150+Math.random()*80;const land=world.scrollTop<=40&&L.sky&&L.sky.acc?1:0,ldir=land?1:dir;gold={x:ldir>0?-40:W+40,y:land?54:y0,y0:land?54:y0,y00:y0,vx:ldir*W/8,t:0,ttl:9,dir:ldir,land,landK:0,pax:0,avoidK:1,rpm:1,tilt:.05,agent:0,deckX:188,deckY:88};nextG=fn('vipDelay')?+G.vipDelay(S)||90:(60+Math.random()*70)/G.vipRate(S)}}
+  if(gold.t>gold.ttl)gold=null}else{nextG-=dt;if(nextG<=0){const dir=Math.random()<.5?1:-1;const y0=150+Math.random()*80;const land=0,ldir=land?1:dir;gold={x:ldir>0?-40:W+40,y:land?54:y0,y0:land?54:y0,y00:y0,vx:ldir*W/8,t:0,ttl:9,dir:ldir,land,landK:0,pax:0,avoidK:1,rpm:1,tilt:.05,agent:0,deckX:188,deckY:88};nextG=fn('vipDelay')?+G.vipDelay(S)||90:(60+Math.random()*70)/G.vipRate(S)}}
  ctx.setTransform(DPR,0,0,DPR,0,0);
  const qAnim=!(S.qlt&&!S.qlt.anim),drawNow=qAnim||t-lastDraw>0.1;if(drawNow)lastDraw=t;
  if(!u75Frame(t)&&drawNow){if(R)R.draw(ctx,{buyMode:mode,W,H,scrollY:world.scrollTop,S,b,G,L,clock,events,gold:gold?{x:gold.x,y:gold.y,y0:gold.y0,dir:gold.dir,land:gold.land,landK:gold.landK,pax:gold.pax,avoidK:gold.avoidK,rpm:gold.rpm,tilt:gold.tilt,agent:gold.agent,deckX:gold.deckX,deckY:gold.deckY}:null});u76AccDraw(L);u75HaloDraw(L,t)}

@@ -2656,7 +2656,7 @@ const crewLvJob = (S, bk, job) => { let n = 0; if (S && S.crew) for (const id in
 function crewApply(S, b, x) {
   if (!S.crew) return;
   for (const id in S.crew) { const m = S.crew[id], d = CREW_BY[id]; if (!d || !m || m.bk !== b.k) continue; const lv = Math.min(CFG.crewMax, m.lv || 1);
-    if (d.job === 'pilote') x.spd *= 1 + 0.01 * lv; else if (d.job === 'accueil') x.t *= 1 + 0.01 * lv; else if (d.job === 'chef') x.all *= 1 + 0.01 * lv; else if (d.job === 'treuil') x.sar *= 1 + 0.05 * lv; }
+    if (d.job === 'pilote') x.spd *= 1 + 0.01 * lv; else if (d.job === 'accueil') x.t *= 1 + 0.01 * lv; else if (d.job === 'chef') { x.all *= 1 + 0.01 * lv; x.spd *= 1 + 0.005 * lv; } else if (d.job === 'treuil') x.sar *= 1 + 0.05 * lv; }
 }
 const crewMxK = (S, b) => Math.max(0.4, 1 - 0.03 * crewLvJob(S, b.k, 'meca'));
 // [{id, n, job, jobN, f, bk (prédilection), at (base d'affectation), bio, have, lv, xp, need, how (texte), bonus}]
@@ -2958,7 +2958,7 @@ function layout(W, b) {
   }
   // v7.6 : parcours passager — accueil en bas du ciel à gauche (cabine « Niv. » = seule nouvelle zone de toucher), navette sur le bord gauche
   let lastOpen = 0; for (const r of rows) if (!r.locked) lastOpen = r.i;
-  const acc = { x: 4, y: 76, w: 120, h: 56, btn: { x: 66, y: 86, w: KW, h: KH } };
+  const acc = { x: 2, y: 76, w: 56, h: 56, btn: { x: 2, y: 48, w: 56, h: KH } }; // colonne de bâtiments alignée à gauche (x=2, 56 px) // prix + niveau en plaque au-dessus du terminal (plus de cabine à côté)
   const rail = { x: 10, y0: 128, y1: rows.length ? rows[lastOpen].y + 52 : head };
   const OFF = -1000; // leurres hors écran (dépréciés) : du code non migré ne plante pas, rien n'apparaît ni ne se touche
   return { W, head, row, rows, height: head + rows.length * row + 220, noBus: true, noTerm: true,
@@ -4765,6 +4765,18 @@ function crewAt(S, bk, now) {
   { const nb = {}; for (const m of out) { const key = m.post + ':' + m.i; m.slot = nb[key] || 0; nb[key] = m.slot + 1; } } // v7.4 : rang sur l'aire (0, 1, 2…) pour étaler les personnes
   Object.assign(CAT, { S, v: bxV, bk, t: slot, mx: mk, no: openRoutes(b), r: out }); return out;
 }
+// rôles visibles et chiffrés du trio de départ (aucune action cachée)
+function trioRoles(S, bk) {
+  S = S || curS; bk = bkOf(S, bk); const b = S.bases[bk]; if (!b) return [];
+  const at = crewAt(S, bk), lea = at.find(p => p.id === 'lea'), cam = at.find(p => p.id === 'camille');
+  const lm = S.crew && S.crew.lea, cm = S.crew && S.crew.camille, B = boss(S);
+  const leaMul = lea && lea.post === 'cabin' ? pilotMul(S, b, lea.i, 'lea') : 1;
+  return [
+    { id: 'lea', n: 'Léa', role: 'Pilote', txt: lea && lea.post === 'cabin' ? 'Vole sur ' + BASES[bk].routes[lea.i] + ' · +' + Math.round((leaMul - 1) * 1000) / 10 + ' % sur la ligne · ' + fatWord(lm ? lm.fat || 0 : 0, !!(lm && lm.rest)) : 'Au repos · bonus pilote 0 %' },
+    { id: 'camille', n: 'Camille', role: 'Cheffe de base · dispatch', txt: cm ? 'Base +' + (cm.lv || 1) + ' % · rotations +' + Math.round((cm.lv || 1) * 5) / 10 + ' % · gère les événements au terminal' : 'Absente de cette base' },
+    { id: 'boss', n: B.n, role: 'Patron', txt: 'Contrats, décisions d\'événements et mini-jeux : à toi de jouer, sur le tarmac' }
+  ];
+}
 const pilotOf = (S, b, i) => { const A = crewAt(S, b.k); for (const p of A) if (p.post === 'cabin' && p.i === i) return p.id; return ''; };
 
 // =====================================================================================================
@@ -5599,7 +5611,7 @@ Object.assign(API, { accInfo, accUp, accMul, accEqName, accCostLog, accAfford, v
 // ----- v7.7 (ajouts) -----
 Object.assign(API, { routeType: (bk, i) => { const t = missionType(bk, i); return { id: t, n: CFG.missionN[t] || t, mul: bk >= 6 ? CFG.typeMul[t] || 1 : 1 }; }, exchangeInfo, exchangeGold, decoCostCash, mgState, mgDone, mgFix, newMg, baseUpList, baseUpBuy, baseUpLv, baseUpCost, modelBuyInfo, buyModel });
 // ----- v7.7 tranche B (ajouts) -----
-Object.assign(API, { teamPlan, teamAct, trainCost, specOf, pilotMul, partCost, aogCost, aogRepair });
+Object.assign(API, { trioRoles, teamPlan, teamAct, trainCost, specOf, pilotMul, partCost, aogCost, aogRepair });
 // ----- v7.7 tranche D (ajouts) -----
 Object.assign(API, { repState, repAdd, repMul, rivalState, rivalRecover, fuelState, fuelBuy, fuelPrice, fuelMul, brandState, brandSet, incomeDetail, qltState, qltSet, coFix, qltFix });
 // ----- v7.7 tranche E (ajouts) -----
