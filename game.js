@@ -2952,7 +2952,8 @@ function layout(W, b) {
     const y = head + i * row, info = { x: 84, y: y + 92, w: 80, h: 20 }, mx = { x: info.x + info.w + 6, y: info.y + 2, w: 32, h: 32 };
     // bouton niveau/prix d'origine v7.6 (demande de Julien) : cabine 56×42, enseigne prix + plaque niveau ;
     // « Détails » discret à sa droite, zones tactiles sans recouvrement et priorité tactile conservée.
-    const mgr = { cx: mx.x + mx.w + 6 + 15, cy: y + 101, r: 15 }, bt = { x: mgr.cx + mgr.r + 17, y: y + 80, w: KW, h: KH };
+    const dxS = Math.min(0, W - 375); // petit écran : chef + cabine + Détails glissent à gauche, rien ne déborde
+    const mgr = { cx: mx.x + mx.w + 6 + 15 + dxS, cy: y + 101, r: 15 }, bt = { x: mgr.cx + mgr.r + 17, y: y + 80, w: KW, h: KH };
     const detW = Math.max(36, Math.min(48, W - 6 - (bt.x + bt.w + 8)));
     const det = { x: bt.x + bt.w + 8, y: bt.y, w: detW, h: KH };
     rows.push({ i, y, h: row, locked: i >= n, padX: 126, padY: y + row * 0.62, destX: W - 46,
@@ -4751,10 +4752,10 @@ function crewCard(S, id) { S = S || curS; if (id === 'boss') return Object.assig
 // pilotes au repos ou déplacés) recevaient des lignes « sans pilote » et un cockpit vide. On matérialise
 // des pilotes de ligne (recrues persistantes, formables) pour couvrir toutes les lignes ouvertes.
 const LINE_PILOT_N = ['Alice','Chloé','Nour','Maëlle','Zoé','Clara','Lina','Sarah','Jade','Manon','Elsa','Anaïs','Salomé','Leïla','Agathe','Romane','Fatou','Hana','Marta','Sienna','Ayla','Louise','Noémie','Yuna','Ambre','Lou','Iris','Victoire','Malik','Baptiste','Noah','Sacha','Théo','Rayan','Lucas','Elias','Jules','Nathan','Adam','Gabriel'];
-function linePilotDef(bk, i) {
-  const id = 'lp' + bk + '_' + i;
-  if (!CREW_BY[id]) { const n = LINE_PILOT_N[(bk * 10 + i) % LINE_PILOT_N.length];
-    CREW_BY[id] = { id, n, job: 'pilote', f: (bk * 10 + i) % 3 ? 1 : 0, bk, bio: 'Pilote de ligne affectée à ' + BASES[bk].n + '.', spec: '', how: { t: 'recrue' }, gen: 1 }; }
+function linePilotDef(bk, i, relief) {
+  const id = 'lp' + bk + '_' + i + (relief ? 'r' : ''); // relief : pilote de relève distinct (jamais le même id deux fois)
+  if (!CREW_BY[id]) { const n = LINE_PILOT_N[(bk * 10 + i + (relief ? 37 : 0)) % LINE_PILOT_N.length];
+    CREW_BY[id] = { id, n, job: 'pilote', f: (bk * 10 + i + (relief ? 1 : 0)) % 3 ? 1 : 0, bk, bio: (relief ? 'Pilote de relève affectée à ' : 'Pilote de ligne affectée à ') + BASES[bk].n + '.', spec: '', how: { t: 'recrue' }, gen: 1 }; }
   return CREW_BY[id];
 }
 function ensureLinePilots(S) {
@@ -4792,8 +4793,8 @@ function crewAt(S, bk, now) {
     const taken = {}, placed = {};
     for (const [id, lv] of by.pilote) { const m = S.crew[id]; if (m && !m.rest && m.ln >= 0 && lines.indexOf(m.ln) >= 0 && !taken[m.ln]) { taken[m.ln] = id; placed[id] = 1; put(id, lv, 'cabin', m.ln); } }
     const free = lines.filter(i => !taken[i]); let fk = 0;
-    for (const [id, lv] of by.pilote) { if (placed[id]) continue; const m = S.crew[id]; if (m && !m.rest && fk < free.length) { taken[free[fk]] = id; put(id, lv, 'cabin', free[fk++]); } else put(id, lv, 'rest', -1); }
-    for (const i of lines) if (!taken[i]) { const d = linePilotDef(bk, i); put(d.id, 1, 'cabin', i); } } // relève : jamais de ligne ouverte sans pilote
+    for (const [id, lv] of by.pilote) { if (placed[id]) continue; placed[id] = 1; const m = S.crew[id]; if (m && !m.rest && fk < free.length) { taken[free[fk]] = id; put(id, lv, 'cabin', free[fk++]); } else put(id, lv, 'rest', -1); }
+    for (const i of lines) if (!taken[i]) { let d = linePilotDef(bk, i); if (placed[d.id]) d = linePilotDef(bk, i, 1); put(d.id, 1, 'cabin', i); } } // relève distincte : jamais de ligne ouverte sans pilote, jamais un id en double
   const mk = mxBusy(b); by.meca.forEach(([id, lv], k) => k === 0 ? (mk >= 0 ? put(id, lv, 'hangar', mk) : put(id, lv, 'pad', lines.length ? lines[(slot + k) % lines.length] : -1)) : put(id, lv, k === 1 && mk >= 0 ? 'hangar' : 'rest', k === 1 && mk >= 0 ? mk : -1));
   // v7.4 : plus d'accueil (poste 'desk' supprimé) : cheffe·chef de base sur l'aire de la ligne 1, agents d'escale sur les aires (accueil des passagers)
   const L0 = lines.length ? lines[0] : 0;

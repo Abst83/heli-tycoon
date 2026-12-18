@@ -2715,7 +2715,7 @@ body.u72tuto #photoBtn{display:none}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-base-vivante-41">
+<meta name="ht-build" content="v77-base-vivante-42">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -4431,8 +4431,7 @@ function checkAch(){const pt=S.pt||0;if(!boot.on&&pt<100)return;
 // Aujourd'hui = tout ce qui s'encaisse ou se décide : prime, coffre, colis, café, chat, lettres à lire,
 // missions, fidèle à accueillir, campagne en cours, contrats. Équipe = planning, visites, fiches.
 // Mini-jeux. Carnet = rang, succès, album, journal, réglages, repliés : rien d'urgent, tout reste accessible.
-// Les écrans d'info sans action (bulletin, calendrier, historique du courrier, listes complètes) ont été retirés :
-// leurs nouveautés arrivent déjà en toast et dans le décor. Aucune donnée de sauvegarde touchée.
+// Courrier, calendrier et campagne vivent dans Aujourd'hui (postSec) ; aucune donnée de sauvegarde touchée.
 // carGo(ancien) retombe sur le bon onglet et déplie la bonne partie ; anciennes valeurs de carTab aussi.
 let carTab='jour',carJump='',crewSel=null,crewAsk=false;
 const CAR_OLD={brief:'jour',post:'jour',ct:'jour',jour:'jour',crew:'crew',rank:'carnet',ach:'carnet',alb:'carnet',jrn:'carnet',prog:'carnet',set:'carnet',carnet:'carnet',jeux:'jeux',mg:'jeux'};
@@ -4787,6 +4786,8 @@ function calItems(){const K=gCall('calState');if(!K)return[];const out=[];
  if(K.jalon&&K.jalon.n){const dl=+K.jalon.left||0;out.push({b:String(K.jalon.n).replace(/^J\d+\s*·\s*/,''),s:'Jalon du jour '+fmt(+K.jalon.d||0),e:dl>0?'J+'+dl:'Aujourd\'hui',d:dl})}
  if(K.lic&&+K.lic.pts>0)out.unshift({b:plur(+K.lic.pts,'point')+' de licence',s:'à placer dans Agrandir › Concession',e:'Prêt',c:'hot',d:-1});
  return out.sort((a,b)=>a.d-b.d)}
+function offSec(no){const o=S.uiOff;if(!o||!Array.isArray(o.lines)||!o.lines.length)return'';
+ return DSEC(no,'Dernier retour',dShort(o.at))+`<table class="d-t c-off"><tbody><tr><th>Absence</th><td>${fmtT(+o.sec||0)}</td></tr><tr><th>Encaissé</th><td>+${eur(+o.tot||0)}</td></tr>${o.lines.map(l=>`<tr><td colspan="2" class="p">${esc(l)}</td></tr>`).join('')}</tbody></table>`}
 function postSec(){let h='',n=1;const no=()=>p2(n++);
  h+=campSec(no);
  const P=progS();
@@ -4796,6 +4797,7 @@ function postSec(){let h='',n=1;const no=()=>p2(n++);
  if(P&&Array.isArray(P.list)&&P.list.length){const f=Math.min(1,(+P.n||0)/Math.max(1,+P.tot||1));h+=DSEC(no(),'Nouveautés reçues','');
   h+=`<div class="p-cnt"><span class="c-bar"><i style="width:${(f*100).toFixed(1)}%"></i></span><b>${fmt(+P.n||0)} / ${fmt(+P.tot||0)}</b></div>`;
   h+='<table class="d-t p-hist"><tbody>'+P.list.slice(0,14).map(x=>`<tr><td class="no">J${fmt((+x.d||0)+1)}</td><td><b>${esc(x.n||'')}</b><small>${esc(x.kn||'')}${x.bk>=0&&x.bk!=null&&x.kind!=='mech'?' · '+esc(bName(+x.bk)):''}</small></td></tr>`).join('')+'</tbody></table>'}
+ h+=offSec(no());
  return h}
 
 // ----- Aujourd'hui : 3 missions, coffre, prime du jour (gros boutons chiffrés) -----

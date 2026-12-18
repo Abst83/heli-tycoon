@@ -4780,12 +4780,12 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
   const y = row.y, W = lastW, pd = rowPad[i] || { x: W - 46, y: LY, r: 13 };
   const Q = GEO; Q.hx = row.padX; Q.hy = row.padY - cyOff; Q.dx = pd.x; Q.dy = y + pd.y - cyOff;
   Q.d1x = Q.dx - clamp((W - 320) * 0.4 + 26, 26, 56); Q.d1y = y + 17; Q.h1x = Q.hx + 52; Q.h1y = y + 54; Q.top = y; Q.sc = sc; Q.ty = sp.ty || 'l'; Q.edge = 58.5; // attentes à l'écart des aires ; borne anti-terminal selon le modèle de la ligne
-  const managed = !!b.mr[i], rr = !!b.rr[i], rt = b.rt[i];
+  const managed = !!b.mr[i], runR = !!b.rr[i], rt = b.rt[i]; // runR, jamais « rr » : rr() est le rectangle arrondi global (badge pilote plus bas)
   // tours complets (bouclage de b.rt) : phase continue d'une rotation à l'autre
   if (LRT[i] >= 0 && rt < LRT[i] - 0.3) LCYC[i] = (LCYC[i] + 1) % 840;
   LRT[i] = rt;
-  if (LRR[i] && !rr && !managed) LLAND[i] = clock; // vol manuel terminé : posé
-  LRR[i] = rr ? 1 : 0;
+  if (LRR[i] && !runR && !managed) LLAND[i] = clock; // vol manuel terminé : posé
+  LRR[i] = runR ? 1 : 0;
   if (hold === 2) return 0; // visite en cours sur l'aire : l'appareil y est en atelier, pas de trafic
   let nv = 0, homeDust = 0, dstDust = 0, wave = 0, spin = true;
   const T = ROWT; // durée visuelle d'une rotation (route().T, déjà ralentie par le moteur), pour doser le nombre de passagers visibles
@@ -4805,7 +4805,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
     }
   } else {
     const A = schedOf(1), V = VIS[nv++]; V.j = 0;
-    if (rr) { // vol manuel : embarquement express puis la rotation complète, posé au retour
+    if (runR) { // vol manuel : embarquement express puis la rotation complète, posé au retour
       const H = pose(rt, A, Q, clock, i * 3);
       V.ph = H.ph; V.u = H.u; V.x = H.x; V.y = H.y; V.dir = H.dir; V.tilt = H.tilt; V.bank = H.bank; V.air = H.air; V.wu = -1; V.gs = A[1] * ROWT; V.cyc = LCYC[i];
       V.rpm = H.ph === 0 ? 0.06 + 0.94 * sstep(H.u * 1.08) : H.ph === 5 ? rpmGround(H.u) : 1; V.lb = H.ph === 0 ? (H.u < 0.45 ? 'start' : 'spool') : phLabel(H.ph, H.u, 0, 1);
@@ -4869,7 +4869,7 @@ function traffic(c, row, b, i, n, P, sc, sp, spS, shP, shF, cyOff, padMode, dstM
     if (Math.abs(gx - Q.dx) < 20 && near > dstDust) { dstDust = near; dI = k; }
     if ((V.ph === 9 && V.u > 0.3) || (V.ph === 1 && V.u < 0.6)) wave = 1;
   }
-  if (VIS[0].ph === 0 && !VIS[0].air && (managed || rr) && VIS[0].u < 0.12) wave = 1;
+  if (VIS[0].ph === 0 && !VIS[0].air && (managed || runR) && VIS[0].u < 0.12) wave = 1;
   { const Rr = Math.max(8, GR - 2), g0 = spS.g || sp.g; // v7.5 (n°51/52) : ombre des pales tournante + souffle selon le terrain
     if (homeDust > 0.02) { const V = VIS[hI], hx = V.x + (g0 ? g0.hx * spS.s * V.dir : 0), alt = Math.max(0, gH - (V.y + cyOff)); downwash(c, hx, row.padY + 4, homeDust, V.air ? 1 : V.rpm, Rr, ROTA[i * 4 + (V.j & 3)], clock, i, padMode, dustCol, 4 + alt * 0.55); }
     if (dstDust > 0.02) { const V = VIS[dI], hx = V.x + (g0 ? g0.hx * spS.s * V.dir : 0), alt = Math.max(0, gD - (V.y + cyOff)); downwash(c, hx, gD + 1, dstDust, V.air ? 1 : V.rpm, Rr * 0.9, ROTA[i * 4 + (V.j & 3)], clock, i + 1, dstMode, dustCol, 3 + alt * 0.5); } }
@@ -6778,7 +6778,16 @@ function drawInner(c, o) {
   if (ACCM) { railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 10 || row.y > y1 + 10) continue; waitDraw(c, row, G, b, P, th, clock); } movDraw(c, P, th, clock, y0, y1); }
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r]; if (row.y + row.h < y0 - 40 || row.y > y1 + 40) continue;
-    if (!row.locked) { drawRow(c, o, row, G, S, b, P, now, clock, base); if (MX.on[row.i] && row.y + RH > y0 && row.y < y1) MX.vis = 1; }
+    if (!row.locked) {
+      // filet par ligne : une erreur sur une ligne ne doit jamais faire disparaître les hélicoptères des autres
+      const dep0 = depth;
+      try { drawRow(c, o, row, G, S, b, P, now, clock, base); }
+      catch (e) {
+        if (!errLogged) { errLogged = true; console.error('HTR.drawRow', row.i, e); }
+        try { while (depth > dep0) { c.restore(); depth--; } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; if (c.setLineDash) c.setLineDash([]); } catch (_) { /* rien */ }
+      }
+      if (MX.on[row.i] && row.y + RH > y0 && row.y < y1) MX.vis = 1;
+    }
   }
   // navette (ou, sans minibus, flux de passagers vers l'accueil)
   if (NOTERM) { for (let k = 0; k < RIDE.length; k++) RIDE[k].on = 0; } else if (NOBUS) paxFlow(c, Lo, W, y0, y1, clock, dt); else drawShuttle(c, o, G, S, b, Lo, now, clock);
@@ -9109,11 +9118,11 @@ function miniBase(ctx, x, y, w, h, G, S, k, now, clock) {
         if (r.locked || r.y > HV) continue; const i = r.i;
         const RM = miniModel(G, S, b, k, i), L = (b.rl && b.rl[i]) || 0, tier = L >= 400 ? 3 : L >= 100 ? 2 : L >= 25 ? 1 : 0;
         const sc = Math.round((0.86 + i * 0.035) * 100) / 100 * RM.k, lv = RM.liv || livForRow(G, S, b, i);
-        const managed = !!(b.mr && b.mr[i]), rr = !!(b.rr && b.rr[i]);
+        const managed = !!(b.mr && b.mr[i]), runR = !!(b.rr && b.rr[i]);
         const pd = o.pads[i] || { x: MBW - 46, y: LY, r: 13 }, cy = 12.5 * sc;
         const Q = GEO; Q.hx = r.padX; Q.hy = r.padY - cy; Q.dx = pd.x; Q.dy = r.y + pd.y - cy; Q.d1x = Q.dx - 40; Q.d1y = r.y + 17; Q.h1x = Q.hx + 52; Q.h1y = r.y + 54; Q.top = r.y; Q.sc = sc; Q.ty = RM.ty; Q.edge = 58.5;
         let H0 = null, spin = false;
-        if (managed || rr) { const T = 9 + i * 0.7, tau = managed ? ((clock / T + i * 0.37) % 1) : clamp(+b.rt[i] || 0, 0, 0.999); H0 = pose(tau, schedOf(1), Q, clock, i * 3); spin = true; }
+        if (managed || runR) { const T = 9 + i * 0.7, tau = managed ? ((clock / T + i * 0.37) % 1) : clamp(+b.rt[i] || 0, 0, 0.999); H0 = pose(tau, schedOf(1), Q, clock, i * 3); spin = true; }
         const hx = H0 ? H0.x : Q.hx, hy = H0 ? H0.y : Q.hy, dir = H0 ? H0.dir : 1, tilt = H0 ? H0.tilt : 0, bank = H0 ? H0.bank : 0, air = H0 ? H0.air : 0;
         const sp = heliSprite(HELI_COL[i % 10], tier, sc, false, spin, RM.ty, RM.reg, lv, MINISPR), sh = heliShadow(RM.ty, sc, air);
         // ombre au sol (suit l'altitude), lumières de l'aire la nuit
