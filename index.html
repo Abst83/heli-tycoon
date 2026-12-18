@@ -2715,7 +2715,7 @@ body.u72tuto #photoBtn{display:none}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-base-vivante-42">
+<meta name="ht-build" content="v77-base-vivante-43">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -2743,7 +2743,7 @@ body.u72tuto #photoBtn{display:none}
   var bot=16;try{if(n){var r=n.getBoundingClientRect();if(r.height)bot=Math.max(16,innerHeight-r.top+8)}}catch(e){}
   var cond='"Avenir Next Condensed","Arial Narrow",Roboto,system-ui,sans-serif';
   b.id='ht-upd';b.setAttribute('role','status');b.setAttribute('aria-label','Nouvelle version disponible');
-  b.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:'+bot+'px;max-width:560px;margin:0 auto;z-index:8;display:flex;align-items:center;gap:9px;padding:7px 7px 7px 12px;border:2px solid #131519;border-radius:7px;background:linear-gradient(180deg,rgba(58,63,70,.96),rgba(40,44,50,.96));color:#ece5d3;box-shadow:0 4px 0 #131519,0 10px 24px rgba(3,10,20,.4),inset 0 1px 0 rgba(255,255,255,.18);font:800 13px/1.15 '+cond+';letter-spacing:.08em;text-transform:uppercase';
+  b.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:'+bot+'px;max-width:560px;margin:0 auto;z-index:60;display:flex;align-items:center;gap:9px;padding:7px 7px 7px 12px;border:2px solid #131519;border-radius:7px;background:linear-gradient(180deg,rgba(58,63,70,.96),rgba(40,44,50,.96));color:#ece5d3;box-shadow:0 4px 0 #131519,0 10px 24px rgba(3,10,20,.4),inset 0 1px 0 rgba(255,255,255,.18);font:800 13px/1.15 '+cond+';letter-spacing:.08em;text-transform:uppercase';
   b.innerHTML='<span style="flex:none;width:9px;height:9px;border-radius:50%;background:#57d977;box-shadow:0 0 8px rgba(87,217,119,.9),inset 0 -1px 2px rgba(0,0,0,.35)"></span>'
    +'<span style="flex:1;min-width:0">Radio · Nouvelle version<span style="display:block;font-weight:600;letter-spacing:.04em;text-transform:none;color:#a79f8d;font-size:12px">Ta sauvegarde est conservée</span></span>'
    +'<button type="button" data-ht="go" style="flex:none;min-height:40px;padding:0 14px;border:2px solid #131519;border-radius:6px;background:linear-gradient(180deg,#f0731f,#d95404);color:#fff;font:800 13px/1 '+cond+';letter-spacing:.09em;text-transform:uppercase;box-shadow:0 3px 0 #131519,inset 0 1px 0 rgba(255,255,255,.35);cursor:pointer">Mettre à jour</button>'
@@ -2752,17 +2752,28 @@ body.u72tuto #photoBtn{display:none}
   b.querySelector('[data-ht="go"]').addEventListener('click',function(){b.remove();apply()});
   document.body.appendChild(b)}
  sw.addEventListener('controllerchange',function(){if(had)strip();had=true});
+ sw.addEventListener('message',function(e){if(e.data==='HT_UPDATE_AVAILABLE'&&sw.controller)strip()});
+ function watch(w){if(!w)return;w.addEventListener('statechange',function(){
+  if(w.state==='installed'&&sw.controller)strip()})}
+ function check(force){
+  if(!reg)return;
+  if(!force&&Date.now()-lastChk<60*1000)return;
+  lastChk=Date.now();
+  if(reg.waiting&&sw.controller){strip();return}
+  reg.update().then(function(){
+   if(reg.waiting&&sw.controller)strip();else watch(reg.installing);
+  }).catch(function(){})}
  window.addEventListener('load',function(){
   sw.register('sw.js',{scope:'./',updateViaCache:'none'}).then(function(r){
    reg=r;
    if(r.waiting&&sw.controller)strip();
-   r.addEventListener('updatefound',function(){
-    var w=r.installing;if(!w)return;
-    w.addEventListener('statechange',function(){
-     if(w.state==='installed'&&sw.controller)strip()})});
-   r.update().catch(function(){});
-   document.addEventListener('visibilitychange',function(){
-    if(!document.hidden&&Date.now()-lastChk>30*60*1000){lastChk=Date.now();r.update().catch(function(){})}});
+   watch(r.installing);
+   r.addEventListener('updatefound',function(){watch(r.installing)});
+   check(true);
+   document.addEventListener('visibilitychange',function(){if(!document.hidden)check(false)});
+   window.addEventListener('pageshow',function(){check(false)});
+   window.addEventListener('focus',function(){check(false)});
+   setInterval(function(){if(!document.hidden)check(false)},10*60*1000);
   }).catch(function(){})});
 })();
 </script>
