@@ -2715,7 +2715,7 @@ body.u72tuto #photoBtn{display:none}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-base-vivante-47">
+<meta name="ht-build" content="v77-base-vivante-48">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -2958,7 +2958,10 @@ function loadS(o){if(!o||typeof o!=='object'||o.v!==3)return null;const f=G.newS
 const LOC0=!badSave&&S&&S.v===3?+S.last||0:0;let noSave=0;
 // S.last ne bouge pas quand l'appli est en arrière-plan : les gains d'absence sont comptés au retour
 if(S.pt===undefined)S.pt=S.seen?600:0;
-const save=()=>{if(noSave)return;if(!document.hidden)S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let saveWarned=0;
+const save=()=>{if(noSave)return;if(!document.hidden)S.last=Date.now();
+ try{localStorage.setItem(KEY,JSON.stringify(S));saveWarned=0}
+ catch(e){if(!saveWarned){saveWarned=1;try{toast('⚠ Sauvegarde impossible (stockage plein ?) : exporte ton code HT3: dans Compagnie › Sauvegarde',{pri:3})}catch(_){}}}};
 const B=()=>S.bases[S.cur];
 
 // ---------- son ----------
@@ -3012,9 +3015,9 @@ function addCash(b,g){g=finN(+g||0);b.cash=finN(b.cash+g);b.earned=finN(b.earned
 function pulse(el,c){if(!el)return;el.classList.remove(c);void el.offsetWidth;el.classList.add(c);clearTimeout(el['_p'+c]);el['_p'+c]=setTimeout(()=>el.classList.remove(c),1200)}
 
 // ---------- canvas et monde ----------
-const cv=$('cv'),ctx=cv.getContext('2d'),world=$('world');let W=0,H=0,DPR=1;
+const cv=$('cv'),ctx=cv.getContext('2d'),world=$('world');let W=0,H=0,DPR=1,autoCap=0;
 let WT=0; // haut du monde (sous la zone sûre) en pixels d'écran
-function qltCap(){try{return fn('qltState')?G.qltState(S).canv:2}catch(e){return 2}}
+function qltCap(){let c=2;try{c=fn('qltState')?G.qltState(S).canv:2}catch(e){}return autoCap?Math.min(c,autoCap):c}
 function resize(){W=window.innerWidth;WT=world.getBoundingClientRect().top;H=Math.max(1,window.innerHeight-WT);DPR=Math.min(qltCap(),window.devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR}
 window.addEventListener('resize',resize);resize();setTimeout(resize,300);
 const inR=(x,y,r,p=0)=>x>=r.x-p&&x<=r.x+r.w+p&&y>=r.y-p&&y<=r.y+r.h+p;
@@ -3033,13 +3036,13 @@ function btnAt(x,y){const b=B(),L=G.layout(W,b);if(u76AccHit(x,y,L))return{kind:
  if(!(G.CFG&&G.CFG.noBus)&&inBtn(x,y,L.shuttle.btn,L.shuttle.mgr))return{kind:'s',i:0};if(!u74NT()&&inBtn(x,y,L.term.btn,L.term.mgr))return{kind:'t',i:0};return null}
 let hold=null,holdUsed=0,tapCb=0,tapCt=0; // tapCb : touchers « rush » enchaînés (son de collecte en chaîne)
 // achat maintenu : première répétition à 550 ms, annulé si le doigt bouge de plus de 8 px
-world.addEventListener('pointerdown',e=>{const x=e.clientX,y=e.clientY-WT+world.scrollTop,t=btnAt(x,y);if(!t)return;holdUsed=0;
+world.addEventListener('pointerdown',e=>{if(hold)return;const x=e.clientX,y=e.clientY-WT+world.scrollTop,t=btnAt(x,y);if(!t)return;holdUsed=0;
  let delay=550;const step=()=>{if(!hold)return;holdUsed=1;if(!doBuy(t.kind,t.i,true)){stopHold();return}delay=Math.max(60,(delay===550?320:delay)*.82);hold.tm=setTimeout(step,delay)};
- hold={t,x:e.clientX,y:e.clientY,tm:setTimeout(step,delay)}});
-world.addEventListener('pointermove',e=>{if(hold&&!holdUsed&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>8)stopHold()},{passive:true});
+ hold={t,x:e.clientX,y:e.clientY,pid:e.pointerId,tm:setTimeout(step,delay)}});
+world.addEventListener('pointermove',e=>{if(hold&&e.pointerId===hold.pid&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>(holdUsed?14:8))stopHold()},{passive:true});
 function stopHold(){if(hold){clearTimeout(hold.tm);if(holdUsed&&hold.tot>1)au('buyRelease',hold.tot);hold=null}}
-['pointerup','pointercancel','pointerleave'].forEach(ev=>world.addEventListener(ev,stopHold));
-world.addEventListener('scroll',()=>{if(hold&&!holdUsed)stopHold()},{passive:true});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>world.addEventListener(ev,e=>{if(!hold||e.pointerId===hold.pid)stopHold()}));
+world.addEventListener('scroll',()=>{if(hold)stopHold()},{passive:true});
 // objets du décor liés aux événements (drone, débris, voyant…) : HTR.pick d'abord, puis HTG.evAct (tant qu'ils existent)
 // HTR.pick prend des coordonnées monde (y avec le défilement) ; l'objet renvoyé ({kind:'ev', id:uid, act, i}) part tel quel vers HTG.evAct
 function pickTap(x,y,sy){if(!R||typeof R.pick!=='function')return false;let p=null;try{p=R.pick(x,y)}catch(e){p=null}if(p&&p.kind&&p.kind!=='ev'&&u7Pick(p,x,sy))return true;if(!p||!p.act)return false;
@@ -3236,7 +3239,7 @@ function svParse(t){t=String(t||'').replace(/\s+/g,'');if(!t)return{e:''};
  if(t.slice(0,4).toUpperCase()!=='HT3:')return{e:'Code invalide : il commence par HT3:'};
  let o;try{const r=atob(t.slice(4)),b=new Uint8Array(r.length);for(let i=0;i<r.length;i++)b[i]=r.charCodeAt(i);o=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b))}catch(e){return{e:'Code incomplet ou abîmé : recopie-le en entier.'}}
  if(!o||typeof o!=='object'||o.v!==3||!Array.isArray(o.bases))return{e:'Ce code ne contient pas une partie Heli Tycoon.'};
- try{const f=G.newState();for(const k in f)if(o[k]===undefined)o[k]=f[k];o=G.migrate(o)||o;if(!o.bases[o.cur])throw 0}catch(e){return{e:'Partie illisible par cette version du jeu.'}}
+ try{const f=G.newState();for(const k in f)if(o[k]===undefined)o[k]=f[k];o=G.migrate(o)||o;if(!o.bases[o.cur])throw 0;if(!sOk(JSON.parse(JSON.stringify(o))))throw 0}catch(e){return{e:'Partie illisible par cette version du jeu.'}}
  return{s:o}}
 const svDesc=o=>'Rang '+fmt(o.rank||1)+' · '+eur(o.life||0)+' encaissés';
 function svCheck(){const r=svParse(svIn);svMsg=!svIn.trim()?null:r.e?{c:'er',m:r.e}:{c:'ok',m:'Code valide · '+svDesc(r.s)+'. Maintiens « Importer ».'};return r}
@@ -3245,6 +3248,7 @@ function svCopy(){svCode=svEnc();const n=svCode.length;
  try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(svCode).then(ok,ko);else ko()}catch(e){ko()}}
 function svImport(){const r=svCheck();if(r.e!==undefined){if(!svMsg)svMsg={c:'er',m:'Colle d\'abord un code.'};return}
  // la partie actuelle n'est remplacée qu'ici, après l'appui maintenu
+ try{const old=localStorage.getItem(KEY);if(old)localStorage.setItem(KEY+'_avant_import',old)}catch(e){}
  S=r.s;save();svMsg={c:'ok',m:'Partie importée · rechargement…'};setTimeout(()=>location.reload(),150)}
 function svSec(){if(!svSrcP)svSrc().then(h=>{if(svSrcP)svSrcP.v=h}).catch(()=>{});
  const stp=(k)=>{const d=SV_STEPS[k];return`<ol class="u7-list">${d[1].map(x=>`<li>${LI('check')}<span>${x}</span></li>`).join('')}<li>${LI('alert')}<span>${d[2]}</span></li></ol>`};
@@ -6582,7 +6586,11 @@ function u76Push(el,d){const k=el.id,v=d?`0 ${Math.round(d)}px`:'';if(u76D[k]!==
 // bandeau : se range à droite de l'accueil (même hauteur), le texte se réajuste à la nouvelle largeur
 function u76Side(el,x){const v=x?Math.round(x)+'px':'';if(el.classList.contains('u76side')!==!!v)el.classList.toggle('u76side',!!v); // le bandeau réécrit sa classe : remise à chaque image
  if((el._u76x||'')===v)return;el._u76x=v;el.style.left=v;el.style.marginLeft=v?'0':'';try{bnFit=0}catch(_){}u76Chg=1}
+let u76Key='';
 function u76Stack(){const bns=BN_IDS.map(id=>$(id)).filter(Boolean),els=[$('goal'),$('toast')].filter(Boolean);
+ // rien n'a bougé (défilement, bandeaux, écrans) : aucun accès layout, la pile est déjà en place
+ const _k=[Math.round(world.scrollTop),W,H,WT,sel?1:0,mOn?1:0,ovOn?1:0,fol?1:0,bl0?1:0,document.body.className].join('|')+'#'+bns.map(e=>e.className+':'+e.textContent.length).join(',')+'#'+els.map(e=>e.className+':'+e.textContent.length).join(',');
+ if(_k===u76Key)return;u76Key=_k;
  const r=u76AccBtn(),tu=document.body.classList.contains('u72tuto'),off=!r||sel||mOn||ovOn||fol||bl0;
  if(off){for(const e of bns){u76Push(e,0);u76Side(e,0)}for(const e of els)u76Push(e,0)}
  else{let L=null;try{L=G.layout(W,B())}catch(e){}const sa=L&&L.sky&&L.sky.acc,st=world.scrollTop,a0=WT+r.y-st,a1=a0+r.h;
@@ -6611,12 +6619,15 @@ function u76GoalAcc(g){const tu=!!(g&&g.kind==='tuto'),a=tu?u76AccBtn():null,on=
  de.setProperty('--u76gx',Math.round(a.x+a.w+10)+'px');de.setProperty('--u76sy',Math.round(WT+a.y+a.h+13)+'px');de.setProperty('--u76gh',Math.max(44,Math.round(WT+bot+4-gt))+'px')}
 // ---------- boucle ----------
 const events=[];let eCur=-1,eLast=0,ema=0,clock=0,lt=performance.now()/1000,acc=0,pAcc=0,shown=0,lastCur=-1;
-let lastDraw=0;
-function loop(){requestAnimationFrame(loop);const t=performance.now()/1000,dt=Math.min(.5,t-lt);lt=t;clock+=dt;
- G.tick(S,dt,events);fxUI();if(!document.hidden)S.pt=(S.pt||0)+dt;toastTick();
+let lastDraw=0,spacerH=-1,perfEma=8,perfCool=0,pPhase=0;const loopErr={};function loopLog(ph,e){const k=ph+':'+(e&&e.message||e);if(loopErr[k])return;loopErr[k]=1;try{console.error('[HT loop]',ph,e)}catch(_){}}
+function loop(){requestAnimationFrame(loop);const _f0=performance.now(),t=_f0/1000;
+ if(t-lt<0.0135)return; // plafond ~60 i/s : sur écran 120 Hz, moitié du travail, même rendu
+ const dt=Math.min(.5,t-lt);lt=t;clock+=dt;
+ try{G.tick(S,dt,events)}catch(e){loopLog('tick',e)}
+ try{fxUI()}catch(e){loopLog('fx',e)} if(!document.hidden)S.pt=(S.pt||0)+dt;try{toastTick()}catch(e){loopLog('toast',e)}
  for(const ev of events){if(ev.type==='cash'&&ev.amount>0)snd('cash');else if(ev.type==='unload'&&ev.amount>0)sndOr('bus_door')}
  const b=B(),L=G.layout(W,b);
- if($('spacer').offsetHeight!==Math.round(L.height))$('spacer').style.height=Math.round(L.height)+'px';
+ {const _sh=Math.round(L.height);if(_sh!==spacerH){spacerH=_sh;$('spacer').style.height=_sh+'px'}}
  if(gold){gold.t+=dt;
   if(gold.land){ // posé réel sur l'hélisurface du toit (dalle à acc.x+184, queue dégagée de la porte), même fenêtre de 9 s cliquable
    // trajectoire douce : approche en survol du toit avec freinage long, stationnaire, posé lent, départ en accélérant
@@ -6635,13 +6646,13 @@ function loop(){requestAnimationFrame(loop);const t=performance.now()/1000,dt=Ma
    gold.y0=gold.y00+(54-gold.y00)*k;gold.y=gold.y0+(R&&R.vipDy?R.vipDy():0)}
   if(gold.t>gold.ttl)gold=null}else{nextG-=dt;if(nextG<=0){const dir=Math.random()<.5?1:-1;const y0=150+Math.random()*80;const land=0,ldir=land?1:dir;gold={x:ldir>0?-40:W+40,y:land?54:y0,y0:land?54:y0,y00:y0,vx:ldir*W/8,t:0,ttl:9,dir:ldir,land,landK:0,pax:0,avoidK:1,rpm:1,tilt:.05,agent:0,deckX:188,deckY:88};nextG=fn('vipDelay')?+G.vipDelay(S)||90:(60+Math.random()*70)/G.vipRate(S)}}
  ctx.setTransform(DPR,0,0,DPR,0,0);
- const qAnim=!(S.qlt&&!S.qlt.anim),drawNow=qAnim||t-lastDraw>0.1;if(drawNow)lastDraw=t;
- if(!u75Frame(t)&&drawNow){if(R)R.draw(ctx,{buyMode:mode,W,H,scrollY:world.scrollTop,S,b,G,L,clock,events,gold:gold?{x:gold.x,y:gold.y,y0:gold.y0,dir:gold.dir,land:gold.land,landK:gold.landK,pax:gold.pax,avoidK:gold.avoidK,rpm:gold.rpm,tilt:gold.tilt,agent:gold.agent,deckX:gold.deckX,deckY:gold.deckY}:null});u76AccDraw(L);u75HaloDraw(L,t)}
- u76Stack();
+ const qAnim=!(S.qlt&&!S.qlt.anim),covered=!!(sel||mOn),drawNow=(qAnim&&!covered)||t-lastDraw>0.1;if(drawNow)lastDraw=t;
+ try{if(!u75Frame(t)&&drawNow){if(R)R.draw(ctx,{buyMode:mode,W,H,scrollY:world.scrollTop,S,b,G,L,clock,events,gold:gold?{x:gold.x,y:gold.y,y0:gold.y0,dir:gold.dir,land:gold.land,landK:gold.landK,pax:gold.pax,avoidK:gold.avoidK,rpm:gold.rpm,tilt:gold.tilt,agent:gold.agent,deckX:gold.deckX,deckY:gold.deckY}:null});u76AccDraw(L);u75HaloDraw(L,t)}}catch(e){loopLog('draw',e)}
+ try{u76Stack()}catch(e){loopLog('stack',e)}
  events.length=0;
  if(lastCur!==S.cur){shown=b.cash;lastCur=S.cur}
  shown=Math.abs(b.cash-shown)<1||b.cash<shown?b.cash:shown+(b.cash-shown)*Math.min(1,dt*12);setMny(eur(shown));
- pAcc+=dt;if(pAcc>.25){if(eCur!==S.cur){eCur=S.cur;try{A&&A.setTheme&&A.setTheme(G.BASES[b.k].theme)}catch(e){}eLast=b.earned;ema=0}else{ema+=(Math.max(0,b.earned-eLast)/pAcc-ema)*.12;eLast=b.earned}pAcc=0;const r=G.rates(S,b),now=Date.now();
+ pAcc+=dt;if(pAcc>.25){try{if(eCur!==S.cur){eCur=S.cur;try{A&&A.setTheme&&A.setTheme(G.BASES[b.k].theme)}catch(e){}eLast=b.earned;ema=0}else{ema+=(Math.max(0,b.earned-eLast)/pAcc-ema)*.12;eLast=b.earned}pAcc=0;const r=G.rates(S,b),now=Date.now();
  try{if(A&&A.setScene){act*=Math.exp(-.25/6);const prog=G.openRoutes(b)/Math.max(1,G.maxRoutes(b));const boost=(S.turboUntil||0)>now||S.adUntil>now||S.rushUntil>now||(S.cbUntil||0)>now||Object.values(b.bo).some(t=>t>now)||sarMission();
   const wxs=wxCur(),nkv=nkOf(S.cur);
   A.setScene({theme:G.BASES[b.k].theme,intensity:Math.min(1,.15+.55*act+.3*prog),boost,urgent:sarMission(),menu:mOn?'map':$('sheet').classList.contains('open')?'sheet':'none',weather:wxs&&wxs.phase==='front'?String(wxs.kind||'front'):'',night:nkv==null?0:nkv})}}catch(e){}
@@ -6661,9 +6672,15 @@ function loop(){requestAnimationFrame(loop);const t=performance.now()/1000,dt=Ma
    if(d&&d._t!==t){d._t=t;d.textContent=t;d.style.display=t?'block':'none';x.classList.toggle('hasbdg',!!t);if(t)pulse(x,'pop')}
    const al=aria[k]+(t?' · '+t.replace(' !','')+' à voir':'');if(x._al!==al){x._al=al;x.setAttribute('aria-label',al)}});
   showHint(u72New()?'':(u7G&&u7G.kind!=='camp'?'':hint()));
-  renderSheet();mapTick();u7Tick();u75Tick()}
- acc+=dt;if(acc>1){acc=0;checkAch();if(!document.hidden)S.last=Date.now()}}
-setInterval(save,5000);
+  pPhase^=1;if(pPhase){renderSheet();u7Tick()}else{mapTick();u75Tick()}}catch(e){loopLog('ui',e);pAcc=0}}
+ acc+=dt;if(acc>1){acc=0;checkAch();if(!document.hidden)S.last=Date.now()}
+ // gouverneur de fluidité : si le travail par frame reste trop lourd, on baisse le DPR par paliers
+ // (session seulement, réglage utilisateur intact), puis on remonte doucement quand ça va mieux.
+ {const work=performance.now()-_f0;perfEma+=(Math.min(work,60)-perfEma)*.04;
+  // baisse seulement, jamais de remontée dans la session : chaque changement de DPR
+  // reconstruit les caches de décor, osciller créerait les saccades qu'on veut éviter
+  if(t>perfCool&&!document.hidden&&perfEma>19&&DPR>1.16){autoCap=Math.max(1.15,(autoCap||qltCap())*.85);perfCool=t+8;resize()}}
+setInterval(()=>{if(window.requestIdleCallback)requestIdleCallback(()=>save(),{timeout:2500});else save()},5000);
 // ---------- sauvegarde en ligne ----------
 // seulement si la page fournit window.claude (lien d'artefact) ; fichier HTML seul / appli : sauvegarde locale inchangée
 // document privé : data/users/<id>/save = {v:3,last,code:'HT3:…',rank,at}

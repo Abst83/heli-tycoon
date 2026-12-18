@@ -4767,11 +4767,15 @@ function ensureLinePilots(S) {
     let avail = 0; for (const id in S.crew) { const m = S.crew[id], d = crewDef(id); if (m && d && d.job === 'pilote' && m.bk === b.k && !m.rest) avail++; }
     for (const i of lines) {
       if (avail >= lines.length) break;
-      const d = linePilotDef(b.k, i); if (S.crew[d.id] && !S.crew[d.id].rest && S.crew[d.id].bk === b.k) { avail++; continue; }
+      // pilote de ligne déjà là et disponible : déjà compté dans avail, ne pas recompter
+      // pilote déplacé au repos/ailleurs par le joueur : on ne le rapatrie pas de force,
+      // on recrute la relève persistante à la place
+      let d = linePilotDef(b.k, i);
+      if (S.crew[d.id] && !S.crew[d.id].rest && S.crew[d.id].bk === b.k) continue;
+      if (S.crew[d.id]) d = linePilotDef(b.k, i, 1);
+      if (S.crew[d.id] && !S.crew[d.id].rest && S.crew[d.id].bk === b.k) continue;
       if (!S.crew[d.id]) { const x = crewXOf(S, d.id); x.gen = { n: d.n, job: 'pilote', f: d.f, bk: b.k, bio: d.bio, spec: '' };
-        S.crew[d.id] = { lv: 1, xp: 0, bk: b.k, t: Date.now(), ln: i, fat: 0, rest: 0 }; added++; }
-      else { S.crew[d.id].bk = b.k; S.crew[d.id].ln = i; S.crew[d.id].rest = 0; }
-      avail++;
+        S.crew[d.id] = { lv: 1, xp: 0, bk: b.k, t: Date.now(), ln: i, fat: 0, rest: 0 }; added++; avail++; }
     }
   }
   if (added) bxV++;
@@ -4794,7 +4798,7 @@ function crewAt(S, bk, now) {
     for (const [id, lv] of by.pilote) { const m = S.crew[id]; if (m && !m.rest && m.ln >= 0 && lines.indexOf(m.ln) >= 0 && !taken[m.ln]) { taken[m.ln] = id; placed[id] = 1; put(id, lv, 'cabin', m.ln); } }
     const free = lines.filter(i => !taken[i]); let fk = 0;
     for (const [id, lv] of by.pilote) { if (placed[id]) continue; placed[id] = 1; const m = S.crew[id]; if (m && !m.rest && fk < free.length) { taken[free[fk]] = id; put(id, lv, 'cabin', free[fk++]); } else put(id, lv, 'rest', -1); }
-    for (const i of lines) if (!taken[i]) { let d = linePilotDef(bk, i); if (placed[d.id]) d = linePilotDef(bk, i, 1); put(d.id, 1, 'cabin', i); } } // relève distincte : jamais de ligne ouverte sans pilote, jamais un id en double
+    for (const i of lines) if (!taken[i]) { let d = linePilotDef(bk, i); const mm = S.crew && S.crew[d.id]; if (placed[d.id] || (mm && (mm.bk !== bk || mm.rest))) d = linePilotDef(bk, i, 1); put(d.id, (S.crew && S.crew[d.id] && S.crew[d.id].lv) || 1, 'cabin', i); } } // relève distincte : jamais de ligne ouverte sans pilote, jamais un id en double
   const mk = mxBusy(b); by.meca.forEach(([id, lv], k) => k === 0 ? (mk >= 0 ? put(id, lv, 'hangar', mk) : put(id, lv, 'pad', lines.length ? lines[(slot + k) % lines.length] : -1)) : put(id, lv, k === 1 && mk >= 0 ? 'hangar' : 'rest', k === 1 && mk >= 0 ? mk : -1));
   // v7.4 : plus d'accueil (poste 'desk' supprimé) : cheffe·chef de base sur l'aire de la ligne 1, agents d'escale sur les aires (accueil des passagers)
   const L0 = lines.length ? lines[0] : 0;
@@ -4889,7 +4893,7 @@ function teamPlan(S, bk) {
     const tc = trainCost(S, id);
     return { id, n: crewNm(S, id), job: d.job, jobN: crewJobN(d), f: !!d.f, lv: m.lv || 1, grade: crewGrade(id, m.lv || 1, d).n,
       spec, specN: spec ? CFG.specs[spec].n : '', fat: Math.round(m.fat || 0), fatWord: fatWord(m.fat || 0, !!m.rest), rest: !!m.rest,
-      ln: m.ln >= 0 ? m.ln : -1, trainCost: tc, trainCan: isFinite(tc) && b.cash >= tc, trainTxt: isFinite(tc) ? eur(tc) : 'Niveau max' };
+      ln: m.ln >= 0 ? m.ln : -1, trainCost: tc, trainCan: isFinite(tc) && b.cash >= tc, trainTxt: isFinite(tc) ? eur(tc) : (S.crew && S.crew[id] ? 'Niveau max' : '—') };
   };
   const lines = []; let bonusEur = 0, freePilot = 0, freeChef = 0;
   for (let i = 0; i < 10; i++) {
