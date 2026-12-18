@@ -2960,7 +2960,7 @@ function layout(W, b) {
       band: { x: 0, y, w: W, h: row }, // v7.4 : la rangée occupe toute la largeur (décor naturel continu de la ligne)
       btn: bt, mgr, det, // chef debout devant sa cabine ; la cabine elle-même est le bouton
       open: { x: Math.round(W / 2 - 78), y: y + 40, w: 156, h: 36 }, // plaque « Ouvrir » sur la barrière de chantier
-      info, // nom de la ligne peint au pochoir sur l'aire (une ou deux lignes)
+      info, // ancienne zone du nom sous la piste (le nom est maintenant tracé dans le sable de la plage, voir render.js)
       mx, // étiquette de visite accrochée à un potelet, à droite du nom
       wait: { x: 20, y: y + 6, w: 60, h: 46 }, // v7.6 : salle d'attente vitrée (décor, à gauche, haut de la rangée ; ne dessiner que si la ligne est ouverte)
       dest: { x: Math.round(W * 0.6), y: y + 4, w: W - Math.round(W * 0.6), h: 72 } }); // v7.6 : destination agrandie (décor), au-dessus du chef et de la cabine

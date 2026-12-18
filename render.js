@@ -922,23 +922,23 @@ function tuft(c, x, y, col) { c.fillStyle = col; c.globalAlpha = 0.55; for (let 
 // liseré de nature au premier plan de la ligne : plage et écume, eau du large, dune ou herbe selon la base.
 // Dessiné dans le cache, donc derrière les boutons et les personnages animés ; aucun toucher ajouté.
 function rowVerge(c, W, th, P, i) {
-  const R = rng(i * 97 + THK.indexOf(th) * 13 + 41), yT = P.kind === 'coast' ? RH - 16 : RH - 9; // plage franche, pas un liseré
+  const R = rng(i * 97 + THK.indexOf(th) * 13 + 41), yT = P.kind === 'coast' ? RH - 26 : P.kind === 'desert' ? RH - 20 : P.kind === 'ocean' ? RH - 9 : RH - 18; // plage franche, pas un liseré : assez haute pour le nom tracé dans le sable
   const top = x => yT + Math.sin(x * 0.045 + i * 1.7) * 1.8;
   const band = (dy) => { c.beginPath(); c.moveTo(-2, RH + 2); for (let x = -2; x <= W + 2; x += 6) c.lineTo(x, top(x) + dy); c.lineTo(W + 2, RH + 2); c.closePath(); };
   if (P.kind === 'coast') {
     band(0); c.fillStyle = vgrad(c, yT, RH, [shade(P.sand, 0.16), P.sand, shade(P.sand, -0.08)]); c.fill();
-    band(8.6); c.fillStyle = vgrad(c, RH - 8, RH, [mix(P.water[0], '#c8fff2', 0.3), P.water[0], mix(P.water[0], P.water[1], 0.45)]); c.fill(); // mer turquoise bien visible
+    band(18.6); c.fillStyle = vgrad(c, RH - 8, RH, [mix(P.water[0], '#c8fff2', 0.3), P.water[0], mix(P.water[0], P.water[1], 0.45)]); c.fill(); // mer turquoise bien visible
     c.strokeStyle = 'rgba(255,252,244,.98)'; c.lineWidth = 2.2; c.beginPath();
-    for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 8.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
+    for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 18.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
     c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2; c.beginPath();
-    for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 12.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
+    for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 22.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
     // parasols de plage plantés dans le sable, hors des boutons (amélioration + détails à droite, y80-122)
-    for (const [px, pc] of [[104, '#e0453a'], [150, '#1f8fbf'], [W - 16, '#f2a81d']]) {
+    for (const [px, pc] of [[64, '#e0453a'], [W - 16, '#f2a81d']]) { // hors du nom tracé dans le sable
       c.strokeStyle = '#7a5a3c'; c.lineWidth = 1.3; c.beginPath(); c.moveTo(px, RH - 3); c.lineTo(px + 1.6, yT + 1.6); c.stroke();
       c.fillStyle = pc; c.beginPath(); c.moveTo(px - 11, yT + 4.6); c.quadraticCurveTo(px + 1.6, yT - 4.4, px + 14, yT + 4.6);
       c.quadraticCurveTo(px + 8, yT + 2.4, px + 1.6, yT + 4.4); c.quadraticCurveTo(px - 5, yT + 2.4, px - 11, yT + 4.6); c.closePath(); c.fill();
       c.fillStyle = 'rgba(255,255,255,.85)'; poly(c, [px + 1.6, yT - 3.4, px + 7.6, yT + 3.8, px + 3.4, yT + 4.2]); c.fill();
-      c.fillStyle = pc; c.fillRect(px - 8, RH - 4.6, 13, 2.2); } // serviette assortie
+      c.fillStyle = pc; c.fillRect(px - 8, yT + 12.5, 13, 2.2); } // serviette assortie, sur le sable sec
     for (let k = 0; k < 10; k++) tuft(c, 90 + R() * (W - 100), yT + 4.6 + R() * 2.6, shade(P.grass, -0.3));
     if (th === 'carib' || th === 'sea') for (let k = 0; k < 8; k++) { c.fillStyle = ['#e45c7c', '#f2c230', '#ffffff'][k % 3]; circ(c, 96 + R() * (W - 110), yT + 3.4 + R() * 3, 1.1); c.fill(); }
   } else if (P.kind === 'ocean') {
@@ -1063,13 +1063,12 @@ function buildRow(W, th, P, i, nm) {
   if (NOTERM) ntRowStatic(c, P, rng(i * 89 + THK.indexOf(th) * 7 + 5), i, g, th);
   else if (NOBUS) nbRowStatic(c, P, R, i, g, th);
   else { shelterStatic(c, P, R, i); serviceRoad(c, 0, RH, 292 + i * RH, false); busStop(c); }
-  // aire de l'hélisurface, nom peint, potelet de l'étiquette, cabine d'exploitation
-  // destination d'abord : son eau et son décor ne recouvrent jamais l'aire, le nom peint ni la cabine
+  // aire de l'hélisurface, potelet de l'étiquette, cabine d'exploitation (le nom n'est plus sous la piste)
+  // destination d'abord : son eau et son décor ne recouvrent jamais l'aire ni la cabine
   if (ACCM) { const r0 = lastLo && lastLo.rows && lastLo.rows[i]; destStatic(c, W, P, th, lk, rng(i * 61 + 9), r0 ? destGeo(r0, W) : { x: Math.round(W * 0.6) }); }
   padRec = { x: W - 46, y: LY, r: 13 }; (LM[lk] || LM.island)(c, W - 46, P, R, W, A); rowPad[i] = padRec; padRec = null;
   texture(c, 0.12, () => c.rect(W - 130, 0, 130, GY + 4), W - 130, 0, 130, GY + 4);
   apronStatic(c, g, P, th, R, i);
-  paintName(c, g.inf, nm, rng(i * 31 + 7));
   if (g.mx) mxPost(c, g.mx.x + g.mx.w / 2 - 4, g.mx.y + 4, g.mx.y + g.mx.h - 2);
   kioskBody(c, g.bt.x, g.bt.y, g.bt.w, g.bt.h, P.accent, th);
   rowStage(c, g, W, th, P, i);
@@ -1077,6 +1076,11 @@ function buildRow(W, th, P, i, nm) {
   if (!NOBUS) longShadow(c, SHEL.x + 2, SHEL.gy + 0.5, SHEL.w - 2, SHEL.gy - SHEL.top, 0.16, 0.5);
   if (!(NOTERM && i === 0)) { c.fillStyle = vgrad(c, 0, 8, ['rgba(30,20,40,.22)', 'rgba(30,20,40,0)']); c.fillRect(0, 0, W, 8); }
   if (NOTERM) rowVerge(c, W, th, P, i); // décor de premier plan, par-dessus le bas de l'aire
+  // nom de la ligne tracé au doigt DANS LE SABLE DE LA PLAGE (bande de premier plan), à droite de la piste,
+  // avant le chef et la cabine : jamais sous la station, jamais sous les boutons
+  { const nx = Math.max(84, Math.min(132, W * 0.34));
+    const nw = Math.max(52, Math.min(84, g.mg.cx - 18 - nx));
+    paintName(c, { x: nx, y: RH - 24, w: nw, h: 20 }, nm, rng(i * 31 + 7), P, th); }
   rowAnim[i] = A;
   gradeLayer(far, W, RH + 2 * PM, true); gradeLayer(o, W, RH, false);
   return o;
@@ -3813,31 +3817,91 @@ function apronStatic(c, g, P, th, R, i) {
   ell(c, g.px, g.py + 1.5, 30, 9.5); c.fillStyle = lgrad(c, g.px - 30, g.py - 8, g.px + 30, g.py + 11, '#f1e8d8', '#c6b9a6'); c.fill();
   helipad(c, g.px, g.py, 24, 0);
 }
-// nom de la ligne peint au pochoir sur l'enrobé (peinture blanche un peu usée), une ou deux lignes, légère fuite au sol
-const PN_IN = 5; // retrait : le pochoir commence après la bordure granit de l'aire
-function paintName(c, inf, name, R) {
+// nom de la ligne tracé au doigt dans le sol (sable de la plage, neige, terre ou poussière selon la base) :
+// lettres creusées, sillon humide plus foncé, bord relevé clair en bas, petites irrégularités de main
+const PN_IN = 5; // retrait : le tracé commence après la bordure granit de l'aire
+function paintName(c, inf, name, R, P, th) {
   const s = String(name || '').toUpperCase(), w = inf.w - PN_IN - 1, h = inf.h;
-  const o = mk(w + 4, h + 4), q = o.c; q.translate(2, 2);
-  const fit = (f, sp) => { q.font = '800 ' + f + 'px ' + FONT; spc(q, sp + 'px'); return q.measureText(s).width; };
-  // une seule ligne : on réduit l'interlettrage puis la taille, puis on condense le pochoir (≥ 74 %) ; deux lignes en dernier recours
-  let lines = [s], f = 10.5, sp = 1, sx = 1;
-  for (const [ff, ss] of [[10.5, 1], [10.5, 0.6], [10, 0.4], [9.5, 0.3], [9, 0.2]]) { f = ff; sp = ss; const m = fit(f, sp); sx = Math.min(1, (w - 1) / m); if (sx >= 0.74) break; }
-  if (sx < 0.74) {
-    const ws = s.split(' '); let best = null; fit(8.6, 0.6);
+  // matière du sol selon la base : sable partout où il y en a, sinon l'équivalent « tracé au doigt »
+  const MAT = {
+    sea:   ['#f6dcaa', '#e3bd7e', 'rgba(146,98,48,.88)', 'rgba(255,248,226,.9)', 'rgba(120,80,38,.5)'],
+    carib: ['#f8e8bc', '#e8cc8e', 'rgba(150,104,52,.88)', 'rgba(255,250,230,.9)', 'rgba(124,84,40,.5)'],
+    aus:   ['#f0d4a0', '#d8a86a', 'rgba(140,82,38,.9)',  'rgba(255,244,218,.9)', 'rgba(116,64,30,.5)'],
+    city:  ['#f4d592', '#dfae5e', 'rgba(148,96,40,.9)',  'rgba(255,246,220,.9)', 'rgba(120,74,30,.5)'],
+    canyon:['#eec898', '#d69e62', 'rgba(138,78,36,.9)',  'rgba(255,242,214,.9)', 'rgba(112,60,28,.5)'],
+    safari:['#ecd9a8', '#d3b06e', 'rgba(142,100,46,.9)', 'rgba(255,248,226,.9)', 'rgba(116,80,36,.5)'],
+    ice:   ['#565b5a', '#3c4140', 'rgba(18,22,22,.92)',  'rgba(214,224,226,.75)','rgba(10,14,14,.55)'],
+    peak:  ['#f6f9fc', '#dbe7f2', 'rgba(104,132,168,.9)','rgba(255,255,255,.95)','rgba(96,124,160,.45)'],
+    mount: ['#eef3f6', '#d4e2ea', 'rgba(102,130,158,.9)','rgba(255,255,255,.95)','rgba(94,120,148,.45)'],
+    japan: ['#e8dcc0', '#cbb488', 'rgba(126,96,58,.9)', 'rgba(255,250,236,.9)', 'rgba(104,76,44,.5)'],
+    south: ['#e2cf9e', '#c2a468', 'rgba(128,94,44,.9)',  'rgba(255,246,222,.9)', 'rgba(104,72,34,.5)'],
+    north: ['#d8dcdf', '#b4bcc0', 'rgba(84,96,104,.92)', 'rgba(255,255,255,.85)','rgba(70,82,90,.5)']
+  };
+  const M = MAT[th] || MAT.sea;
+  // plaque de sol irrégulière (bord ondulé, comme une zone de sable lissée à la main) par-dessus l'enrobé
+  const px = inf.x - 3, py = inf.y - 4, pw = inf.w + 9, ph = h + 9;
+  const blob = () => { c.beginPath();
+    const pts = [];
+    for (let k = 0; k <= 8; k++) pts.push([px + pw * k / 8, py + (R() - 0.5) * 2.4]);
+    for (let k = 1; k <= 3; k++) pts.push([px + pw + (R() - 0.5) * 2.4, py + ph * k / 3]);
+    for (let k = 7; k >= 0; k--) pts.push([px + pw * k / 8, py + ph + (R() - 0.5) * 2.4]);
+    for (let k = 2; k >= 1; k--) pts.push([px + (R() - 0.5) * 2.4, py + ph * k / 3]);
+    c.moveTo(pts[0][0], pts[0][1]);
+    for (let k = 1; k <= pts.length; k++) { const a = pts[k - 1], b = pts[k % pts.length];
+      c.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+    c.closePath(); };
+  blob(); c.fillStyle = vgrad(c, py, py + ph, [M[0], M[1]]); c.fill();
+  sv(c); blob(); c.clip();
+  // grain du sable / de la neige : mouchetis clairs et foncés, rides douces
+  for (let k = 0; k < 150; k++) { c.fillStyle = R() < 0.55 ? 'rgba(255,252,240,.35)' : M[4];
+    c.globalAlpha = 0.25 + R() * 0.5; c.fillRect(px + R() * pw, py + R() * ph, 0.7 + R() * 1.1, 0.6); }
+  c.globalAlpha = 1; c.lineWidth = 0.8;
+  for (let k = 0; k < 6; k++) { const yy = py + 3 + R() * (ph - 6), xx = px + R() * pw * 0.7, L = 12 + R() * 22;
+    c.strokeStyle = M[4]; c.globalAlpha = 0.35; c.beginPath(); c.moveTo(xx, yy);
+    c.quadraticCurveTo(xx + L / 2, yy - 1.6, xx + L, yy); c.stroke();
+    c.strokeStyle = M[3]; c.beginPath(); c.moveTo(xx, yy - 0.9);
+    c.quadraticCurveTo(xx + L / 2, yy - 2.5, xx + L, yy - 0.9); c.stroke(); }
+  c.globalAlpha = 1; rs(c);
+  // lettres : calque séparé pour creuser le sillon et l'éroder légèrement
+  const o = mk(w + 6, h + 6), q = o.c; q.translate(3, 3);
+  const HAND = '"Comic Sans MS", "Segoe Print", "Bradley Hand", cursive, ' + FONT;
+  const fit = (f, sp) => { q.font = '700 ' + f + 'px ' + HAND; spc(q, sp + 'px'); return q.measureText(s).width; };
+  let lines = [s], f = 11, sp = 0.6, sx = 1;
+  for (const [ff, ss] of [[11, 0.6], [10.5, 0.4], [10, 0.3], [9.5, 0.2], [9, 0.1]]) { f = ff; sp = ss; const m = fit(f, sp); sx = Math.min(1, (w - 1) / m); if (sx >= 0.72) break; }
+  if (sx < 0.72) {
+    const ws = s.split(' '); let best = null; fit(9, 0.4);
     for (let k = 1; k < ws.length; k++) { const a = ws.slice(0, k).join(' '), b = ws.slice(k).join(' '), m = Math.max(q.measureText(a).width, q.measureText(b).width); if (!best || m < best.m) best = { a, b, m }; }
-    if (best) { lines = [best.a, best.b]; f = 8.6; sp = 0.6; sx = Math.min(1, (w - 1) / best.m); }
+    if (best) { lines = [best.a, best.b]; f = 9; sp = 0.4; sx = Math.min(1, (w - 1) / best.m); }
   }
-  q.font = '800 ' + f + 'px ' + FONT; spc(q, sp + 'px'); q.textAlign = 'left'; q.textBaseline = 'middle';
-  const lh = f + 1, y0 = h / 2 - (lines.length - 1) * lh / 2;
-  sv(q); q.scale(sx, 1);
-  for (let k = 0; k < lines.length; k++) { q.fillStyle = 'rgba(8,10,14,.55)'; q.fillText(lines[k], 0.6 / sx, y0 + k * lh + 0.9); }
-  for (let k = 0; k < lines.length; k++) { q.fillStyle = '#fbfaf4'; q.fillText(lines[k], 0, y0 + k * lh); }
-  rs(q); spc(q, '0px');
-  // usure : petites lacunes et grain dans la peinture
+  q.font = '700 ' + f + 'px ' + HAND; spc(q, sp + 'px'); q.textAlign = 'left'; q.textBaseline = 'middle';
+  q.lineJoin = 'round'; q.lineCap = 'round';
+  const lh = f + 1.2, y0 = h / 2 - (lines.length - 1) * lh / 2;
+  // chaque lettre posée à la main : micro-rotation et hauteur irrégulières, déterministes par ligne
+  const drawLine = (txt, yy, dx, dy, style, lw, jit) => {
+    let xx = dx, n = 0; q.fillStyle = style; q.strokeStyle = style; q.lineWidth = lw;
+    for (const ch of txt) { const cw = q.measureText(ch).width + sp, j = jit[n++];
+      if (ch !== ' ') { sv(q); q.translate((xx + cw / 2) * sx, yy + dy + j[0]);
+        q.rotate(j[1]); q.scale(sx, j[2]);
+        q.strokeText(ch, -cw / 2, 0); q.fillText(ch, -cw / 2, 0); rs(q); }
+      xx += cw; } };
+  for (let k = 0; k < lines.length; k++) {
+    const jit = [...lines[k]].map(() => [(R() - 0.5) * 1.1, (R() - 0.5) * 0.055, 1 + (R() - 0.5) * 0.05]);
+    drawLine(lines[k], y0 + k * lh, 0.7, 1.25, M[3], 1.5, jit);   // bord relevé clair, en bas du sillon
+    drawLine(lines[k], y0 + k * lh, 0, 0, M[2], 1.7, jit);       // sillon creusé, sable humide foncé
+    drawLine(lines[k], y0 + k * lh, -0.35, -0.55, M[4], 0.8, jit); // ombre du bord haut du sillon
+  }
+  // érosion : grains qui retombent dans le tracé + petits tas de sable rejeté
   q.globalCompositeOperation = 'destination-out'; q.fillStyle = '#000';
-  for (let k = 0; k < 46; k++) { q.globalAlpha = 0.2 + R() * 0.4; q.fillRect(R() * w, R() * h, 0.5 + R() * 1.1, 0.4 + R() * 0.6); }
+  for (let k = 0; k < 60; k++) { q.globalAlpha = 0.15 + R() * 0.35; q.fillRect(R() * w, R() * h, 0.5 + R(), 0.4 + R() * 0.6); }
   q.globalAlpha = 1; q.globalCompositeOperation = 'source-over';
-  c.drawImage(o.cv, inf.x - 2 + PN_IN, inf.y - 2, o.w, o.h);
+  c.drawImage(o.cv, inf.x - 3 + PN_IN, inf.y - 3, o.w, o.h);
+  // grains rejetés autour des lettres et trace de doigt qui s'éloigne à la fin du mot
+  for (let k = 0; k < 46; k++) { c.fillStyle = R() < 0.6 ? M[3] : M[4]; c.globalAlpha = 0.35 + R() * 0.45;
+    ell(c, inf.x + PN_IN + R() * w, inf.y + 2 + R() * (h - 2), 0.6 + R() * 0.9, 0.45); c.fill(); }
+  c.globalAlpha = 0.5; c.strokeStyle = M[2]; c.lineWidth = 1.6; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(inf.x + PN_IN + w - 2, inf.y + h - 3);
+  c.quadraticCurveTo(inf.x + inf.w + 3, inf.y + h + 1, inf.x + inf.w + 7, inf.y + h - 2); c.stroke();
+  c.globalAlpha = 1;
 }
 // cabine d'exploitation (préfabriqué : bardage nervuré, toit plat débordant, porte, guichet) ; l'enseigne du toit est dessinée à part
 function kioskBody(c, x, y, w, h, tone, th) {
