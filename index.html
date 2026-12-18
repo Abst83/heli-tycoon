@@ -2715,7 +2715,7 @@ body.u72tuto #photoBtn{display:none}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-base-vivante-48">
+<meta name="ht-build" content="v77-base-vivante-49">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -2950,7 +2950,15 @@ let S,raw=null,badSave=0;try{raw=localStorage.getItem(KEY);S=raw?JSON.parse(raw)
 function sOk(o){const b=o&&Array.isArray(o.bases)?o.bases[o.cur]:null;if(!b)return false;G.rates(o,b);G.layout(390,b);for(let i=0;i<3;i++)G.tick(o,.01,[]);return true}
 function loadS(o){if(!o||typeof o!=='object'||o.v!==3)return null;const f=G.newState();for(const k in f)if(o[k]===undefined||o[k]===null&&f[k]!==null)o[k]=f[k];
  o=G.migrate(o)||o;if(Array.isArray(o.bases)&&!(o.bases[o.cur]&&o.bases[o.cur].open)){const k=o.bases.findIndex(x=>x&&x.open);o.cur=k<0?0:k}return o}
-{let o=null;try{o=loadS(S);if(o&&!sOk(JSON.parse(JSON.stringify(o))))o=null}catch(e){o=null}
+const svScore=o=>{if(!o||typeof o!=='object'||o.v!==3||!Array.isArray(o.bases))return -1;let sc=Math.log10(1+Math.max(0,+o.life||0))*10+(+o.rank||1)*100+(+o.etoiles||0);for(const b of o.bases)if(b&&b.open)sc+=50+Math.log10(1+Math.max(0,+b.cash||0));return sc};
+let svRecovered=0;
+{let o=null;try{o=loadS(S)}catch(e){o=null}
+ // -49 : un échec du test moteur ne jette plus la partie (tick/rendu sont protégés), on garde l'état chargé
+ if(o){try{if(!sOk(JSON.parse(JSON.stringify(o))))badSave=2}catch(e){badSave=2}}
+ // récupération : si la partie principale est absente/illisible/presque neuve mais qu'une copie
+ // de secours (_bad, _avant_import, _secours) contient une vraie partie, on la restaure.
+ const cur=svScore(o);
+ for(const k of [KEY_BAD,KEY+'_avant_import',KEY+'_secours']){try{const r=localStorage.getItem(k);if(!r)continue;const c=loadS(JSON.parse(r));if(c&&svScore(c)>Math.max(cur,250)){o=c;svRecovered=1;badSave=0;break}}catch(e){}}
  if(!o&&S&&typeof S==='object'&&S.v===3)badSave=1;
  if(!o&&raw){try{localStorage.setItem(KEY_BAD,raw)}catch(e){}}
  if(o)S=o;else{const n=G.newState();let m=null;try{m=G.migrate(n)}catch(e){}S=m&&typeof m==='object'?m:n}}
@@ -2958,8 +2966,15 @@ function loadS(o){if(!o||typeof o!=='object'||o.v!==3)return null;const f=G.newS
 const LOC0=!badSave&&S&&S.v===3?+S.last||0:0;let noSave=0;
 // S.last ne bouge pas quand l'appli est en arrière-plan : les gains d'absence sont comptés au retour
 if(S.pt===undefined)S.pt=S.seen?600:0;
-let saveWarned=0;
+let saveWarned=0,allowWipe=0;
 const save=()=>{if(noSave)return;if(!document.hidden)S.last=Date.now();
+ // -49 anti-écrasement : une partie presque neuve n'écrase jamais une vraie partie stockée
+ // (sauf reset/import explicites via allowWipe) ; copie de secours tournante de la meilleure partie.
+ try{const oldRaw=localStorage.getItem(KEY);if(oldRaw&&!allowWipe){const old=JSON.parse(oldRaw);
+   if(svScore(old)>250&&svScore(S)<svScore(old)-200){try{localStorage.setItem(KEY+'_secours',oldRaw)}catch(_){}
+     if(!saveWarned){saveWarned=1;try{toast('⚠ Partie existante protégée : elle n\'a pas été écrasée. Ferme cet onglet et rouvre le jeu.',{pri:3})}catch(_){}}return}}
+  if(svScore(S)>250){const bk=localStorage.getItem(KEY+'_secours');let bs=-1;try{bs=svScore(JSON.parse(bk))}catch(_){}
+   if(svScore(S)>=bs)localStorage.setItem(KEY+'_secours',JSON.stringify(S))}}catch(_){}
  try{localStorage.setItem(KEY,JSON.stringify(S));saveWarned=0}
  catch(e){if(!saveWarned){saveWarned=1;try{toast('⚠ Sauvegarde impossible (stockage plein ?) : exporte ton code HT3: dans Compagnie › Sauvegarde',{pri:3})}catch(_){}}}};
 const B=()=>S.bases[S.cur];
@@ -3249,7 +3264,7 @@ function svCopy(){svCode=svEnc();const n=svCode.length;
 function svImport(){const r=svCheck();if(r.e!==undefined){if(!svMsg)svMsg={c:'er',m:'Colle d\'abord un code.'};return}
  // la partie actuelle n'est remplacée qu'ici, après l'appui maintenu
  try{const old=localStorage.getItem(KEY);if(old)localStorage.setItem(KEY+'_avant_import',old)}catch(e){}
- S=r.s;save();svMsg={c:'ok',m:'Partie importée · rechargement…'};setTimeout(()=>location.reload(),150)}
+ S=r.s;allowWipe=1;save();allowWipe=0;svMsg={c:'ok',m:'Partie importée · rechargement…'};setTimeout(()=>location.reload(),150)}
 function svSec(){if(!svSrcP)svSrc().then(h=>{if(svSrcP)svSrcP.v=h}).catch(()=>{});
  const stp=(k)=>{const d=SV_STEPS[k];return`<ol class="u7-list">${d[1].map(x=>`<li>${LI('check')}<span>${x}</span></li>`).join('')}<li>${LI('alert')}<span>${d[2]}</span></li></ol>`};
  const oth=['ios','and','pc'].filter(k=>k!==svDev);
@@ -3372,7 +3387,7 @@ function holdDone(k){const b=B();
  if(k==='imp'){svImport();lastSheet='';renderSheet();return}
  if(k==='pre'){if(G.prestige(S)){cue('prestige');pulse($('top'),'tier');toast('Extension terminée · tout rapporte '+presMulT(B().pres),{ic:'star',pri:3});R.burst&&R.burst(W/2,world.scrollTop+H/2,'confetti');closeSheet();world.scrollTop=0;save()}}
  else if(k==='concede'){if(typeof G.concede==='function'&&G.concede(S)){cue('prestige');toast('Concession signée : '+fmt(S.etoiles||0)+' Étoiles');R.burst&&R.burst(W/2,world.scrollTop+H/2,'confetti');closeSheet();world.scrollTop=0;save()}}
- else if(k==='reset'){const kk={snd:S.snd,mus:S.mus};S=G.migrate(G.newState());ctSeen={};Object.assign(S,kk,{seen:1,pt:0,day:new Date().toDateString()});retClear();save();closeSheet();world.scrollTop=0}}
+ else if(k==='reset'){const kk={snd:S.snd,mus:S.mus};S=G.migrate(G.newState());ctSeen={};Object.assign(S,kk,{seen:1,pt:0,day:new Date().toDateString()});retClear();allowWipe=1;save();allowWipe=0;closeSheet();world.scrollTop=0}}
 
 
 // ---------- méta : lingots d'or, contrats, boutique, rang ----------
@@ -6628,6 +6643,7 @@ function loop(){requestAnimationFrame(loop);const _f0=performance.now(),t=_f0/10
  for(const ev of events){if(ev.type==='cash'&&ev.amount>0)snd('cash');else if(ev.type==='unload'&&ev.amount>0)sndOr('bus_door')}
  const b=B(),L=G.layout(W,b);
  {const _sh=Math.round(L.height);if(_sh!==spacerH){spacerH=_sh;$('spacer').style.height=_sh+'px'}}
+ {const _mx=Math.max(0,L.height-H);if(world.scrollTop>_mx+2)world.scrollTop=_mx} // -49 : jamais de scène vide par défilement restauré hors du monde
  if(gold){gold.t+=dt;
   if(gold.land){ // posé réel sur l'hélisurface du toit (dalle à acc.x+184, queue dégagée de la porte), même fenêtre de 9 s cliquable
    // trajectoire douce : approche en survol du toit avec freinage long, stationnaire, posé lent, départ en accélérant
@@ -6679,7 +6695,7 @@ function loop(){requestAnimationFrame(loop);const _f0=performance.now(),t=_f0/10
  {const work=performance.now()-_f0;perfEma+=(Math.min(work,60)-perfEma)*.04;
   // baisse seulement, jamais de remontée dans la session : chaque changement de DPR
   // reconstruit les caches de décor, osciller créerait les saccades qu'on veut éviter
-  if(t>perfCool&&!document.hidden&&perfEma>19&&DPR>1.16){autoCap=Math.max(1.15,(autoCap||qltCap())*.85);perfCool=t+8;resize()}}
+  if(t>perfCool&&!document.hidden&&perfEma>19&&DPR>1.16){autoCap=Math.max(1.15,(autoCap||qltCap())*.85);perfCool=t+8;resize()}}}
 setInterval(()=>{if(window.requestIdleCallback)requestIdleCallback(()=>save(),{timeout:2500});else save()},5000);
 // ---------- sauvegarde en ligne ----------
 // seulement si la page fournit window.claude (lien d'artefact) ; fichier HTML seul / appli : sauvegarde locale inchangée
