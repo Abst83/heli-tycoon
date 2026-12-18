@@ -1573,24 +1573,24 @@ function livBoom(c, L, bm) {
 }
 // ombrage commun posé sur les aplats de la livrée (équivalent du dégradé « paint »)
 function livShade(c, y0, y1) { return vgrad(c, y0, y1, ['rgba(255,255,255,.5)', 'rgba(255,255,255,.14)', 'rgba(255,255,255,0)', 'rgba(0,0,0,.24)', 'rgba(0,0,0,.46)']); }
-function heliSprite(col, tier, s, gold, spin, ty, reg, liv, store) {
-  const o = heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store);
+function heliSprite(col, tier, s, gold, spin, ty, reg, liv, store, mir) {
+  const o = heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store, mir);
   return TINT && GQ > 0 && !gold && (!store || store === spr) ? tintLit(o, 0.58, 1) : o;
 }
-function heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store) {
+function heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store, mir) {
   ty = HT[ty] ? ty : 'l'; reg = reg || ''; store = store || spr;
   const L = gold ? null : livOf(liv);
-  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin === 2 ? 'T' : spin ? 's' : '') + ty + reg + (L ? L.key : '') + '|p' + (window.HT_PARTS | 0) + '|L' + (window.HT_LVLSIG || '');
+  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin === 2 ? 'T' : spin ? 's' : '') + ty + reg + (L ? L.key : '') + (mir ? '|M' : '') + '|p' + (window.HT_PARTS | 0) + '|L' + (window.HT_LVLSIG || '');
   let o = store.get(key); if (o) return o;
   const bx = HT[ty].box, ox = bx ? bx[0] : 36, oy = bx ? bx[1] : 19, w = bx ? bx[2] : 64, h = bx ? bx[3] : 36;
-  o = mk(w * s, h * s); const c = o.c; c.scale(s, s); c.translate(ox, oy);
-  o.prm = { col, tier, s, gold, ty, reg, liv, store }; // pour reconstruire le flanc sans disque (virage en volume)
+  o = mk(w * s, h * s); const c = o.c; if (mir) { c.translate((w - ox) * s, oy * s); c.scale(-s, s); } else { c.scale(s, s); c.translate(ox, oy); }
+  o.prm = { col, tier, s, gold, spin, ty, reg, liv, store }; o.mirSkin = !!mir; // pour reconstruire le flanc sans disque (virage en volume)
   if (gold) col = '#f5c518';
-  o.ox = ox * s; o.oy = oy * s; o.s = s; o.g = HT[ty]; o.ty = ty; o.reg = reg; o.col = gold ? '#f5c518' : (L ? L.a : col); o.liv = L; o.tier = tier; o.gold = gold;
-  heliBody(c, col, tier, gold, ty, spin, reg, L); punch(o.cv, 1.12);
+  o.ox = (mir ? w - ox : ox) * s; o.oy = oy * s; o.s = s; o.g = HT[ty]; o.ty = ty; o.reg = reg; o.col = gold ? '#f5c518' : (L ? L.a : col); o.liv = L; o.tier = tier; o.gold = gold;
+  heliBody(c, col, tier, gold, ty, spin, reg, L, mir); punch(o.cv, 1.12);
   store.set(key, o); return o;
 }
-function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
+function heliBody(c, col, tier, gold, ty0, spin, reg, L, mir) {
   const g = HT[ty0], ty = g.base || ty0, gt = tier >= 3 || gold, trim = g.vipx && L ? L.c : gt ? '#d9c38a' : L && L.pat !== 'solid' && L.c.toLowerCase() === '#ffffff' ? L.b : '#ffffff';
   col = L ? L.a : mix(col, '#7b8187', 0.1); // peinture réelle : un peu moins saturée
   const up = L ? L.a : ty === 'o' ? '#eef1f3' : ty === 'v' ? shade(col, -0.12) : col, low = L ? L.a : ty === 'o' ? col : ty === 'v' ? '#c4c9ce' : g.hv ? '#f1f3f4' : col;
@@ -1628,7 +1628,7 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
   // immatriculation
   }
   let nick = ''; if (reg && reg.indexOf('\n') >= 0) { nick = reg.slice(reg.indexOf('\n') + 1); reg = reg.slice(0, reg.indexOf('\n')); }
-  if (reg && g.rx != null) { c.font = '600 2.7px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = (L ? lum(L.a) > 0.62 : ty === 'o') ? 'rgba(30,36,42,.8)' : 'rgba(255,255,255,.85)'; c.fillText(reg, g.rx, g.ry - (tier >= 1 || gold ? 0.9 : 0)); }
+  if (reg && g.rx != null) { c.font = '600 2.7px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = (L ? lum(L.a) > 0.62 : ty === 'o') ? 'rgba(30,36,42,.8)' : 'rgba(255,255,255,.85)'; const ry2 = g.ry - (tier >= 1 || gold ? 0.9 : 0); if (mir) { sv(c); c.translate(g.rx, ry2); c.scale(-1, 1); c.fillText(reg, 0, 0); rs(c); } else c.fillText(reg, g.rx, ry2); }
   // ---- dérives + stabilisateur
   const fc = L && L.pat !== 'solid' ? L.b : col;
   poly(c, g.fin); c.fillStyle = lgrad(c, g.fin[2], 0, g.fin[0], 0, shade(fc, -0.25), shade(fc, 0.15)); c.fill();
@@ -1743,7 +1743,7 @@ function heliBody(c, col, tier, gold, ty0, spin, reg, L) {
   heliExtras(c, g, spin, L, col); shopParts(c, g, spin === 2);
   if (nick && g.win && g.win.length) { // surnom peint à la main sous les hublots
     const wv = g.win[0]; c.font = 'italic 600 2.3px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = (L ? lum(L.a) > 0.62 : lum(up) > 0.62) ? 'rgba(30,36,42,.8)' : 'rgba(255,250,236,.9)'; c.fillText(nick, wv[0] + wv[2] / 2 - 1, wv[1] + wv[3] + 2.1, 22);
+    c.fillStyle = (L ? lum(L.a) > 0.62 : lum(up) > 0.62) ? 'rgba(30,36,42,.8)' : 'rgba(255,250,236,.9)'; const nx2 = wv[0] + wv[2] / 2 - 1, ny2 = wv[1] + wv[3] + 2.1; if (mir) { sv(c); c.translate(nx2, ny2); c.scale(-1, 1); c.fillText(nick, 0, 0, 22); rs(c); } else c.fillText(nick, nx2, ny2, 22);
   }
   // ---- contour fin
   g.body(c); c.strokeStyle = 'rgba(10,15,20,.38)'; c.lineWidth = 0.5; c.stroke();
@@ -4312,10 +4312,54 @@ function shadeQ(col, k) {
   if (v === undefined) { v = shade(col, kk); if (shadeCache.size > 600) shadeCache.clear(); shadeCache.set(key, v); }
   return v;
 }
-function mirOf(sp) {
-  if (!sp.mir) { const m = document.createElement('canvas'); m.width = sp.cv.width; m.height = sp.cv.height; const q = m.getContext('2d'); q.translate(m.width, 0); q.scale(-1, 1); q.drawImage(sp.cv, 0, 0); sp.mir = m; }
-  return sp.mir;
+
+/* Skin unique : le profil (heliBody) et le volume du demi-tour partagent la même matière.
+   skinShade reproduit, à hauteur y égale, l'ombrage du profil : dégradé vertical livShade
+   (blanc .5 en haut -> noir .46 en bas), ventre assombri, voile doré de fin de journée,
+   puis le même « punch » (courbe en S + saturation) et le même étalonnage nuit (tintLit)
+   que le sprite de profil. L'angle n'ajoute qu'un terme subtil (±6 %) : la livrée ne
+   change jamais de teinte ni de motif selon le cap. */
+const skinCache = new Map();
+function skinShade(base, y, ang) {
+  const yq = Math.round(clamp(y, -14, 12) * 2) / 2, aq = Math.round(clamp(ang || 0, -0.06, 0.06) * 50) / 50;
+  const ek = (typeof TINT !== 'undefined' && TINT && typeof GQ !== 'undefined' && GQ > 0) ? GQ * 2 + LT.eve : -1;
+  const key = base + '|' + yq + '|' + aq + '|' + ek;
+  let v = skinCache.get(key); if (v) return v;
+  let [r, g, b] = rgbOf(base);
+  const stops = [[-12, 0.5], [-6.75, 0.14], [-1.5, 0], [3.75, -0.24], [9, -0.46]];
+  let a = stops[stops.length - 1][1];
+  if (yq <= stops[0][0]) a = stops[0][1];
+  else for (let k = 0; k < stops.length - 1; k++) if (yq <= stops[k + 1][0]) { a = lerp(stops[k][1], stops[k + 1][1], (yq - stops[k][0]) / (stops[k + 1][0] - stops[k][0])); break; }
+  if (a >= 0) { r += (255 - r) * a; g += (255 - g) * a; b += (255 - b) * a; } else { r *= 1 + a; g *= 1 + a; b *= 1 + a; }
+  if (yq > 4) { const k = 1 - clamp((yq - 4) / 5.5, 0, 1) * 0.32; r *= k; g *= k; b *= k; } // ventre dans l'ombre
+  const warm = clamp((2 - yq) / 28, 0, 0.18); r += (255 - r) * warm * 0.55; g += (214 - g) * warm * 0.55; b += (150 - b) * warm * 0.55;
+  const cool = clamp((yq - 2) / 30, 0, 0.2); r += (14 - r) * cool; g += (18 - g) * cool; b += (40 - b) * cool;
+  const f = 1 + aq; r *= f; g *= f; b *= f;
+  r = PUNCH[clamp(Math.round(r), 0, 255)]; g = PUNCH[clamp(Math.round(g), 0, 255)]; b = PUNCH[clamp(Math.round(b), 0, 255)];
+  const lum2 = (r * 77 + g * 150 + b * 29) >> 8;
+  r = lum2 + (r - lum2) * 1.12; g = lum2 + (g - lum2) * 1.12; b = lum2 + (b - lum2) * 1.12;
+  if (ek >= 0) { // même étalonnage que tintLit(o, 0.58, 1) sur le sprite de profil
+    const Gr = gradeAt(GQ, LT.eve), nk = sstep((LT.u - 0.4) / 0.45);
+    const m = rgbOf(mix(Gr.mid, '#ffffff', 0.58 + 0.42 * 0.12 * (1 - nk)));
+    r = r * m[0] / 255; g = g * m[1] / 255; b = b * m[2] / 255;
+    if (Gr.ds > 0.01) { const l3 = (r * 77 + g * 150 + b * 29) >> 8, k = 1 - Gr.ds * 0.3; r = l3 + (r - l3) * k; g = l3 + (g - l3) * k; b = l3 + (b - l3) * k; }
+  }
+  v = 'rgb(' + clamp(Math.round(r), 0, 255) + ',' + clamp(Math.round(g), 0, 255) + ',' + clamp(Math.round(b), 0, 255) + ')';
+  if (skinCache.size > 900) skinCache.clear();
+  skinCache.set(key, v); return v;
 }
+function gradCol(stops, y0, y1, y) { // couleur d'un dégradé vertical du profil, à hauteur y
+  const t = clamp((y - y0) / (y1 - y0), 0, 1) * (stops.length - 1), k = Math.min(stops.length - 2, Math.floor(t));
+  return mix(stops[k], stops[k + 1], t - k);
+}
+function glassCol(g, y) { return gradCol(g.tint ? ['#7d97ad', '#2c4258', '#101e2e', '#060d16'] : ['#cfe9f7', '#5d8db4', '#1c3554', '#0a1220'], -12, 8, y); }
+function leftOf(sp) { // flanc gauche régénéré : même skin, immatriculation et surnom lisibles (pas un miroir d'image)
+  if (sp.left) return sp.left;
+  const pr = sp.prm;
+  let o = pr ? heliSprite(pr.col, pr.tier, pr.s, pr.gold, pr.spin, pr.ty, pr.reg, pr.liv, pr.store, true) : sp;
+  sp.left = o; return o;
+}
+function mirOf(sp) { return leftOf(sp).cv; }
 function drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
   const s = sp.s, g = sp.g, ty = sp.ty || 'l';
   const cy = clamp(dir, -1, 1), sy = Math.sqrt(Math.max(0, 1 - cy * cy)); // cos / sin du yaw
@@ -4360,14 +4404,14 @@ function drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
   gearSide(farSide);
 
   /* ---- dérive + stabilisateur (dans le plan de symétrie / en envergure, projetés) ---- */
-  const finCol = shadeQ(L && L.pat !== 'solid' ? L.b : colPaint, -0.08 - 0.25 * sy);
+  const finCol = skinShade(L && L.pat !== 'solid' ? L.b : colPaint, (g.fin[1] + g.fin[3]) / 2, -0.03 * sy);
   const finPoly = pts => { c.beginPath(); for (let k = 0; k < pts.length; k += 2) { const p = P(pts[k], 0, pts[k + 1]); k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); } c.closePath(); c.fillStyle = finCol; c.fill(); };
   finPoly(g.fin); if (g.vfin) finPoly(g.vfin);
   { // stabilisateur horizontal : envergure latérale, se déploie de face
     const su = g.stab[0] + g.stab[2] / 2, svv = g.stab[2] / 2 + 2.2, syy = g.stab[1] + g.stab[3] / 2;
     const q = [P(su - 1.6, -svv, syy), P(su + 1.6, -svv, syy), P(su + 1.6, svv, syy), P(su - 1.6, svv, syy)];
     c.beginPath(); q.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath();
-    c.fillStyle = shadeQ(colMain, -0.18 - 0.1 * sy); c.fill();
+    c.fillStyle = skinShade(colMain, syy, -0.03 * sy); c.fill();
   }
 
   /* ---- fuselage : maillage de sections loftées, queue → nez ---- */
@@ -4400,31 +4444,50 @@ function drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
       const k2 = (k + 1) % M;
       const a = rings[i][k], b = rings[i][k2], cc = rings[i + 1][k2], d = rings[i + 1][k];
       const sn = (a.sn + b.sn) / 2, cs = (a.cs + b.cs) / 2;
-      /* matière : verrière intégrée à l'avant, hublots latéraux, bande de livrée, capot, peinture */
+      const yMid = (a.p[1] + cc.p[1]) / 2; // hauteur réelle du point, mêmes repères que le profil
+      /* Matière = exactement celle du profil, dans le même ordre de pose :
+         peinture -> motif de livrée (livBody sur la cabine, livBoom sur la poutre,
+         aux mêmes hauteurs/fréquences) -> filets de palier -> sponsons -> capot -> vitrages.
+         Aucune couleur recalculée selon l'angle : skinShade ne dépend que de la hauteur,
+         plus un terme d'angle subtil (±6 %). */
       let base = colMain;
-      const glassFront = uMid > N - 10.5 && uMid < N - 0.8 && sn < -0.2 && (uMid > N - 7 || Math.abs(cs) > 0.4);
-      const sideWin = g.win && g.win.length && uMid > rear + 4 && uMid < N - 12 && sn < -0.34 && sn > -0.78 && Math.abs(cs) > 0.66 && ((uMid - rear) % 7) < 3.6;
-      if (glassFront || sideWin) base = sn < -0.72 ? (g.tint ? '#3d5a74' : '#7fa8c8') : sn < -0.45 ? (g.tint ? '#22384e' : '#33597e') : (g.tint ? '#101e2e' : '#16283c');
-      else if (sn < -0.8 && uMid > g.cowl[0] - 1 && uMid < g.cowl[0] + g.cowl[2] + 1) base = g.vipx ? '#2c3a4e' : '#c2c9cf';
-      else if (L) { // motif de la livrée, aux mêmes hauteurs que livBody/livBoom sur le profil
-        if (L.pat === 'band') { if (sn > 0.04 && sn < 0.4) base = L.b; else if (sn > -0.05 && sn <= 0.04) base = L.c; }
-        else if (L.pat === 'cheat') { if (sn > -0.2 && sn < -0.02) base = L.b; else if ((sn >= 0.02 && sn < 0.12) || (sn > 0.56 && sn < 0.66)) base = L.c; }
-        else if (L.pat === 'split') { if (sn > 0.14) base = L.b; else if (sn > 0.05 && sn <= 0.14) base = L.c; }
-        else if (L.pat === 'swoosh') { const thr = 0.34 - clamp((24 - uMid) / 42, 0, 1) * 0.92; if (sn > thr + 0.07) base = L.b; else if (sn > thr - 0.03) base = L.c; }
-        else if (L.pat === 'chevron') { const d = uMid + Math.abs(sn + 0.08) * 15; if (d > -7.5 && d < 1.5) base = L.b; else if (d >= -12.5 && d <= -7.5) base = L.c; }
-        else if (L.pat === 'checker') { if (sn > 0.04 && sn < 0.48) base = ((Math.floor((uMid + 18) / 2.2) + (sn > 0.26 ? 1 : 0)) & 1) ? L.c : L.b; }
-        else { if (sn > 0.6) base = L.b; else if (sn > 0.08 && sn < 0.16) base = L.c; }
-        if ((tier >= 1 || sp.gold) && sn > 0.68 && sn < 0.76 && uMid > rear) base = gt ? '#ffd84d' : trim; // filet de palier, comme au profil
+      const yb = ty === 'o' ? 1.2 : 0.8;
+      if (L) {
+        if (uMid < rear) { // poutre : mêmes bandes que livBoom (fraction du haut vers le bas)
+          const fr = (sn + 1) / 2;
+          if (L.pat === 'band') { if (fr > 0.42 && fr < 0.78) base = L.b; else if (fr > 0.32 && fr <= 0.42) base = L.c; }
+          else if (L.pat === 'cheat') { if (fr > 0.36 && fr < 0.56) base = L.b; else if (fr >= 0.62 && fr < 0.7) base = L.c; }
+          else if (L.pat === 'split' || L.pat === 'swoosh') { if (fr > 0.55) base = L.b; else if (L.pat === 'split' && fr > 0.47) base = L.c; }
+          else if (L.pat === 'checker') { if (fr > 0.2 && fr < 0.8) base = ((Math.floor((uMid - tail) / 2.2) + (fr > 0.5 ? 1 : 0)) & 1) ? L.c : L.b; }
+          else if (L.pat === 'chevron') { if (fr < 0.22) base = L.b; }
+          else if (fr > 0.6) base = L.b;
+        } else { // cabine : mêmes hauteurs que livBody
+          if (L.pat === 'band') { if (yMid > yb && yMid < yb + 3.4) base = L.b; else if (yMid > yb - 1 && yMid <= yb - 0.2) base = L.c; }
+          else if (L.pat === 'cheat') { if (yMid > -1.9 && yMid < -0.2) base = L.b; else if ((yMid > 0.3 && yMid < 1) || (yMid > 6.2 && yMid < 6.8)) base = L.c; }
+          else if (L.pat === 'split') { if (yMid > yb + 0.6) base = L.b; else if (yMid > yb - 0.3) base = L.c; }
+          else if (L.pat === 'swoosh') { const thr = 3 - clamp((24 - uMid) / 42, 0, 1) * 8.5; if (yMid > thr + 0.45) base = L.b; else if (yMid > thr - 0.45) base = L.c; }
+          else if (L.pat === 'chevron') { const xc = 1 - 0.62 * Math.abs(yMid + 1); if (uMid > xc && uMid < xc + 5.5) base = L.b; else if (uMid > xc - 5 && uMid <= xc) base = L.c; }
+          else if (L.pat === 'checker') { if (yMid > yb && yMid < yb + 4.4) base = ((Math.floor((uMid + 18) / 2.2) + Math.floor((yMid - yb) / 2.2)) & 1) ? L.c : L.b; }
+          else { if (yMid > 6.6) base = L.b; else if (yMid > yb + 0.8 && yMid < yb + 1.3) base = L.c; }
+          if (tier >= 1 || sp.gold) { if (yMid > 7.2 && yMid < 7.9) base = gt ? '#ffd84d' : trim; if (tier >= 2 && !g.vipx && yMid > -12.2 && yMid < -11.6) base = gt ? '#ffd84d' : trim; }
+        }
+      } else {
+        if (colLow !== colMain && yMid > (ty === 'v' ? 1.6 : 3)) base = colLow; // deux tons d'origine
+        if (g.hv && yMid > 1.4 && yMid < 3.2) base = '#c8ef1e';
+        if (ty === 'v' && yMid > 0.9 && yMid < 1.6) base = '#f6f8fa';
+        if (tier >= 1 || sp.gold) { const ty1 = ty === 'o' ? 1.4 : 2.4; if (yMid > ty1 && yMid < ty1 + 1.4) base = trim; if ((tier >= 2 || sp.gold) && yMid > ty1 + 2 && yMid < ty1 + 2.8) base = gt ? '#fff2b0' : shade(colPaint, -0.5); }
+        if (g.ems && Math.abs(cs) > 0.5 && uMid > -11 && uMid < 18.4 && yMid > 3.4 && yMid < 5.5) base = (Math.floor((uMid + 11) / 2.1) & 1) ? '#f2d21b' : '#1f8a5b';
       }
-      else if (colLow !== colMain && sn > 0.3) base = colLow; // deux tons d'origine (offshore, affaires, secours)
-      else if (!L && g.hv && sn > 0.08 && sn < 0.24) base = '#c8ef1e';
-      else if (!L && ty === 'v' && sn > 0.02 && sn < 0.1) base = '#f6f8fa';
-      else if (!L && (tier >= 1 || sp.gold) && sn > 0.14 && sn < 0.3 && uMid > tail + 3) base = trim;
-      /* normale approchée → lumière (haut, spectateur, gauche) */
+      if (ty === 'o' && Math.abs(cs) > 0.55 && uMid > -10.5 && uMid < 5.5 && yMid > 1.4 && yMid < 8.8) base = colLow; // sponsons offshore
+      const cw = g.cowl;
+      if (uMid > cw[0] && uMid < cw[0] + cw[2] && sn < -0.72) base = gradCol(g.vipx ? ['#4a586c', '#232f42', '#101826'] : ['#f4f6f8', '#c2c9cf', '#7d8790'], cw[1], cw[1] + cw[3], cw[1] + cw[3] * 0.5);
+      const sideWin = g.win && Math.abs(cs) > 0.5 && g.win.some(wv => uMid > wv[0] && uMid < wv[0] + wv[2] && yMid > wv[1] && yMid < wv[1] + wv[3]);
+      const glassFront = uMid > N - 11 && yMid < 0.6 && sn < 0.3 && (uMid > N - 7 || Math.abs(cs) > 0.35);
+      const chinWin = g.chin && uMid > N - 4.5 && yMid > 0 && yMid < 3.2 && Math.abs(cs) < 0.75;
+      if (glassFront || sideWin || chinWin) base = glassCol(g, yMid);
       const nu = uMid > N - 8 ? 0.55 : uMid < rear ? -0.18 : 0;
       const nd = nu * sy - cs * cy, nx = nu * cy + cs * sy;
-      const light = 0.66 - sn * 0.34 + nd * 0.3 - nx * 0.1;
-      quads.push({ pts: [a.p, b.p, cc.p, d.p], d: (a.d + b.d + cc.d + d.d) / 4, col: shadeQ(base, clamp(-sn * 0.42 + (nd * 0.3 - nx * 0.1) * 0.4 - 0.03, -0.52, 0.5)) });
+      quads.push({ pts: [a.p, b.p, cc.p, d.p], d: (a.d + b.d + cc.d + d.d) / 4, col: skinShade(base, yMid, nd * 0.05 - nx * 0.02) });
     }
   }
   quads.sort((p, q) => p.d - q.d); // peintre : du lointain au proche, une seule forme pleine
@@ -4433,6 +4496,26 @@ function drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
     c.fillStyle = q.col; c.strokeStyle = q.col; c.lineWidth = 0.7; c.fill(); c.stroke();
   }
   gearSide(-farSide); // patin / roues du côté proche, devant le ventre
+  { // capot moteur en volume : mêmes couleurs que le profil (métal clair, ou bleu nuit VIP)
+    const cw = g.cowl, u0 = cw[0], u1 = cw[0] + cw[2], yt = cw[1], yb2 = cw[1] + cw[3], vw = W * 0.52;
+    const cowlStops = g.vipx ? ['#4a586c', '#232f42', '#101826'] : ['#f4f6f8', '#c2c9cf', '#7d8790'];
+    const face = (pts, col) => { c.beginPath(); pts.forEach((q, k) => k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = col; c.fill(); };
+    face([P(u0, -vw, yt), P(u1, -vw, yt), P(u1, vw, yt), P(u0, vw, yt)], skinShade(cowlStops[0], yt, 0.02)); // dessus
+    const side = cy >= 0 ? 1 : -1;
+    face([P(u0, side * vw, yt), P(u1, side * vw, yt), P(u1, side * vw, yb2), P(u0, side * vw, yb2)], skinShade(gradCol(cowlStops, yt, yb2, (yt + yb2) / 2), (yt + yb2) / 2, 0)); // flanc visible
+    face([P(u1, -vw, yt), P(u1, vw, yt), P(u1, vw, yb2), P(u1, -vw, yb2)], skinShade(cowlStops[1], (yt + yb2) / 2, 0.01 * sy)); // face avant
+    c.fillStyle = '#2b3238'; const ip = P(u1 - 2.4, side * vw, yt + 1.7); rr(c, ip[0] - 1.2 * Math.abs(cy), ip[1] - 0.8, 2.4 * Math.abs(cy) + 0.4, 1.6, 0.5); c.fill(); // entrée d'air
+  }
+  if (Math.abs(cy) > 0.22) { // équipements et pièces de boutique : mêmes éléments qu'au profil, projetés sur le flanc visible
+    sv(c); c.globalAlpha = clamp((Math.abs(cy) - 0.22) / 0.4, 0, 1); c.scale(cy, 1);
+    heliExtras(c, g, spin, L, colPaint); shopParts(c, g, true); rs(c);
+  }
+  if (sy > 0.3) { // pilote derrière la verrière, comme au profil
+    const pl = PILOT[ty] || PILOT.l, pp = P(pl[0], 0, pl[1]);
+    ell(c, pp[0], pp[1] + 4.4, 3.4 * sy, 2.6); c.fillStyle = '#2a3541'; c.fill();
+    ell(c, pp[0], pp[1], 1.95 * Math.max(0.55, sy), 1.95); c.fillStyle = '#d9dee3'; c.fill();
+    ell(c, pp[0], pp[1] + 0.25, 1.25 * Math.max(0.55, sy), 0.8); c.fillStyle = '#16202a'; c.fill();
+  }
   { // immatriculation sur la poutre, lisible des deux côtés, qui s'efface de face
     const reg = (sp.reg || '').split('\n')[0];
     if (reg && Math.abs(cy) > 0.3 && g.rx != null) {
@@ -4441,6 +4524,14 @@ function drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
       c.font = '600 2.7px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillStyle = (L ? lum(L.a) > 0.62 : ty === 'o') ? 'rgba(30,36,42,.8)' : 'rgba(255,255,255,.85)';
       c.fillText(reg, 0, 0); rs(c);
+    }
+    const nick = (sp.reg || '').split('\n')[1];
+    if (nick && Math.abs(cy) > 0.3 && g.win && g.win.length) {
+      const wv = g.win[0], np = P(wv[0] + wv[2] / 2 - 1, (cy >= 0 ? 1 : -1) * W * 0.9, wv[1] + wv[3] + 2.1);
+      sv(c); c.translate(np[0], np[1]); c.scale(cy >= 0 ? 1 : -1, 1); c.globalAlpha = clamp((Math.abs(cy) - 0.3) / 0.45, 0, 1);
+      c.font = 'italic 600 2.3px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillStyle = (L ? lum(L.a) > 0.62 : lum(colMain) > 0.62) ? 'rgba(30,36,42,.8)' : 'rgba(255,250,236,.9)';
+      c.fillText(nick, 0, 0, 22); rs(c);
     }
     // feux de position : vert tribord, rouge bâbord, blancs en queue (comme au profil)
     const gp = P(g.gx, W * 0.92, g.gy), rp2 = P(g.gx, -W * 0.92, g.gy);
@@ -4457,7 +4548,7 @@ function drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
       c.fillStyle = '#3a4248'; circ(c, ctr[0], ctr[1], 0.9); c.fill();
     } else if (g.fen) {
       const ctr = P(g.fen[0], 0, g.fen[1]), rx = Math.max(0.5, g.fen[2] * Math.abs(cy)), ry2 = g.fen[2];
-      ell(c, ctr[0], ctr[1], rx, ry2); c.fillStyle = shadeQ(colMain, -0.05 - 0.15 * sy); c.fill();
+      ell(c, ctr[0], ctr[1], rx, ry2); c.fillStyle = skinShade(colMain, g.fen[1], -0.03 * sy); c.fill();
       ell(c, ctr[0], ctr[1], rx * 0.68, ry2 * 0.68); c.fillStyle = '#1c2227'; c.fill();
       ell(c, ctr[0], ctr[1], rx * 0.55, ry2 * 0.55); c.fillStyle = 'rgba(150,160,170,.45)'; c.fill();
       c.fillStyle = '#6b757d'; circ(c, ctr[0], ctr[1], 0.85); c.fill();
@@ -4523,8 +4614,8 @@ function drawHeli(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
     const q = Math.round(th / 0.02), key = q * 2 + (dir > 0 ? 1 : 0), M = 5;
     if (!sp.rot) sp.rot = new Map();
     let o = sp.rot.get(key);
-    if (!o) { o = mk(sp.w + 2 * M, sp.h + 2 * M); o.c.translate(M + sp.ox, M + sp.oy); o.c.rotate(q * 0.02); o.c.scale(dir, 1); o.c.drawImage(sp.cv, -sp.ox, -sp.oy, sp.w, sp.h); o.c = null; sp.rot.set(key, o); }
-    c.drawImage(o.cv, x - sp.ox - M, y - sp.oy - M, o.w, o.h);
+    if (!o) { const src = dir < 0 ? leftOf(sp) : sp; o = mk(sp.w + 2 * M, sp.h + 2 * M); o.c.translate(M + src.ox, M + src.oy); o.c.rotate(q * 0.02); o.c.drawImage(src.cv, -src.ox, -src.oy, src.w, src.h); o.c = null; sp.rot.set(key, o); }
+    c.drawImage(o.cv, x - (dir < 0 ? leftOf(sp).ox : sp.ox) - M, y - sp.oy - M, o.w, o.h);
   }
   if (!spin || !g) return;
   // point local (lx, ly) -> écran
@@ -5436,7 +5527,7 @@ function tintLit(o, lit, win) {
     if (g.ws) { g.ws(c); c.fillStyle = 'rgba(255,150,80,' + (0.22 * nk).toFixed(3) + ')'; c.fill(); }
     rs(c); c.globalCompositeOperation = 'source-over';
   }
-  for (const kk in o) if (!(kk in v) && kk !== 'ntv' && kk !== 'ltv' && kk !== 'mir' && kk !== 'rot' && kk !== 'turn' && kk !== 'mxc' && kk !== 'c') v[kk] = o[kk];
+  for (const kk in o) if (!(kk in v) && kk !== 'ntv' && kk !== 'ltv' && kk !== 'mir' && kk !== 'left' && kk !== 'rot' && kk !== 'turn' && kk !== 'mxc' && kk !== 'c') v[kk] = o[kk];
   v.nq = ek; v.base = o; o.ltv = v; return v;
 }
 // vie du panorama (bateaux, voitures, télécabine) dessinée entre le décor lointain et le premier plan
@@ -6424,7 +6515,7 @@ function tintOf(o) {
   c.globalCompositeOperation = 'multiply'; c.fillStyle = mix(Gr.mid, '#ffffff', 0.12); c.fillRect(0, 0, o.w, o.h);
   if (Gr.lift > 0.01) { c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,62,130,' + Gr.lift.toFixed(3) + ')'; c.fillRect(0, 0, o.w, o.h); }
   c.globalCompositeOperation = 'destination-in'; c.drawImage(o.cv, 0, 0, o.w, o.h); c.globalCompositeOperation = 'source-over';
-  for (const kk in o) if (!(kk in v) && kk !== 'ntv' && kk !== 'mir' && kk !== 'rot' && kk !== 'mxc' && kk !== 'c') v[kk] = o[kk];
+  for (const kk in o) if (!(kk in v) && kk !== 'ntv' && kk !== 'mir' && kk !== 'left' && kk !== 'rot' && kk !== 'mxc' && kk !== 'c') v[kk] = o[kk];
   v.nq = ek; v.base = o; o.ntv = v; return v;
 }
 // vie du panorama (bateaux, voitures, télécabine) : sur une bande hors écran, assombrie comme le décor
