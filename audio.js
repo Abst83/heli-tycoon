@@ -815,6 +815,23 @@
     sea_b: 'Promenade', mount_b: 'Chalet', city_b: 'Terrasse', north_b: 'Phare', south_b: 'Estancia', peak_b: 'Monastère' };
   (function () {
     for (var k in BSIDE) { BSIDE[k].of = k; TRACKS[k + '_b'] = BSIDE[k]; }
+    // -58 : pièces des bases 7-12, dérivées des pièces existantes avec leur propre tonalité/tempo/mode/couleur
+    // (avant, ces bases retombaient sur le thème mer). Même écriture, identité distincte à l'oreille.
+    var DERIVE = {
+      ice:    { of: 'north', root: 55, bpm: 92,  scale: DOR, rev: 0.5,  sting: 'glass',     name: 'Aurore' },
+      japan:  { of: 'peak',  root: 57, bpm: 72,  scale: MAJ, rev: 0.42, sting: 'bowl',      name: 'Sakura' },
+      canyon: { of: 'south', root: 45, bpm: 76,  scale: MIX, rev: 0.38, sting: 'nylonLead', name: 'Colorado' },
+      safari: { of: 'sea',   root: 48, bpm: 112, scale: MIX, rev: 0.14, sting: 'nylonLead', name: 'Savane' },
+      carib:  { of: 'sea',   root: 53, bpm: 108, scale: MAJ, rev: 0.24, sting: 'vibes', swing: 0.16, name: 'Alizés' },
+      aus:    { of: 'mount', root: 50, bpm: 96,  scale: MIX, rev: 0.3,  sting: 'celesta',   name: 'Outback' }
+    };
+    for (var dk in DERIVE) {
+      var d = DERIVE[dk], src = TRACKS[d.of], tr = JSON.parse(JSON.stringify(src));
+      tr.root = d.root; tr.bpm = d.bpm; tr.scale = d.scale; tr.rev = d.rev; tr.sting = d.sting;
+      if (d.swing != null) tr.swing = d.swing;
+      tr.of = d.of; tr.name = d.name; TRACKS[dk] = tr; PIECE_NAMES[dk] = d.name;
+      TR_ALT[dk] = TR_ALT[d.of]; TR_SOFT[dk] = TR_SOFT[d.of];
+    }
   })();
   function parseSecs(tr, sc, tag) {
     var out = {};
@@ -851,7 +868,7 @@
     if (!tr.parsed[k]) tr.parsed[k] = parseSecs(tr, sc, tr.name + ':' + k);
     return tr.parsed[k];
   }
-  var THEMES = ['sea', 'mount', 'city', 'north', 'south', 'peak'];
+  var THEMES = ['sea', 'mount', 'city', 'north', 'south', 'peak', 'ice', 'japan', 'canyon', 'safari', 'carib', 'aus']; // -58 : bases 7-12
 
   // =====================================================================================================
   // ADAPTIVE MUSIC ENGINE
@@ -2304,7 +2321,7 @@
   //           + one layer per base, crossfaded on theme change. Everything is randomised.
   // =====================================================================================================
   var amb = null, TA = null;
-  var WIND_K = { sea: 0.8, mount: 0.9, city: 0.45, north: 1.25, south: 1.25, peak: 0.85 };
+  var WIND_K = { sea: 0.8, mount: 0.9, city: 0.45, north: 1.25, south: 1.25, peak: 0.85, ice: 1.3, japan: 0.6, canyon: 1.1, safari: 0.7, carib: 0.95, aus: 1.0 }; // -58
   function jet(at, bus) {
     var d = rnd(8, 11), dir = Math.random() < 0.5 ? -1 : 1;
     var s = noiseSrc(0.7), bp = biq('bandpass', 1000, 0.5), lp = biq('lowpass', 1500, 0.5), g = gainN(0), p = panner(-0.7 * dir);
@@ -2438,7 +2455,7 @@
     if (!amb || !ctx) return;
     if (TA && TA.theme === theme) return;
     if (TA) taStop(TA, 2.5);
-    var o = TA = taNew(theme), b = AMB[theme];
+    var o = TA = taNew(theme), b = AMB[theme] || AMB[{ ice: 'north', japan: 'peak', canyon: 'south', safari: 'sea', carib: 'sea', aus: 'mount' }[theme]]; // -58
     if (b) b.build(o);
     o.out.gain.setValueAtTime(0, now()); o.out.gain.linearRampToValueAtTime(1, now() + 3);
   }
