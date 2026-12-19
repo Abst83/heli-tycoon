@@ -137,20 +137,20 @@ function vgrad(c, y0, y1, stops) { const g = c.createLinearGradient(0, y0, 0, y1
 
 /* ===================== thèmes ===================== */
 // lumière : soleil en haut à gauche pour tout le monde (reflets en haut à gauche, ombres vers la droite et le bas)
-const TH = { // v6.4 « golden hour » nette : ciel bleu franc -> horizon lumineux, soleil bas à gauche (sky[3] = lueur de l'horizon, sun = teinte de la lumière)
-  sea:   { sky: ['#1f64b8', '#4f9be0', '#addcf4', '#ffe3b5'], far: '#56789f', far2: '#8eaecb', ground: '#f2d7a0', ground2: '#dcb176', grass: '#5fa552', water: ['#14bfc6', '#084a86'], sand: '#f6dcaa', rock: '#b06c46', accent: '#e0643f', sun: '#ffcf80', kind: 'coast', wx: 'gull' },
-  mount: { sky: ['#1f5db0', '#5596de', '#bfdcf3', '#ffe6c2'], far: '#56709a', far2: '#98b0d2', ground: '#78b052', ground2: '#4f8a38', grass: '#96c862', water: ['#36b4d8', '#0f6398'], sand: '#ece4d0', rock: '#867a70', accent: '#3a7cc4', sun: '#ffd49a', kind: 'land', wx: 'snow' },
-  city:  { sky: ['#2f7cc2', '#85bce2', '#f1dfbd', '#ffcf8a'], far: '#b0825c', far2: '#d8b990', ground: '#f0cf92', ground2: '#d29e56', grass: '#86ad48', water: ['#16c8bf', '#07688c'], sand: '#f4d592', rock: '#bb7c44', accent: '#d99a2a', sun: '#ffc870', kind: 'desert', wx: 'sand' },
-  north: { sky: ['#2f5c88', '#7ea2c4', '#d2dee8', '#f5d4b4'], far: '#4e6984', far2: '#88a1b7', ground: '#a6aeb5', ground2: '#7c858d', grass: '#76997b', water: ['#2a7696', '#0c314e'], sand: '#d8dcdf', rock: '#5a6672', accent: '#ea7f34', sun: '#ffd2a8', kind: 'ocean', wx: 'snow2' },
-  south: { sky: ['#324fa0', '#7f95d6', '#e9c9bb', '#ffb98a'], far: '#655f94', far2: '#a29cca', ground: '#c9a85e', ground2: '#9c7e3c', grass: '#a0aa50', water: ['#30b4c6', '#105884'], sand: '#e8d9b0', rock: '#786a62', accent: '#7656b8', sun: '#ffbf8c', kind: 'land', wx: 'wind' },
-  peak:  { sky: ['#1650b8', '#4f8ee6', '#c9def6', '#ffe2c4'], far: '#66739f', far2: '#a9b7da', ground: '#b49674', ground2: '#8a6f50', grass: '#97a95a', water: ['#3296d6', '#0f4c8a'], sand: '#e5dbca', rock: '#74685e', accent: '#d23c4c', sun: '#ffd8a8', kind: 'land', wx: 'snow' },
+const TH = { // -52 beauté du jour : azur lumineux -> horizon crème doré, eau profonde mais pas néon, sable chaud, lointains atmosphériques doux
+  sea:   { sky: ['#2a72c4', '#63a8e2', '#bfe0f2', '#ffe9c4'], far: '#5d7f9e', far2: '#9db8cf', ground: '#f2d49c', ground2: '#d9ac68', grass: '#579c4e', water: ['#1593a8', '#0a5488'], sand: '#f5d894', rock: '#b87850', accent: '#e0643f', sun: '#ffd88f', kind: 'coast', wx: 'gull' },
+  mount: { sky: ['#2a68ba', '#62a2e0', '#c8e2f4', '#ffebc9'], far: '#5f789e', far2: '#a2b8d4', ground: '#7fb457', ground2: '#558c3d', grass: '#9ccb67', water: ['#3db2d4', '#14689c'], sand: '#efe6d2', rock: '#8d8074', accent: '#3a7cc4', sun: '#ffdaa3', kind: 'land', wx: 'snow' },
+  city:  { sky: ['#3a84c8', '#8fc0e4', '#f4e2c0', '#ffd894'], far: '#b88a64', far2: '#dcbf96', ground: '#f2d296', ground2: '#d6a45c', grass: '#8cb04c', water: ['#1cb4ac', '#0a7094'], sand: '#f6d894', rock: '#c0844a', accent: '#d99a2a', sun: '#ffce7d', kind: 'desert', wx: 'sand' },
+  north: { sky: ['#3a6896', '#86aacc', '#d8e4ec', '#f7dab9'], far: '#56728c', far2: '#92aabd', ground: '#aeb6bc', ground2: '#848e96', grass: '#7da180', water: ['#2f7e9e', '#103a5c'], sand: '#dde1e3', rock: '#62707c', accent: '#ea7f34', sun: '#ffd7ae', kind: 'ocean', wx: 'snow2' },
+  south: { sky: ['#4060ac', '#8aa2da', '#eed2c2', '#ffc294'], far: '#6d679a', far2: '#aaa4cc', ground: '#cdb066', ground2: '#a48444', grass: '#a6b055', water: ['#36b2c2', '#145e8c'], sand: '#ecdcae', rock: '#806e66', accent: '#7656b8', sun: '#ffc694', kind: 'land', wx: 'wind' },
+  peak:  { sky: ['#245cb8', '#5c96e4', '#cfe2f6', '#ffe7c9'], far: '#6d7aa2', far2: '#b0bcda', ground: '#ba9c7a', ground2: '#907658', grass: '#9cb05e', water: ['#3a9ed6', '#14548f'], sand: '#e9dfcd', rock: '#7c7064', accent: '#d23c4c', sun: '#ffddae', kind: 'land', wx: 'snow' },
   // v7.7 tranche C : mêmes géométries (coast/land/desert), palettes propres
-  ice:   { sky: ['#2a5f96', '#6ea3c8', '#c4dcea', '#ffe0c0'], far: '#4c6478', far2: '#93aec0', ground: '#5c6658', ground2: '#414a40', grass: '#7d9a5e', water: ['#2e8aa8', '#103e5c'], sand: '#3a3f42', rock: '#33383c', accent: '#e4580b', sun: '#ffd9ae', kind: 'coast', wx: 'snow2' },
-  japan: { sky: ['#2a6cb4', '#6fa8dc', '#cfe4f4', '#ffe4c8'], far: '#5a7292', far2: '#9db4cc', ground: '#7fae56', ground2: '#59823c', grass: '#8fc25e', water: ['#2e9ec4', '#0f5c86'], sand: '#efe0c4', rock: '#7a7268', accent: '#d23c4c', sun: '#ffdcae', kind: 'land', wx: 'gull' },
-  canyon:{ sky: ['#2a74c4', '#7ab2e2', '#f2ddba', '#ffc890'], far: '#a8664a', far2: '#cc9678', ground: '#d99a68', ground2: '#b47444', grass: '#a8a458', water: ['#2ea8b8', '#0f6a7c'], sand: '#eec898', rock: '#a85c3c', accent: '#c8502e', sun: '#ffc078', kind: 'desert', wx: 'sand' },
-  safari:{ sky: ['#2f7cc0', '#82b6e0', '#f0dcba', '#ffc890'], far: '#8a7a5c', far2: '#b8a67e', ground: '#cba85e', ground2: '#a8883e', grass: '#b0a852', water: ['#3aa8a0', '#14605e'], sand: '#ecd9a8', rock: '#8a6c4e', accent: '#d97c2e', sun: '#ffc878', kind: 'land', wx: 'wind' },
-  carib: { sky: ['#1f74c4', '#54a8e4', '#b8e4f4', '#ffe8bc'], far: '#4a86a4', far2: '#8fc0d4', ground: '#f2dcab', ground2: '#dec088', grass: '#5fae5c', water: ['#16c8c4', '#077a96'], sand: '#f8e8bc', rock: '#b08a68', accent: '#e45c7c', sun: '#ffda8c', kind: 'coast', wx: 'gull' },
-  aus:   { sky: ['#2468b8', '#5e9edc', '#c2dcf2', '#ffe2b4'], far: '#96684e', far2: '#c09a7a', ground: '#d88a58', ground2: '#b0683c', grass: '#9aa452', water: ['#18b8c0', '#0a6a8c'], sand: '#f0d4a0', rock: '#a85c38', accent: '#e0643f', sun: '#ffd088', kind: 'coast', wx: 'sand' }
+  ice:   { sky: ['#34689e', '#76aad0', '#cbe2ee', '#ffe5c6'], far: '#546c80', far2: '#9ab6c6', ground: '#626e5e', ground2: '#465046', grass: '#84a264', water: ['#3492ae', '#144664'], sand: '#42484c', rock: '#3a4046', accent: '#e4580b', sun: '#ffdeb4', kind: 'coast', wx: 'snow2' },
+  japan: { sky: ['#3474bc', '#76b0e0', '#d4e8f4', '#ffe9cd'], far: '#627a98', far2: '#a5bacf', ground: '#84b45a', ground2: '#5f8a42', grass: '#94c664', water: ['#34a2c6', '#14648f'], sand: '#f2e4c6', rock: '#82786c', accent: '#d23c4c', sun: '#ffe1b4', kind: 'land', wx: 'gull' },
+  canyon:{ sky: ['#347cc6', '#82b6e4', '#f4e0bc', '#ffce96'], far: '#b06e50', far2: '#d29e7e', ground: '#dda06c', ground2: '#ba7a4a', grass: '#acaa5a', water: ['#34acb8', '#14707f'], sand: '#f0cc9a', rock: '#ae6240', accent: '#c8502e', sun: '#ffc684', kind: 'desert', wx: 'sand' },
+  safari:{ sky: ['#3a84c6', '#8abce2', '#f2dfbc', '#ffce96'], far: '#928260', far2: '#bdaa84', ground: '#cfac64', ground2: '#ac8e44', grass: '#b4ac56', water: ['#40aca4', '#186664'], sand: '#eeddac', rock: '#927254', accent: '#d97c2e', sun: '#ffce84', kind: 'land', wx: 'wind' },
+  carib: { sky: ['#2a7cc8', '#5eaee6', '#bfe8f4', '#ffecbf'], far: '#528ea8', far2: '#98c4d6', ground: '#f2d69e', ground2: '#dcb672', grass: '#5da856', water: ['#17a8a8', '#0a7296'], sand: '#f7e0a2', rock: '#b8926e', accent: '#e45c7c', sun: '#ffdf94', kind: 'coast', wx: 'gull' },
+  aus:   { sky: ['#2e70be', '#67a6de', '#c6e0f2', '#ffe6ba'], far: '#9e7054', far2: '#c6a07e', ground: '#dc9160', ground2: '#b67244', grass: '#9ea858', water: ['#1eb2b6', '#0e7094'], sand: '#f2d6a2', rock: '#ac6240', accent: '#e0643f', sun: '#ffd58f', kind: 'coast', wx: 'sand' }
 };
 const THK = ['sea', 'mount', 'city', 'north', 'south', 'peak', 'ice', 'japan', 'canyon', 'safari', 'carib', 'aus'];
 const LMK = {
@@ -204,7 +204,7 @@ function waterDetail(c, x0, x1, y0, y1, R, sunX) {
   c.lineCap = 'round';
   for (let k = 0; k < 48; k++) {
     const yy = y0 + 2 + Math.pow(R(), 1.4) * (y1 - y0 - 2), d = (yy - y0) / (y1 - y0), len = 3 + d * 15, xx = x0 + R() * (x1 - x0);
-    c.strokeStyle = R() < 0.55 ? 'rgba(255,236,205,' + (0.18 + 0.24 * d).toFixed(3) + ')' : 'rgba(10,40,70,' + (0.12 + 0.14 * d).toFixed(3) + ')';
+    c.strokeStyle = R() < 0.6 ? 'rgba(255,240,214,' + (0.2 + 0.26 * d).toFixed(3) + ')' : 'rgba(12,52,86,' + (0.1 + 0.12 * d).toFixed(3) + ')';
     c.lineWidth = 0.6 + d * 0.8; c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + len / 2, yy - 0.8 - d * 1.4, xx + len, yy); c.stroke();
   }
   for (let k = 0; k < 30; k++) { // v7 : crêtes de vagues (creux sombre, crête claire), en perspective
@@ -213,7 +213,7 @@ function waterDetail(c, x0, x1, y0, y1, R, sunX) {
     c.strokeStyle = 'rgba(236,252,255,' + (a * 1.6).toFixed(3) + ')'; c.beginPath(); c.moveTo(xx + L * 0.1, yy); c.quadraticCurveTo(xx + L * 0.45, yy - 1 - d, xx + L * 0.8, yy); c.stroke();
   }
   c.fillStyle = vgrad(c, y0, y0 + 10, ['rgba(255,255,255,.18)', 'rgba(255,255,255,0)']); c.fillRect(x0, y0, x1 - x0, 10); // ciel réfléchi près de l'horizon
-  if (sunX != null) for (let k = 0; k < 22; k++) {
+  if (sunX != null) for (let k = 0; k < 30; k++) {
     const yy = y0 + 1 + R() * (y1 - y0) * 0.85, sp = 5 + (yy - y0) * 0.55, xx = sunX + (R() - 0.5) * 2 * sp;
     c.fillStyle = R() < 0.5 ? 'rgba(255,226,160,' + (0.5 + R() * 0.45).toFixed(2) + ')' : 'rgba(255,250,232,' + (0.45 + R() * 0.45).toFixed(2) + ')'; c.fillRect(xx, yy, 1.2 + R() * 5, 0.9);
   }
@@ -243,8 +243,8 @@ function stonePine(c, x, by, h, R) {
   c.strokeStyle = '#6b4a34'; c.lineWidth = 1.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, by); c.quadraticCurveTo(x + 2, by - h * 0.5, x + 1, by - h * 0.82); c.stroke();
   c.strokeStyle = '#c99a6e'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x - 0.5, by); c.quadraticCurveTo(x + 1.5, by - h * 0.5, x + 0.5, by - h * 0.8); c.stroke();
   const cy = by - h * 0.86, w = h * 0.62;
-  for (const [dx, dy, sx, sy, col] of [[0, 1.4, 1, 0.8, '#244b35'], [-w * 0.15, 0, 0.75, 0.62, '#2f5f40'], [w * 0.22, -0.4, 0.7, 0.58, '#2c5a3d'], [-w * 0.05, -1.6, 0.55, 0.45, '#3f7a4c']]) { ell(c, x + dx, cy + dy, w * sx, h * 0.16 * sy + 1.4); c.fillStyle = col; c.fill(); }
-  ell(c, x - w * 0.3, cy - 1.8, w * 0.35, 1.3); c.fillStyle = 'rgba(190,230,140,.55)'; c.fill();
+  for (const [dx, dy, sx, sy, col] of [[0, 1.4, 1, 0.8, '#244b35'], [-w * 0.15, 0, 0.75, 0.62, '#2f5f40'], [w * 0.22, -0.4, 0.7, 0.58, '#2c5a3d'], [-w * 0.05, -1.6, 0.55, 0.45, '#4a8a54']]) { ell(c, x + dx, cy + dy, w * sx, h * 0.16 * sy + 1.4); c.fillStyle = col; c.fill(); }
+  ell(c, x - w * 0.3, cy - 1.8, w * 0.35, 1.3); c.fillStyle = 'rgba(205,238,150,.6)'; c.fill();
   ell(c, x + w * 0.3, cy + 1.6, w * 0.45, 1.2); c.fillStyle = 'rgba(8,24,18,.4)'; c.fill();
 }
 // cyprès : fuseau sombre, face au soleil plus claire
@@ -340,7 +340,7 @@ function goldCloud(c, x, y, s, R, a, haze, warm) {
   const n = 7 + ((R() * 3) | 0), P = [];
   for (let k = 0; k < n; k++) { const u = k / (n - 1) - 0.5, r = (6.5 + R() * 6.5) * s * (1.05 - Math.abs(u) * 0.9); P.push([x + u * 52 * s + (R() - 0.5) * 5 * s, y - (1 - Math.abs(u) * 1.5) * 8 * s * (0.5 + R() * 0.7), Math.max(3 * s, r)]); }
   for (let k = 0; k < 3; k++) { const q = P[1 + ((R() * (n - 2)) | 0)]; P.push([q[0] + (R() - 0.3) * 8 * s, q[1] - q[2] * 0.55, q[2] * 0.62]); } // bourgeons supérieurs
-  const hz = haze || '#a9c6e2', sh = mix('#9fb2cc', hz, 0.3), mid = mix('#e9f0f7', hz, 0.12), lit = warm || '#ffffff', by = y + 3.2 * s;
+  const hz = haze || '#a9c6e2', sh = mix('#aebfd6', hz, 0.32), mid = mix('#f2f6fa', hz, 0.1), lit = warm || '#fff8ec', by = y + 3.2 * s;
   const sil = () => { c.beginPath(); for (const p of P) { c.moveTo(p[0] + p[2], Math.min(p[1], by)); c.arc(p[0], Math.min(p[1], by), p[2], 0, TAU); } c.moveTo(x + 32 * s, by); c.ellipse(x + 1 * s, by - 1 * s, 31 * s, 4.4 * s, 0, 0, TAU); };
   sv(c); c.globalAlpha = a == null ? 1 : a;
   sil(); c.fillStyle = mid; c.fill();
@@ -350,7 +350,7 @@ function goldCloud(c, x, y, s, R, a, haze, warm) {
     g.addColorStop(0, lit); g.addColorStop(0.55, hexA(lit, 0.75)); g.addColorStop(1, hexA(lit, 0)); c.fillStyle = g; circ(c, p[0], p[1], p[2]); c.fill(); }
   c.fillStyle = hexA(sh, 0.55); for (const p of P) if (p[0] > x + 6 * s) { ell(c, p[0] + p[2] * 0.55, p[1] + p[2] * 0.25, p[2] * 0.5, p[2] * 0.7); c.fill(); } // flanc à l'ombre
   rs(c);
-  c.strokeStyle = 'rgba(255,226,176,.75)'; c.lineWidth = Math.max(0.6, 0.9 * s); // liseré doré côté soleil
+  c.strokeStyle = 'rgba(255,232,190,.6)'; c.lineWidth = Math.max(0.6, 0.9 * s); // liseré doré côté soleil
   for (const p of P) if (p[0] < x + 4 * s) { c.beginPath(); c.arc(p[0], p[1], p[2] - 0.4, PI * 1.05, PI * 1.55); c.stroke(); }
   rs(c);
 }
@@ -362,7 +362,7 @@ function skyFill(c, P, y0, y1, x0, w) {
 // bain de lumière d'un calque opaque déjà composé (cuit une fois) : soft-light doré à gauche, ombre fraîche à droite, AO en bas
 function gradeOpaque(c, W, H) {
   sv(c); c.globalCompositeOperation = 'soft-light';
-  const g = c.createLinearGradient(0, 0, W, H * 0.6); g.addColorStop(0, 'rgba(255,170,90,.34)'); g.addColorStop(0.5, 'rgba(255,226,190,.08)'); g.addColorStop(1, 'rgba(120,140,220,.16)');
+  const g = c.createLinearGradient(0, 0, W, H * 0.6); g.addColorStop(0, 'rgba(255,178,100,.3)'); g.addColorStop(0.5, 'rgba(255,230,196,.07)'); g.addColorStop(1, 'rgba(120,144,220,.13)');
   c.fillStyle = g; c.fillRect(0, 0, W, H); rs(c);
 }
 // hélisurface au standard : dalle béton, périmètre TLOF blanc, FATO pointillé, cercle de toucher jaune, H blanc, feux verts
@@ -399,7 +399,7 @@ function palm(c, x, by, h, lean) {
   c.strokeStyle = 'rgba(60,36,20,.45)'; c.lineWidth = 0.5; c.beginPath(); for (let k = 1; k < 8; k++) { const u = k / 8, m = 1 - u, px = m * m * x + 2 * m * u * (x + lean * 0.2) + u * u * tx, py = m * m * by + 2 * m * u * (by - h * 0.6) + u * u * ty; c.moveTo(px - 1.5, py); c.lineTo(px + 1.5, py + 0.4); } c.stroke();
   for (let k = 0; k < 8; k++) {
     const a = -PI / 2 + (k - 3.5) * 0.5, sun = k < 4; sv(c); c.translate(tx, ty); c.rotate(a + PI / 2);
-    c.fillStyle = sun ? '#5f9a5c' : '#3f6b55'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(4.6, -6.5, 1, -14); c.quadraticCurveTo(-3.4, -6.5, 0, 0); c.fill();
+    c.fillStyle = sun ? '#68a860' : '#477a5c'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(4.6, -6.5, 1, -14); c.quadraticCurveTo(-3.4, -6.5, 0, 0); c.fill();
     c.strokeStyle = sun ? 'rgba(255,214,140,.55)' : 'rgba(20,40,30,.35)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(0, -0.5); c.quadraticCurveTo(1.4, -7, 1, -13.5); c.stroke(); rs(c);
   }
   c.fillStyle = '#6b3e1f'; circ(c, tx - 1, ty + 1.5, 1.7); c.fill(); circ(c, tx + 1.6, ty + 1.2, 1.5); c.fill();
@@ -450,13 +450,14 @@ function mountain(c, x0, x1, sx, sy, base, col, snow) {
   // versant à l'ombre (soleil en haut à gauche) : à droite d'une arête qui descend du sommet
   c.beginPath(); c.moveTo(sx, sy); let ax = sx, ay = sy;
   for (let k = 1; k <= 4; k++) { ax = sx + (x1 - sx) * 0.07 * k + (R() - 0.5) * 4; ay = sy + h * k / 4; c.lineTo(ax, ay); }
-  c.lineTo(x1 + 4, base + 2); c.lineTo(x1 + 4, sy - 2); c.closePath(); c.fillStyle = 'rgba(28,40,80,.24)'; c.fill();
+  c.lineTo(x1 + 4, base + 2); c.lineTo(x1 + 4, sy - 2); c.closePath(); c.fillStyle = 'rgba(34,48,92,.18)'; c.fill();
   // arêtes secondaires éclairées
   c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 0.8; c.beginPath();
   for (let k = 0; k < 2; k++) { const t = 0.35 + k * 0.3, px0 = sx + (x0 - sx) * t, py0 = sy + h * t; c.moveTo(px0, py0); c.lineTo(px0 + (sx - px0) * 0.15 + 6, base); }
   c.stroke();
   rs(c);
-  texture(c, 0.2, outline, Math.min(x0, x1), sy, Math.abs(x1 - x0), base - sy);
+  sv(c); outline(); c.clip(); c.fillStyle = lgrad(c, x0, sy, x1, base, 'rgba(255,220,170,.14)', 'rgba(60,80,140,.1)'); c.fillRect(Math.min(x0,x1), sy, Math.abs(x1-x0), base-sy); rs(c);
+  texture(c, 0.12, outline, Math.min(x0, x1), sy, Math.abs(x1 - x0), base - sy);
 }
 function waterPatch(c, x0, W, P) {
   c.beginPath(); c.moveTo(W, GY - 1); c.lineTo(x0 + 18, GY - 1); c.bezierCurveTo(x0 - 6, GY + 8, x0 - 18, RH - 20, x0 - 30, RH); c.lineTo(W, RH); c.closePath();
@@ -760,20 +761,21 @@ function ridge(c, W, by, amp, col, haze, R, snow, bot) {
     }
     c.lineTo(W + st, bot); c.closePath();
   };
-  path(); c.fillStyle = vgrad(c, by - amp, bot, [shade(col, 0.04), col, mix(col, haze, 0.45)]); c.fill();
+  path(); c.fillStyle = vgrad(c, by - amp, bot, [shade(col, 0.07), col, mix(col, haze, 0.42)]); c.fill();
+  sv(c); path(); c.clip(); c.fillStyle = lgrad(c, 0, by - amp, W, bot, 'rgba(255,214,160,.16)', 'rgba(70,90,150,.14)'); c.fillRect(0, by - amp, W, bot - by + amp); rs(c);
   if (snow) { sv(c); path(); c.clip(); c.fillStyle = vgrad(c, by - amp, by - amp * 0.45, [mix('#ffffff', haze, 0.15), hexA(mix('#ffffff', haze, 0.3), 0)]); c.fillRect(0, by - amp - 2, W, amp * 0.6); rs(c); }
-  texture(c, 0.1, path, 0, by - amp, W, bot - by + amp);
+  texture(c, 0.07, path, 0, by - amp, W, bot - by + amp);
 }
 function buildFar(W, th, P, i, R) {
   const o = mk(W, RH + 2 * PM), c = o.c; c.translate(0, PM);
   const tint = (i % 2) * 0.05, hzC = P.sky[2];
   if (!NSKY) { // NSKY : variante de nuit, ciel transparent (le ciel étoilé est peint dessous)
-  { const g = c.createLinearGradient(0, -PM, 0, GY + 4); g.addColorStop(0, mix(P.sky[0], P.sky[1], 0.15 + tint)); g.addColorStop(0.6, mix(P.sky[1], P.sky[2], 0.5)); g.addColorStop(1, P.sky[3]); c.fillStyle = g; c.fillRect(0, -PM, W, RH + 2 * PM); }
+  { const g = c.createLinearGradient(0, -PM, 0, GY + 4); g.addColorStop(0, mix(P.sky[1], P.sky[2], 0.34 + tint)); g.addColorStop(0.5, mix(P.sky[1], P.sky[2], 0.78)); g.addColorStop(1, mix(P.sky[2], P.sky[3], 0.66)); c.fillStyle = g; c.fillRect(0, -PM, W, RH + 2 * PM); }
   // lueur du soleil couchant (hors champ à gauche) qui baigne le ciel de la ligne
-  c.fillStyle = rg(c, -30, GY - 10, W * 0.6, [hexA(P.sun, 0.22), hexA(P.sun, 0.06), hexA(P.sun, 0)]); c.fillRect(0, -PM, W, RH + 2 * PM);
-  c.fillStyle = vgrad(c, GY - 22, GY + 2, [hexA(P.sky[3], 0), hexA(mix(P.sky[3], '#ffffff', 0.3), 0.35)]); c.fillRect(0, GY - 22, W, 24);
+  c.fillStyle = rg(c, -30, GY - 10, W * 0.65, [hexA(P.sun, 0.17), hexA(P.sun, 0.05), hexA(P.sun, 0)]); c.fillRect(0, -PM, W, RH + 2 * PM);
+  c.fillStyle = vgrad(c, GY - 22, GY + 2, [hexA(P.sky[3], 0), hexA(mix(P.sky[3], '#ffffff', 0.35), 0.28)]); c.fillRect(0, GY - 22, W, 24);
   if (NOTERM && i === 0) { const hc = ntHaze(P); c.fillStyle = vgrad(c, -PM, 30, [hc, hexA(hc, 0.45), hexA(hc, 0)]); c.fillRect(0, -PM, W, 30 + PM); } } // raccord avec la brume du bas du ciel
-  { const nc = R() < 0.55 ? 1 : 0; for (let k = 0; k < nc; k++) goldCloud(c, 120 + R() * (W - 190), 16 + R() * 16, 0.42 + R() * 0.28, R, NSKY ? 0.5 : 1, hzC);
+  { const nc = R() < 0.85 ? 1 : 0; for (let k = 0; k < nc; k++) goldCloud(c, 120 + R() * (W - 190), 15 + R() * 15, 0.5 + R() * 0.3, R, NSKY ? 0.5 : 0.95, hzC); if (R() < 0.4) goldCloud(c, 90 + R() * (W - 160), 30 + R() * 12, 0.3 + R() * 0.16, R, NSKY ? 0.35 : 0.6, hzC);
     c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineCap = 'round'; for (let k = 0; k < 1; k++) { const cx = R() * W, cy = 8 + R() * 16, L = 30 + R() * 50; c.lineWidth = 0.8 + R(); c.beginPath(); c.moveTo(cx, cy); c.quadraticCurveTo(cx + L * 0.5, cy - 3, cx + L, cy + 1); c.stroke(); } }
   const hz = P.kind === 'coast' || P.kind === 'ocean' ? 64 : GY;
   if (P.kind === 'land') { // trois plans de crêtes, de plus en plus fondus dans le ciel avec la distance
@@ -808,7 +810,7 @@ function buildFar(W, th, P, i, R) {
     const byy = (P.kind === 'coast' || P.kind === 'ocean' ? hz + 2 : GY + 3);
     sv(c); c.globalAlpha = al; c.translate(150, byy); c.scale(sc, sc); c.translate(-150, -byy);
     farLandmark(c, W, th, P, i, hz); rs(c);
-    if (!NSKY) { c.fillStyle = vgrad(c, 0, GY + 8, [hexA(P.sky[3], 0.08), hexA(mix(P.sky[3], '#ffffff', 0.45), 0.2)]); c.fillRect(0, -PM, W, GY + 8 + PM); } }
+    if (!NSKY) { c.fillStyle = vgrad(c, 0, GY + 8, [hexA(P.sky[3], 0.05), hexA(mix(P.sky[3], '#ffffff', 0.5), 0.15)]); c.fillRect(0, -PM, W, GY + 8 + PM); } }
   return o;
 }
 // repère lointain propre à chaque base, posé dans la fenêtre que le terminal (à gauche) et la destination
@@ -819,9 +821,9 @@ function farLandmark(c, W, th, P, i, hz) {
   const dk = mix(P.far, '#1f3049', 0.35), md = mix(P.far, '#2c4266', 0.15);
   if (th === 'sea') { // village perché et phare, en grand dans la fenêtre libre : terminal x<84, destination x>0,6W, aire y>74
     const x0 = 60, x1 = Math.round(W * 0.6) - 4, vx = x0 + (x1 - x0) * 0.42 + (i % 3 - 1) * 7;
-    mountain(c, x0, x1, vx, by - 54 + (i % 3) * 8, by + 2, mix('#2e6b4f', '#1c3a4a', 0.3), false);
-    if (i % 2 === 0) mountain(c, x0 + 34, x1, vx + 52, by - 38 + (i % 3) * 5, by + 2, mix('#3f7a58', '#24424a', 0.25), false);
-    const cols = ['#ef6f5e', '#f2c14e', '#f4e3c2', '#e88ca0', '#ffffff', '#f28c4e'];
+    mountain(c, x0, x1, vx, by - 54 + (i % 3) * 8, by + 2, mix('#3a7d5c', '#26505c', 0.26), false);
+    if (i % 2 === 0) mountain(c, x0 + 34, x1, vx + 52, by - 38 + (i % 3) * 5, by + 2, mix('#4c8a62', '#2e5460', 0.22), false);
+    const cols = ['#f0836a', '#f4c95e', '#f7e8c8', '#efa4b4', '#fffaf0', '#f49a5e'];
     const nh = [6, 4, 5, 3][i % 4];
     for (let k = 0; k < nh; k++) house(c, x0 + 18 + ((i * 11) % 14) + k * 19, by - 2 - ((k + i) % 3) * 6, 15, 13 + ((k + i) % 3) * 3.4, cols[(k + i * 2) % 6], '#9c3f28');
     c.fillStyle = '#f4e3c2'; c.fillRect(vx - 3, by - 40, 7, 22); // clocher du village
@@ -935,8 +937,9 @@ function rowVerge(c, W, th, P, i) {
   const top = x => yT + Math.sin(x * 0.045 + i * 1.7) * 1.8;
   const band = (dy) => { c.beginPath(); c.moveTo(-2, RH + 2); for (let x = -2; x <= W + 2; x += 6) c.lineTo(x, top(x) + dy); c.lineTo(W + 2, RH + 2); c.closePath(); };
   if (P.kind === 'coast') {
-    band(0); c.fillStyle = vgrad(c, yT, RH, [shade(P.sand, 0.16), P.sand, shade(P.sand, -0.08)]); c.fill();
-    band(18.6); c.fillStyle = vgrad(c, RH - 8, RH, [mix(P.water[0], '#c8fff2', 0.3), P.water[0], mix(P.water[0], P.water[1], 0.45)]); c.fill(); // mer turquoise bien visible
+    band(0); c.fillStyle = vgrad(c, yT, RH, [shade(P.sand, 0.14), P.sand, shade(P.sand, -0.06)]); c.fill();
+    texture(c, 0.1, () => band(0), 0, yT - 2, W, RH - yT + 2);
+    band(18.6); c.fillStyle = vgrad(c, RH - 8, RH, [mix(P.water[0], '#d2f6ec', 0.38), mix(P.water[0], '#9fe8dc', 0.18), mix(P.water[0], P.water[1], 0.3)]); c.fill(); // mer turquoise lumineuse
     c.strokeStyle = 'rgba(255,252,244,.98)'; c.lineWidth = 2.2; c.beginPath();
     for (let x = -2; x <= W + 2; x += 6) { const y = top(x) + 18.4; if (x === -2) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
     c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1.2; c.beginPath();
@@ -981,14 +984,14 @@ function buildRow(W, th, P, i, nm) {
   const lk = LMK[th][i] || 'island';
   const hz = P.kind === 'coast' || P.kind === 'ocean' ? 64 : GY;
   if (P.kind === 'coast' || P.kind === 'ocean') {
-    { const g = c.createLinearGradient(0, hz, 0, RH); g.addColorStop(0, mix(P.water[1], P.sky[3], 0.42)); g.addColorStop(0.22, mix(P.water[1], P.water[0], 0.3)); g.addColorStop(0.7, P.water[0]); g.addColorStop(1, mix(P.water[0], P.water[1], 0.35)); c.fillStyle = g; c.fillRect(0, hz, W, RH - hz); }
-    c.fillStyle = lgrad(c, 0, 0, W, 0, hexA(P.sun, 0.22), hexA(P.water[1], 0.18)); c.fillRect(0, hz, W, RH - hz);
+    { const g = c.createLinearGradient(0, hz, 0, RH); g.addColorStop(0, mix(P.water[1], P.sky[2], 0.38)); g.addColorStop(0.2, mix(P.water[1], P.water[0], 0.42)); g.addColorStop(0.62, P.water[0]); g.addColorStop(1, mix(P.water[0], '#8fd8cc', 0.16)); c.fillStyle = g; c.fillRect(0, hz, W, RH - hz); }
+    c.fillStyle = lgrad(c, 0, 0, W, 0, hexA(P.sun, 0.16), hexA(P.water[1], 0.12)); c.fillRect(0, hz, W, RH - hz);
     c.fillStyle = hexA(mix(P.sky[3], '#fff2dc', 0.5), 0.75); c.fillRect(0, hz, W, 1.2);
     c.fillStyle = vgrad(c, hz, hz + 12, [hexA(P.sky[3], 0.45), hexA(P.sky[3], 0)]); c.fillRect(0, hz, W, 12);
     sv(c); c.globalAlpha = 0.09; c.strokeStyle = '#e9fffb'; c.lineWidth = 0.6; c.beginPath(); // caustiques allégées (-51)
     for (let k = 0; k < 12; k++) { const cx = R() * W, cy = hz + 14 + R() * (RH - hz - 14), r0 = 3 + R() * 4; c.moveTo(cx - r0, cy); c.quadraticCurveTo(cx, cy - r0 * 0.5, cx + r0, cy); c.quadraticCurveTo(cx + r0 * 0.4, cy + r0 * 0.45, cx - r0 * 0.2, cy + r0 * 0.3); }
     c.stroke(); rs(c);
-    waterDetail(c, 0, W, hz, RH, R, W * 0.62);
+    waterDetail(c, 0, W, hz, RH, R, W * 0.3);
   }
   if (P.kind === 'coast') {
     // trait de côte propre à chaque ligne : anse, pointe ou plage droite
@@ -996,8 +999,9 @@ function buildRow(W, th, P, i, nm) {
     const shore = (dx) => { c.moveTo(0, GY - 2); c.lineTo(s0 + dx, GY - 2); c.bezierCurveTo(c1x + dx, c1y, c2x + dx, c2y, e + dx, RH); };
     const land = () => { c.beginPath(); shore(0); c.lineTo(0, RH); c.closePath(); };
     sv(c); c.beginPath(); shore(6); c.lineTo(e + 90, RH); c.lineTo(e + 90, GY - 2); c.closePath(); c.fillStyle = lgrad(c, s0, 0, e + 90, 0, hexA(mix(P.water[0], '#d8fff4', 0.5), 0.7), hexA(mix(P.water[0], '#d8fff4', 0.5), 0)); c.fill(); rs(c); // haut-fond turquoise clair
-    land(); c.fillStyle = vgrad(c, GY, RH, [P.ground, P.ground2]); c.fill();
-    texture(c, 0.17, land, 0, GY - 2, e + 10, RH);
+    land(); c.fillStyle = vgrad(c, GY, RH, [shade(P.ground, 0.1), P.ground, P.ground2]); c.fill();
+    sv(c); land(); c.clip(); c.fillStyle = lgrad(c, 0, GY, W, RH, 'rgba(255,216,160,.13)', 'rgba(90,70,110,.07)'); c.fillRect(0, GY - 2, W, RH - GY + 2); rs(c);
+    texture(c, 0.13, land, 0, GY - 2, e + 10, RH);
     // rides de sable
     sv(c); land(); c.clip(); c.lineWidth = 0.8;
     for (let k = 0; k < 7; k++) { const yy = GY + 8 + R() * (RH - GY - 12), xx = R() * (s0 - 10), L = 10 + R() * 22; c.strokeStyle = 'rgba(150,105,55,.2)'; c.beginPath(); c.moveTo(xx, yy); c.quadraticCurveTo(xx + L / 2, yy - 2, xx + L, yy); c.stroke(); c.strokeStyle = 'rgba(255,250,235,.35)'; c.beginPath(); c.moveTo(xx, yy - 1); c.quadraticCurveTo(xx + L / 2, yy - 3, xx + L, yy - 1); c.stroke(); }
@@ -1035,8 +1039,9 @@ function buildRow(W, th, P, i, nm) {
     // sol au bord légèrement ondulé, propre à chaque ligne
     const ph1 = R() * 6, am = 1.5 + R() * 2;
     const land = () => { c.beginPath(); c.moveTo(0, RH); for (let x = 0; x <= W; x += 6) c.lineTo(x, GY - 1 + Math.sin(x * 0.03 + ph1) * am * (x > 150 ? 1 : 0.3)); c.lineTo(W, RH); c.closePath(); };
-    land(); c.fillStyle = vgrad(c, GY, RH, [P.ground, P.ground2]); c.fill();
-    texture(c, P.kind === 'desert' ? 0.14 : th === 'mount' ? 0.13 : 0.17, land, 0, GY - 6, W, RH - GY + 6);
+    land(); c.fillStyle = vgrad(c, GY, RH, [shade(P.ground, 0.1), P.ground, P.ground2]); c.fill();
+    sv(c); land(); c.clip(); c.fillStyle = lgrad(c, 0, GY, W, RH, 'rgba(255,216,160,.12)', 'rgba(90,70,110,.07)'); c.fillRect(0, GY - 6, W, RH - GY + 6); rs(c);
+    texture(c, P.kind === 'desert' ? 0.11 : th === 'mount' ? 0.1 : 0.13, land, 0, GY - 6, W, RH - GY + 6);
     sv(c); land(); c.clip();
     c.fillStyle = vgrad(c, GY - 4, GY + 6, [shade(P.grass, 0.1), hexA(P.ground, 0)]); c.fillRect(0, GY - 4, W, 10);
     if (P.kind === 'desert') { // dunes : crêtes ombrées et rides du vent
@@ -1097,7 +1102,7 @@ function buildRow(W, th, P, i, nm) {
 // étalonnage cuit une fois dans un calque (alpha préservé pour les calques ajourés)
 // v6.4 : plus de filtre doré global (il voilait tout) ; à la place, un « piqué » cuit une fois par calque :
 // courbe en S (noirs plus profonds, hautes lumières franches) + saturation, alpha préservé. Aucun coût par image.
-const PUNCH = (() => { const L = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) { const x = v / 255, s = x < 0.5 ? 0.5 * Math.pow(2 * x, 1.32) : 1 - 0.5 * Math.pow(2 - 2 * x, 1.32); L[v] = Math.round(255 * (x * 0.3 + s * 0.7)); } return L; })();
+const PUNCH = (() => { const L = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) { const x = v / 255, s = x < 0.5 ? 0.5 * Math.pow(2 * x, 1.16) : 1 - 0.5 * Math.pow(2 - 2 * x, 1.16); L[v] = Math.round(255 * (x * 0.42 + s * 0.58)); } return L; })();
 function punch(cv, sat, sz) {
   try {
     const x = cv.getContext('2d'), id = x.getImageData(0, 0, cv.width, cv.height), d = id.data, k = sat || 1.14, L = PUNCH;
@@ -1127,7 +1132,7 @@ function vnoise(x, y, cs) { // bruit de valeur lissé (taches de neige, bouquets
   return 0.75 * ((a + (b - a) * su) * (1 - sv2) + (c + (d - c) * su) * sv2) + 0.25 * hash2(x >> 1, y >> 1);
 }
 function hash2(x, y) { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
-function gradeLayer(o, W, H, opaque) { punch(o.cv, opaque ? 0.92 : 1.02, 1); } // -51 : fond lointain calme et pâle, la ligne garde son piqué
+function gradeLayer(o, W, H, opaque) { punch(o.cv, opaque ? 0.97 : 1.06, 1); } // -52 : lointain atmosphérique mais vivant, ligne lumineuse
 
 // bas de la barre flottante du haut (rang, argent, contrat, ×2, réglages) : le terminal se range dessous
 let hudClear = 0, hudClearAt = -1e9; const GOAL_BAND = 34; let termClear = 0;
@@ -2143,7 +2148,7 @@ let skyCache = null, coinAll = -9, lastCoin = new Float32Array(10).fill(-9);
 function skyHorizon(c, W, th, P, R, hz, H, o) {
   const hzc = ntHaze(P), A = mix(P.far2, hzc, 0.2), B = mix(P.far, hzc, 0.12), bot = H + 30, VLs = o.vl = [], BL = o.blink = [];
   if (th === 'sea') { // Esterel et caps de la Riviera en grand : reliefs hauts et contrastés, village et phare lisibles
-    ridge(c, W, hz + 10, 36 + R() * 8, mix('#7a5a72', '#4a3a5c', 0.3), hzc, R, false, bot);
+    ridge(c, W, hz + 10, 36 + R() * 8, mix('#7e7ba2', '#5a5c84', 0.26), hzc, R, false, bot);
     VL = VLs; coastFar(c, W, hz + 16, P, R, 1, 1.6, false); coastFar(c, W, hz + 18, P, R, -1, 1.25, false); VL = null;
     const lx = W * 0.86, ly = hz + 16; c.fillStyle = '#f8f3e8'; c.fillRect(lx - 3, ly - 27, 6, 27); c.fillStyle = '#d02f26';
     c.fillRect(lx - 3, ly - 21, 6, 5); c.fillRect(lx - 3, ly - 11, 6, 5); c.fillRect(lx - 4.2, ly - 30.4, 8.4, 3.6);
@@ -2225,9 +2230,9 @@ function buildSky(W, th, P, Lo) {
   const H = Lo.head, hz = ntHz(Lo), o = mk(W, H + 30), c = o.c, R = rng(THK.indexOf(th) * 37 + 11), hzc = ntHaze(P);
   o.hz = hz; o.H = H;
   if (!NSKY) {
-    c.fillStyle = vgrad(c, 0, H, [shade(P.sky[0], -0.04), mix(P.sky[0], P.sky[1], 0.55), mix(P.sky[1], P.sky[2], 0.72), hzc]); c.fillRect(0, 0, W, H + 30);
+    c.fillStyle = vgrad(c, 0, H, [P.sky[0], mix(P.sky[0], P.sky[1], 0.6), mix(P.sky[1], P.sky[2], 0.75), hzc]); c.fillRect(0, 0, W, H + 30);
     const sx = W * 0.15, sy = hz - 12; o.sun = [sx, sy];
-    c.fillStyle = rg(c, sx, sy, W * 0.75, [hexA(P.sun, 0.36), hexA(P.sun, 0.1), hexA(P.sun, 0)]); c.fillRect(0, 0, W, H + 30);
+    c.fillStyle = rg(c, sx, sy, W * 0.85, [hexA(P.sun, 0.3), hexA(P.sun, 0.09), hexA(P.sun, 0)]); c.fillRect(0, 0, W, H + 30);
     c.fillStyle = rg(c, sx, sy, 44, ['rgba(255,248,226,.9)', 'rgba(255,224,170,.42)', 'rgba(255,214,150,0)']); c.fillRect(sx - 50, sy - 50, 100, 100);
     circ(c, sx, sy, 10.5); c.fillStyle = '#fff2d2'; c.fill(); circ(c, sx, sy, 8); c.fillStyle = '#fffbf1'; c.fill();
   }
@@ -2237,7 +2242,7 @@ function buildSky(W, th, P, Lo) {
   for (let k = 0; k < 3; k++) goldCloud(c, W * (0.32 + k * 0.27) + R() * 16, hz - 8 + R() * 6, 0.32 + R() * 0.12, R, NSKY ? 0.35 : 0.7, P.sky[2], mix('#ffffff', P.sun, 0.25));
   skyHorizon(c, W, th, P, R, hz, H, o);
   if (!NSKY) { c.fillStyle = vgrad(c, hz + 8, H, [hexA(hzc, 0), hexA(hzc, 0.08), hexA(hzc, 0.34)]); c.fillRect(0, hz + 8, W, H - hz - 8 + 2); c.fillStyle = hzc; c.fillRect(0, H, W, 30); } // brume légère : elle ne doit plus noyer le décor de l'horizon
-  punch(o.cv, 1.12, 1);
+  punch(o.cv, 1.05, 1);
   return o;
 }
 // couleur du bas du ciel de nuit (raccord avec le haut de la 1re ligne)
@@ -7078,7 +7083,8 @@ function drawInner(c, o) {
   const fy = rows.length ? rows[rows.length - 1].y + RH : Lo.head;
   if (fy < y1) {
     const fh = Math.max(70, y1 - fy);
-    c.fillStyle = vgrad(c, fy, fy + 160, [P.ground, P.ground2]); c.fillRect(0, fy, W, fh);
+    c.fillStyle = vgrad(c, fy, fy + 200, [shade(P.ground, 0.08), P.ground, P.ground2]); c.fillRect(0, fy, W, fh);
+    c.fillStyle = lgrad(c, 0, fy, W, fy + fh, 'rgba(255,216,160,.1)', 'rgba(90,70,110,.06)'); c.fillRect(0, fy, W, fh);
     c.fillStyle = vgrad(c, fy, fy + 10, ['rgba(10,20,40,.22)', 'rgba(10,20,40,0)']); c.fillRect(0, fy, W, 10);
     if (NOTERM && fh > 84) { const LL = landLayer(W, P, th), lh = Math.min(LL.h, fh - 80); if (lh > 0) c.drawImage(LL.cv, 0, 0, LL.cv.width, Math.round(lh * DPR), 0, fy + 80, W, lh); }
     footDraw(c, W, fy, P, th, b, G, clock);
@@ -8085,7 +8091,7 @@ function landLayer(W, P, th) {
   const pebbles = (y0, y1, n) => { for (let k = 0; k < n; k++) { c.fillStyle = 'rgba(90,72,56,' + (0.12 + R() * 0.12).toFixed(2) + ')'; ell(c, R() * W, y0 + R() * (y1 - y0), 0.8 + R() * 1.2, 0.5); c.fill(); } };
   const sea = (y0, amp, ph, sunX, deep) => { // plan d'eau qui descend jusqu'en bas du calque
     const edge = () => { c.beginPath(); landWave(c, 0, W, y0, amp, ph, 26); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); };
-    edge(); c.fillStyle = vgrad(c, y0, Math.min(H, y0 + 220), [deep ? mix(P.water[0], P.water[1], 0.3) : shade(P.water[0], 0.18), P.water[0], P.water[1]]); c.fill();
+    edge(); c.fillStyle = vgrad(c, y0, Math.min(H, y0 + 240), [deep ? mix(P.water[0], P.water[1], 0.3) : mix(P.water[0], '#c4f2e6', 0.32), P.water[0], mix(P.water[0], P.water[1], 0.55), P.water[1]]); c.fill();
     sv(c); edge(); c.clip(); c.fillStyle = vgrad(c, y0, y0 + 16, ['rgba(220,255,250,.38)', 'rgba(220,255,250,0)']); c.fillRect(0, y0 - 10, W, 26); waterDetail(c, 0, W, y0 + 4, Math.min(H, y0 + 240), R, sunX); rs(c);
     c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; c.beginPath(); landWave(c, 0, W, y0 + 0.5, amp, ph, 26); c.stroke();
   };
@@ -8095,7 +8101,7 @@ function landLayer(W, P, th) {
     landBand(c, W, 26, 2.5, 0.4, '#b2a865', H); landBand(c, W, 31, 2, 1.1, '#9aa257', H);
     const lx1 = Math.round(W * 0.55); c.fillStyle = '#b39466'; c.beginPath(); c.moveTo(4, 40); c.quadraticCurveTo(lx1 * 0.5, 34, lx1, 40); c.lineTo(lx1 - 6, 112); c.quadraticCurveTo(lx1 * 0.5, 118, 2, 112); c.closePath(); c.fill();
     for (let k = 0; k < 8; k++) { const yy = 46 + k * 8.4, r = 1.9 + k * 0.17; for (let x = 10 + (k % 2) * 2.5; x < lx1 - 10; x += r * 1.9) { const y = yy - Math.sin((x / lx1) * PI) * 4;
-      ell(c, x, y + 0.6, r, r * 0.55); c.fillStyle = '#6a5a9c'; c.fill(); ell(c, x - 0.3, y - 0.2, r * 0.8, r * 0.45); c.fillStyle = '#9a86d0'; c.fill(); } }
+      ell(c, x, y + 0.6, r, r * 0.55); c.fillStyle = '#7768a8'; c.fill(); ell(c, x - 0.3, y - 0.2, r * 0.8, r * 0.45); c.fillStyle = '#ab97dc'; c.fill(); ell(c, x - r * 0.35, y - r * 0.28, r * 0.34, r * 0.2); c.fillStyle = 'rgba(255,240,220,.5)'; c.fill(); } }
     for (let k = 0; k < 8; k++) oliveTree(c, lx1 + 16 + (k % 4) * (W - lx1 - 26) / 3.4 + (k > 3 ? 10 : 0), 58 + (k > 3 ? 44 : 0) + R() * 5, 20 + R() * 5, R);
     cypress(c, lx1 + 4, 70, 30); cypress(c, lx1 + 11, 72, 22); cypress(c, W - 8, 112, 28);
     c.fillStyle = '#d9c7a3'; for (let x = 0; x < W; x += 6) { ell(c, x + 3, 124 + Math.sin(x * 0.05) * 2, 3.4, 2.4); c.fill(); } c.fillStyle = 'rgba(80,60,40,.25)'; for (let x = 0; x < W; x += 6) c.fillRect(x + 1, 126 + Math.sin(x * 0.05) * 2, 4, 0.8);
@@ -8229,6 +8235,7 @@ function landLayer(W, P, th) {
     for (let k = 0; k < 6; k++) landTerrace(c, W, ry + 70 + k * 24, 20, TC[(k + 2) % 6], k * 0.9 + 3);
     for (let k = 0; k < 6; k++) shrub(c, 10 + R() * (W - 20), ry + 80 + (k % 5) * 24, 3, '#4f6a3a', '#d1495b', R);
   }
+  gradeOpaque(c, W, H); texture(c, 0.06, null, 0, 0, W, H);
   o.c = null; landCache.key = key; landCache.o = o; return o;
 }
 // dépôt de carburant : deux cuves horizontales sur berceaux, tuyauterie, marquage JET A-1 (calque en cache)
@@ -9614,7 +9621,7 @@ function termMat(th, P) { // matériaux du terminal selon la base (12 thèmes, m
   if (th === 'city') return { frame: '#3d4658', slab: ['#46536a', '#232c3e'], wall: ['#e9e2d2', '#c9bda6'], glass: 1 };
   if (th === 'north') return { frame: '#7d8a94', slab: ['#5d6870', '#39434c'], wall: ['#eef1f3', '#c2c9cf'], rig: 1 };
   if (th === 'ice' || th === 'canyon' || th === 'aus') return { frame: '#4a4038', slab: ['#6b5a4c', '#453a30'], wall: ['#efe4d2', '#cbb69a'] };
-  return { frame: '#4b5560', slab: ['#36405a', '#1d2433'], wall: ['#f6ecd8', '#dcc7a4'] };
+  return { frame: '#54606c', slab: ['#3d4a63', '#232e42'], wall: ['#f8eeda', '#e4cda8'] };
 }
 function waitBack(th, P, w, lv) {
   const M = termMat(th, P), e = lv ? lv.eq : 0, tL = lv ? lv.term : 0, trim = tL > 0 ? prestCol(tL) : P.accent;
