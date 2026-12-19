@@ -2704,6 +2704,51 @@ body.u72tuto #photoBtn{display:none}
 #photoOv .ph-bt .plq-lamp{background:#57d977;box-shadow:0 0 8px rgba(87,217,119,.9)}
 .duel-code{margin-top:10px;padding:12px 10px;border:2px solid var(--plq-edge,#131519);border-radius:6px;background:#0f1114;box-shadow:inset 0 2px 6px #000;color:#f3c463;font:700 17px/1.25 ui-monospace,Menlo,monospace;letter-spacing:.05em;text-align:center;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 .duel-rw{color:#f3c463;font-weight:800}
+
+/* ===== clarté -53 : lisible en un coup d'œil ===== */
+.plq-sec h3{flex:0 0 auto}
+.plq-sec span{min-width:0}
+.plq-sec::after{min-width:14px}
+.plq-sec span{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.plq-tabs button:not(.act) .plq-lamp{background:#3a3f45;box-shadow:inset 0 1px 2px rgba(0,0,0,.85),0 1px 0 rgba(255,255,255,.14)}
+.plq-item .plq-tx b{font-size:16px}
+.plq-item .plq-tx small{font-size:13.5px;line-height:1.35;color:#c9c2ae}
+.plq-buy{flex-direction:column;gap:1px}
+.plq-buy::before{content:'Acheter';font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.65}
+.plq-buy:disabled::before{content:'Indisponible'}
+.plq-buy.plq-act2::before{content:none}
+#sheet.plq .mg-card p{color:#c9c2ae}
+#sheet.plq .mg-rw{color:var(--plq-cream)}
+#ret.plqret{width:calc(100vw - var(--sl) - var(--sr));max-width:430px;box-sizing:border-box}
+#ret.plqret #retV{font-size:21px;overflow-wrap:anywhere}
+#ret.plqret #retC{flex:none;padding:2px 10px}
+#mstrip{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#mstrip::-webkit-scrollbar{display:none}
+#mstrip button{flex:0 0 56px;min-width:56px}
+#mstrip span.cl{font-size:9.5px;max-width:54px}
+body.mqA #nav b{font-size:11.5px}
+body.mqA #nav small.nsub{font-size:9.5px}
+#nav .bdg{font-size:8.5px;padding:2px 6px}
+.doc .d-lic dl div{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.doc .d-lic dt{flex:1;min-width:0}
+.doc .d-lic dd{flex:none;text-align:right;white-space:nowrap}
+.co-rev .plq-odo{white-space:normal}
+.plq-h .d-bal small{display:block;font-size:9px;letter-spacing:.12em;text-transform:uppercase;opacity:.65;line-height:1}
+.plq-h .d-bal{flex-direction:column;justify-content:center;gap:1px;height:auto;min-height:38px;padding:4px 11px}
+.plq-h .d-bal .bv{display:flex;align-items:center;gap:5px}
+
+#sheet.plq .plq-tabs button:not(.act)>.plq-lamp{background:#3a3f45;box-shadow:inset 0 1px 2px rgba(0,0,0,.85),0 1px 0 rgba(255,255,255,.14)}
+#sheet.plq .plq-tabs button.act>.plq-lamp{background:var(--plq-or);box-shadow:0 0 8px rgba(232,93,4,.95),inset 0 -1px 2px rgba(0,0,0,.35)}
+.plq-h{gap:6px}
+.plq-h h2{font-size:21px;letter-spacing:.07em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plq-h h2 small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plq-h .d-bal{font-size:15px;padding:4px 8px;flex:none}
+.plq-h .d-bal .bv{white-space:nowrap}
+#ret.plqret.u76side{width:auto;max-width:calc(100vw - 86px)}
+#ret.plqret .tx{min-width:0}
+#ret.plqret #retD{overflow-wrap:anywhere}
+#ret.plqret #retC{white-space:nowrap}
+@media(max-width:400px){#ret.plqret{gap:7px;padding:8px 8px 8px 10px}#ret.plqret>.lic{display:none}#ret.plqret #retV{font-size:19px}#ret.plqret #retC{padding:2px 8px;font-size:12.5px;gap:5px}}
 </style>
 <!-- PWA (heli-tycoon-pwa/build.py) -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -2716,7 +2761,7 @@ body.u72tuto #photoBtn{display:none}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-jour-beau-52">
+<meta name="ht-build" content="v77-clarte-53">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -2894,7 +2939,7 @@ body.u72tuto #photoBtn{display:none}
   <button data-nav="map" aria-label="Bases : voir et ouvrir tes bases"><svg class="lic" aria-hidden="true"><use href="#l-map"/></svg><b>Bases</b><small class="nsub"><span id="navMap">1 sur 12 ouvertes</span></small><span class="bdg" aria-hidden="true"></span></button>
   <button data-nav="pres" aria-label="Extension : agrandir la base, revenus multipliés"><svg class="lic" aria-hidden="true"><use href="#l-expand"/></svg><b>Extension</b><small class="nsub"><span id="navPres">revenus ×5</span></small><span class="bdg" aria-hidden="true"></span></button>
   <button data-nav="ach" aria-label="Compagnie : aujourd'hui (prime, coffre, missions, contrats), équipe, mini-jeux pour gagner des lingots, carnet (rang, succès, album, journal, réglages)"><svg class="lic" aria-hidden="true"><use href="#l-log"/></svg><b>Compagnie</b><small class="nsub"><span id="navAch">prime · contrats</span></small><span class="bdg" aria-hidden="true"></span></button>
-  <button data-nav="shop" aria-label="Boutique : amélioration base, amélioration hélico, achat hélico, décoration base, décoration hélico et change"><svg class="lic" aria-hidden="true"><use href="#l-shop"/></svg><b>Boutique</b><small class="nsub"><span id="navShop">base · hélico · achat</span></small><small class="u72ing"><svg class="ing" aria-hidden="true"><use href="#i-bar"/></svg><span id="navIng">0</span></small><span class="bdg" aria-hidden="true"></span></button>
+  <button data-nav="shop" aria-label="Boutique : amélioration base, amélioration hélico, achat hélico, décoration base, décoration hélico et change"><svg class="lic" aria-hidden="true"><use href="#l-shop"/></svg><b>Boutique</b><small class="nsub"><span id="navShop">améliorer</span></small><small class="u72ing"><svg class="ing" aria-hidden="true"><use href="#i-bar"/></svg><span id="navIng">0</span></small><span class="bdg" aria-hidden="true"></span></button>
 </nav>
 <div id="sheetBg"></div>
 <div id="shopPrev" role="dialog" aria-label="Aperçu avant achat"></div>
@@ -2911,9 +2956,9 @@ body.u72tuto #photoBtn{display:none}
 <button id="tutoSkip" type="button" aria-label="Passer le tutoriel">Passer</button>
 <div id="toast" role="status"></div>
 <script id="ht-cap">window.HT_SRC=document.documentElement.outerHTML</script>
-<script src="game.js?v=52"></script>
-<script src="render.js?v=52"></script>
-<script src="audio.js?v=52"></script>
+<script src="game.js?v=53"></script>
+<script src="render.js?v=53"></script>
+<script src="audio.js?v=53"></script>
 <script>
 {
 const G=window.HTG,R=window.HTR||{draw(){},burst(){},text(){}},A=window.HTAudio;
@@ -3167,7 +3212,7 @@ function presGainT(b){const kk=S.cur+':'+b.pres;if(kk===presGainK)return presGai
 function u7g0(f,...a){try{return typeof G[f]==='function'?G[f](S,...a):undefined}catch(e){return undefined}}
 function presSheet(){const b=B(),tabs=presTabs(b);
  if(!tabs.some(x=>x[0]===presTab))presTab='ext';
- let h=`<div class="plq-h"><span class="plq-stripe" aria-hidden="true"></span><h2>Extension<small>${esc(G.BASES[b.k].n)} · n°${fmt(b.pres+1)}</small></h2><span class="plq-odo d-bal" aria-label="Caisse : ${esc(eur(b.cash))}">${LV(eur(b.cash))}</span><button class="plq-x" data-close aria-label="Fermer">${LI('close')}</button></div>`;
+ let h=`<div class="plq-h"><span class="plq-stripe" aria-hidden="true"></span><h2>Extension<small>${esc(G.BASES[b.k].n)} · n°${fmt(b.pres+1)}</small></h2><span class="plq-odo d-bal" aria-label="Caisse : ${esc(eur(b.cash))}"><small>Caisse</small><span class="bv">${LV(eur(b.cash))}</span></span><button class="plq-x" data-close aria-label="Fermer">${LI('close')}</button></div>`;
  if(tabs.length>1)h+=`<div class="plq-tabs c2" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${presTab===k}" data-tab="${k}" class="${presTab===k?'act':''}"><i class="plq-lamp" aria-hidden="true"></i><span>${l}${(k==='cons'&&(!!gCall('canConcede')||licCanAny()))||(k==='ext'&&extPend()>0)?'<i class="dt" aria-label="Prêt"></i>':''}</span></button>`).join('')}</div>`;
  if(presTab==='cons')return h+consSec();
  return h+u7Pres(b)+extSec(b,'pick')+extSec(b,'have')+baseSec(b)}
@@ -3202,7 +3247,7 @@ const ACH=[
  ['lv400','Une ligne au niveau 400',s=>s.bases.some(b=>b.rl.some(x=>x>=400))],['b5','Ouvrir la Patagonie',s=>s.bases[4].open],['b6','Ouvrir l\'Himalaya',s=>s.bases[5].open],['lv800','Une ligne au niveau 800',s=>s.bases.some(b=>b.rl.some(x=>x>=800))]];
 function achSec(){const n=Object.keys(S.ach).length;
  let h=carPart('ach','Succès')+u7ChalSec();
- h+=`<p class="plq-note">${LI('star')}${n} / ${ACH.length} entrées · bonus revenus +${n*2} % · chaque entrée : +2 % et ${ingH(C.ingAch)}</p>`;
+ h+=`<p class="plq-note">${LI('star')}${n} / ${ACH.length} entrées · bonus revenus +${n*2} % · chaque entrée : +2 % et ${C.ingAch} lingots</p>`;
  h+=fold('achl','Entrées','<table class="d-t d-log"><tbody>'+ACH.map((a,k)=>{const ok=S.ach[a[0]];
   return`<tr class="${ok?'ok':''}"><td>${a[1]}</td><td class="n">${ok?`<span class="stp s${k%3}">Visé</span>`:'<span class="op">—</span>'}</td></tr>`}).join('')+'</tbody></table>',n+' / '+ACH.length);
  const tr=tracksSec();if(tr)h+=fold('acht','Objectifs',tr[0],tr[1]);
@@ -3419,7 +3464,7 @@ function exchangeInfo(){if(!fn('exchangeInfo'))return null;try{const i=G.exchang
 // Nom court, effet chiffré en une ligne, prix sur le bouton. Ids/prix/niveaux inchangés.
 const plqSec=(t,r='')=>`<div class="plq-sec"><h3>${t}</h3>${r?`<span>${r}</span>`:''}</div>`;
 const plqBuy=(attr,price,ok,lbl)=>`<button class="plq-buy" ${attr} ${ok?'':'disabled'} aria-label="${lbl}"><i class="plq-lamp" aria-hidden="true"></i>${price}</button>`;
-const plqItem=(thumb,name,fx,side,chip='',prev='')=>`<div class="plq-item"${prev?` data-prev="${prev}" role="button" tabindex="0"`:''}><canvas class="plq-thumb" width="168" height="108" data-th="${thumb}" aria-hidden="true"></canvas><span class="plq-tx"><span class="plq-nm"><b>${name}</b>${chip}</span><small>${fx}</small></span>${side}</div>`;
+const plqItem=(thumb,name,fx,side,chip='',prev='')=>`<div class="plq-item"${prev?` data-prev="${prev}" role="button" tabindex="0"`:''}><canvas class="plq-thumb" width="168" height="108" data-th="${thumb}" aria-hidden="true"></canvas><span class="plq-tx"><span class="plq-nm"><b>${name}</b>${chip}</span><small>${String(fx).replace(/ %/g,'\u00a0%')}</small></span>${side}</div>`;
 function shopThumbs(){document.querySelectorAll('#sheet canvas[data-th]').forEach(cv=>{if(cv._d)return;cv._d=1;const q=cv.dataset.th.split(':');
  try{R.shopThumb&&R.shopThumb(cv,{kind:q[0],id:q[1],lv:+q[2]||1,liv:q[3]||null})}catch(e){}})}
 const PART={rev:{ic:'rev',fx:L=>`Revenus ×${fr(1.25**L)} → ×${fr(1.25**(L+1))}`},
@@ -3450,20 +3495,20 @@ function buildRow(x){const L=x.lvl;
   plqBuy(`data-prev="build:${x.id}"`,eur(x.cost),x.can,'Voir où se construit '+x.n+' puis acheter pour '+eur(x.cost)),lvlChip(L),'build:'+x.id)}
 function achatSec(){let h='';
  const mk=fn('market')?G.market(S,Date.now()):null;
- if(mk&&mk.items&&mk.items.length){h+=plqSec('Occasions de la semaine',esc(mk.nextTxt||''));
-  h+=mk.items.map(x=>{const fx=`${esc(x.reg)} · ${esc(x.hoursTxt)} · ligne ×${dec(x.mul,2)}${x.sold?' · vendu':x.why?' · '+esc(x.why):''}`;
+ if(mk&&mk.items&&mk.items.length){h+=plqSec('Occasions',esc(mk.nextTxt||'de la semaine'));
+  h+=mk.items.map(x=>{const fx=`${esc(x.reg)} · ${esc(x.hoursTxt)} de vol · revenus ligne ×${dec(x.mul,2)}${x.sold?' · vendu':x.why?' · '+esc(x.why):''}`;
    const side=x.sold?'<span class="plq-done plq-sold">Vendu</span>':plqBuy(`data-prev="mkt:${x.id}"`,x.cur==='gold'?ingH(x.price):eur(x.price),x.can,'Voir '+x.n+' sur sa ligne puis acheter');
    return plqItem('model:'+x.model+':1',esc(x.n),fx,side,`<span class="plq-odo plq-lvl">${esc(x.stateN)}</span>`,'mkt:'+x.id)}).join('')}
- h+=plqSec('Modèles neufs',esc(bShort(S.cur))+' · +15 % sur la ligne');
+ h+=plqSec('Modèles neufs',esc(bShort(S.cur))+' · revenus ligne +15 %');
  const mods=(fn('modelBuyInfo')?G.modelBuyInfo(S,S.cur):[]).slice().sort((a,b)=>(a.unl===b.unl?a.price-b.price:a.unl?-1:1));
- h+=mods.map(m=>{const fx=`${m.seats} places · ${m.eng>1?'biturbine':'monoturbine'} · ${m.kt} kt · ${esc(m.goodN.join('/'))} ×${dec(m.mul,2)} · ${m.i>=0?'→ '+esc(m.line):'→ hangar'}`;
+ h+=mods.map(m=>{const fx=`${m.seats} places · ${m.eng>1?'biturbine':'monoturbine'} · vitesse ${m.kt} kt · ${esc(m.goodN.join('/'))} : revenus ×${dec(m.mul,2)} · ${m.i>=0?'→ ligne '+esc(m.line):'→ hangar'}`;
   const chip=!m.unl?`<span class="plq-odo plq-lvl">${LI('lock')} ${esc(m.lockTxt||'À débloquer')}</span>`:m.owned?`<span class="plq-odo plq-lvl">×${m.owned} ici</span>`:'';
   return plqItem('model:'+m.id+':1',esc(m.n),fx,plqBuy(`data-prev="model:${m.id}"`,ingH(m.price),m.can&&m.unl,'Voir '+m.n+' sur sa ligne puis acheter pour '+m.price+' lingots'),chip,'model:'+m.id)}).join('');
  const own=fn('occList')?G.occList(S,S.cur):[];
  if(own.length){h+=plqSec('Tes appareils',esc(bShort(S.cur)));
-  h+=own.map(c=>{const fx=`${esc(c.reg)} · ligne ×${dec(c.mul,2)} · ${c.i>=0?esc(c.line):'au hangar'}`;
-   const side=c.i>=0?`<button class="plq-buy" data-prev="occ:${c.uid}:-1"><i class="plq-lamp" aria-hidden="true"></i>Hangar</button>`
-    :`<button class="plq-buy" data-prev="occ:${c.uid}:auto"><i class="plq-lamp" aria-hidden="true"></i>Affecter</button>`;
+  h+=own.map(c=>{const fx=`${esc(c.reg)} · revenus ligne ×${dec(c.mul,2)} · ${c.i>=0?'ligne '+esc(c.line):'au hangar'}`;
+   const side=c.i>=0?`<button class="plq-buy plq-act2" data-prev="occ:${c.uid}:-1"><i class="plq-lamp" aria-hidden="true"></i>Hangar</button>`
+    :`<button class="plq-buy plq-act2" data-prev="occ:${c.uid}:auto"><i class="plq-lamp" aria-hidden="true"></i>Affecter</button>`;
    return plqItem('model:'+c.model+':1',esc(c.n),fx,side,`<span class="plq-odo plq-lvl">${esc(c.stateN)}</span>`,'occ:'+c.uid+':voir')}).join('')}
  return h}
 function changeSec(){let h=exchangeSec();
@@ -3477,9 +3522,9 @@ function exchangeSec(){const i=exchangeInfo();if(!i)return'<p class="plq-note">L
  let h=plqSec('Change',esc(bShort(S.cur)));
  h+=`<canvas class="plq-thumb" style="width:100%;height:76px;margin-top:10px" width="336" height="152" data-th="chg:chg:1" aria-hidden="true"></canvas>`;
  h+=`<div class="plq-panel plq-kv">
-  <div><span>Caisse</span><b class="plq-odo">${LV(eur(b.cash))}</b></div>`;
- if(cap>0)h+=`<div><span>Aujourd'hui</span><b class="plq-odo">${fmt(n)} / ${fmt(cap)}</b></div>`;
- if(!full&&isFinite(next)&&next>0)h+=`<div><span>Suivant</span><b class="plq-odo">${eur(next)} → ${ingH(ing)}</b></div>`;
+  <div><span>Caisse de la base</span><b class="plq-odo">${LV(eur(b.cash))}</b></div>`;
+ if(cap>0)h+=`<div><span>Échanges aujourd'hui</span><b class="plq-odo">${fmt(n)} / ${fmt(cap)}</b></div>`;
+ if(!full&&isFinite(next)&&next>0)h+=`<div><span>Prochain échange</span><b class="plq-odo">${eur(next)} → ${ingH(ing)}</b></div>`;
  h+='</div>';
  h+=can?`<button class="plq-big" data-chg="1"><i class="plq-lamp" aria-hidden="true"></i><span>Échanger · ${eur(cost)} → ${ingH(ing)}</span></button>`
        :`<button class="plq-big" disabled><i class="plq-lamp" aria-hidden="true"></i><span>Échanger → ${ingH(ing)}<small>${full?'Plafond du jour atteint · demain, nouveau taux':poor&&isFinite(cost)?'Manque '+LV(eur(cost-b.cash))+' en caisse':'Indisponible pour le moment'}</small></span></button>`;
@@ -3514,21 +3559,21 @@ function livTabSec(){let h='',n=1;
  return h}
 function shopSheet(){const now=Date.now();shopTabNorm();
  const tabs=[['base','Amélioration base'],['heli','Amélioration hélico'],['achat','Achat hélico'],['decob','Décoration base'],['decoh','Décoration hélico'],['chg','Change']];
- let h=`<div class="plq-h"><span class="plq-stripe" aria-hidden="true"></span><h2>Boutique</h2><span class="plq-odo d-bal" aria-label="Lingots : ${fmt(S.ing)}">${ingH(S.ing)}</span><button class="plq-x" data-close aria-label="Fermer">${LI('close')}</button></div>
+ let h=`<div class="plq-h"><span class="plq-stripe" aria-hidden="true"></span><h2>Boutique</h2><span class="plq-odo d-bal" aria-label="Lingots : ${fmt(S.ing)}"><small>Lingots</small><span class="bv">${ingH(S.ing)}</span></span><span class="plq-odo d-bal" aria-label="Caisse de la base : ${eur(B().cash)}"><small>Caisse</small><span class="bv">${LV(eur(B().cash))}</span></span><button class="plq-x" data-close aria-label="Fermer">${LI('close')}</button></div>
  <div class="plq-tabs c6" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${shopTab===k}" data-tab="${k}" class="${shopTab===k?'act':''}"><i class="plq-lamp" aria-hidden="true"></i><span>${l}${k==='decoh'&&livUnseen()?' <i class="dt" aria-label="Nouvelle livrée"></i>':''}</span></button>`).join('')}</div>`;
  const bl=(shopTab==='decob'||shopTab==='decoh')?[]:boostsLine();if(bl.length)h+=`<div class="plq-odo plq-live"><i class="plq-lamp" aria-hidden="true"></i><span>${bl.join(' · ')}</span></div>`;
  if(shopTab==='chg'){h+=changeSec()}
  else if(shopTab==='decob'){h+=decoTabSec()}
  else if(shopTab==='decoh'){h+=livTabSec()}
  else if(shopTab==='achat'){h+=achatSec()}
- else if(shopTab==='base'){h+=plqSec('Bâtiments',esc(bShort(S.cur))+' · caisse');
+ else if(shopTab==='base'){h+=plqSec('Bâtiments',esc(bShort(S.cur))+' · payé en €');
   h+=(fn('baseUpList')?G.baseUpList(S,S.cur):[]).map(buildRow).join('');
-  h+=plqSec('Équipements','toutes bases');h+=BASE_PARTS.map(partRow).join('')}
+  h+=plqSec('Équipements','payé en lingots · toutes bases');h+=BASE_PARTS.map(partRow).join('')}
  else{  const u=C.instant.find(x=>x.id==='turbo');
   if(u){const p=instP(u);h+=plqSec('Tout de suite');
    h+=plqItem('inst:turbo:1',esc(u.n),'Tout ×'+C.turboMul+' · '+fmtT(C.turboDur*G.boostLen(S))+(S.turboUntil>now?' · reste '+LV(fmtT((S.turboUntil-now)/1000)):''),
     plqBuy('data-prev="inst:turbo"',ingH(p),S.ing>=p,'Voir la surpuissance sur un hélico puis acheter pour '+p+' lingots'),'','inst:turbo')}
-  h+=plqSec('Pièces montées','toutes bases');h+=HELI_PARTS.map(partRow).join('')}
+  h+=plqSec('Pièces montées','payé en lingots · toutes bases');h+=HELI_PARTS.map(partRow).join('')}
  return h}
 // ---------- aperçu avant achat : « quand tu l'achètes, tu vois où ça va se mettre » ----------
 // Toucher un article ferme la fiche, défile jusqu'à l'emplacement réel et le montre en fantôme
@@ -4509,7 +4554,7 @@ function carBadge(k){const b=briefS();
 function carPick(){carNorm();if(carDot('jour'))carGo('jour');else if(carDot('crew'))carGo('crew');else carJump=''}
 function carSeen(){carNorm();if(carTab==='carnet'&&fn('journalList'))S.uiJ=jrnN();if(carTab==='jour'&&fn('progState'))S.uiP=uiP()}
 function carMarkSeen(){if(!sel||sel.kind!=='ach')return;carSeen();if(crewAsk){crewAsk=false;for(const c of crewArr())if(c.have)uiC()[c.id]=1}}
-function navAchTxt(){const b=briefS();if(b&&Array.isArray(b.goals)&&b.goals.length&&b.chest!==2){const d=b.goals.filter(g=>g.done).length;return b.chest===1?['Coffre prêt','Coffre']:['Brief '+d+'/'+b.goals.length,d+'/'+b.goals.length]}
+function navAchTxt(){const b=briefS();if(b&&Array.isArray(b.goals)&&b.goals.length&&b.chest!==2){const d=b.goals.filter(g=>g.done).length;return b.chest===1?['Coffre prêt','Coffre']:['Missions '+d+'/'+b.goals.length,d+'/'+b.goals.length]}
  const L=crewArr();if(L.length){const n=L.filter(c=>c.have).length;return[n+'/'+L.length+' équipe',n+'/'+L.length]}return['prime · contrats','contrats']}
 
 // ----- tranche D : réputation, revenus, carburant, rivale (Aujourd'hui) -----
@@ -4521,7 +4566,7 @@ function coSec(){
  const rep=G.repState(S),fu=G.fuelState(S),rv=fn('rivalState')?G.rivalState(S):null;
  const stars='★'.repeat(Math.max(0,Math.min(5,Math.round(rep.note))))+'☆'.repeat(5-Math.max(0,Math.min(5,Math.round(rep.note))));
  let h=plqSec('Compagnie',rep.word);
- h+='<div class="plq-odo co-odo"><span class="cap">Note passagers</span><b>'+LV(dec(rep.note,1)+' / 5')+'</b><span class="cap">'+stars+'</span><span class="cap">Revenus</span><b class="'+(rep.pct>=0?'ok':'')+'">'+LV(sgPct(rep.pct))+'</b></div>';
+ h+='<div class="plq-odo co-odo"><span class="cap">Note passagers</span><b>'+LV(dec(rep.note,1)+' / 5')+'</b><span class="cap">'+stars+'</span><span class="cap">Effet revenus</span><b class="'+(rep.pct>=0?'ok':'')+'">'+LV(sgPct(rep.pct))+'</b></div>';
  if(rep.avis.length)h+='<div class="co-avis">'+rep.avis.slice(0,3).map(a=>'<span class="'+(a.d>=0?'pos':'neg')+'">'+(a.d>=0?'« ':'« ')+esc(a.txt)+' »</span>').join('')+'</div>';
  // revenus + pourquoi
  const det=fn('incomeDetail')?G.incomeDetail(S,S.cur):null;
@@ -4786,7 +4831,7 @@ function qltUI(v){
 }
 
 function carSheet(){carNorm();const tabs=carTabs();
- let h=`<div class="plq-h"><span class="plq-stripe" aria-hidden="true"></span><h2>Compagnie<small>${esc(brandName()||bName(S.cur))}</small></h2><span class="plq-odo d-bal" aria-label="Lingots : ${fmt(S.ing)}">${ingH(S.ing)}</span><button class="plq-x" data-close aria-label="Fermer">${LI('close')}</button></div>
+ let h=`<div class="plq-h"><span class="plq-stripe" aria-hidden="true"></span><h2>Compagnie<small>${esc(brandName()||bName(S.cur))}</small></h2><span class="plq-odo d-bal" aria-label="Lingots : ${fmt(S.ing)}"><small>Lingots</small><span class="bv">${ingH(S.ing)}</span></span><button class="plq-x" data-close aria-label="Fermer">${LI('close')}</button></div>
  <div class="plq-tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${carTab===k}" data-tab="${k}" class="${carTab===k?'act':''}"><i class="plq-lamp" aria-hidden="true"></i><span>${l}</span><small class="plq-bdg ${carBadge(k)?'':'off'}">${carBadge(k)||'Prêt'}</small></button>`).join('')}</div>`;
  if(carTab==='jeux')return h+mgSec();
  if(carTab==='crew')return h+planSec()+u7CrewTop()+crewSec();
@@ -5298,11 +5343,11 @@ function u7Pres(b){const pv=u7g('presPreview',S.cur)||{},ex=u7g('presExplain',S.
   <span class="arr" aria-hidden="true">${LI('arrow')}</span>
   <figure><canvas width="360" height="220" data-extcv="1" data-bk="${S.cur}" data-pres="${b.pres+1}" data-routes="${mrNext}" aria-label="Base agrandie"></canvas><figcaption>Après · n°${fmt(b.pres+1)}</figcaption></figure></div>
   ${stNext?`<div class="new">Nouveau : <b>${esc(stNext)}</b></div>`:mrNext>mrNow?`<div class="new">+1 ligne</div>`:''}</div>
- <div class="plq-panel plq-mul"><span class="lb">Revenus</span><span class="plq-odo vl">${esc(mulT)}</span></div>
+ <div class="plq-panel plq-mul"><span class="lb">Revenus après</span><span class="plq-odo vl">${esc(mulT)}</span></div>
  <div class="plq-panel plq-cost"><div class="ln"><span>Coût</span><b class="plq-odo">${eur(pc)}</b></div>
   ${u7Bar('pres',b.cash/pc)}
   <div class="ln" style="margin-top:8px"><span>Caisse ${LV(eur(b.cash))}</span><span class="${ok?'ok':''}" style="margin-left:auto">${ok?'Prêt !':LV(pct<1&&b.cash>0?'&lt;'+NB+'1 %':pct+' %')+' · reste '+LV(eur(pc-b.cash))}</span></div></div>
- ${ok?HOLD('pre','Agrandir','Maintenir · '+eur(pc)):`<button class="cta" disabled><i class="plq-lamp" aria-hidden="true"></i><span class="lbl">Agrandir<small>${eur(pc)} · reste ${LV(eur(pc-b.cash))}</small></span></button>`}
+ ${ok?HOLD('pre','Agrandir','Maintenir · '+eur(pc)):`<button class="cta" disabled><i class="plq-lamp" aria-hidden="true"></i><span class="lbl">Agrandir<small>Pas encore : il manque ${LV(eur(pc-b.cash))}</small></span></button>`}
  <details class="plq-det"><summary>${LI('arrow')}Détails</summary><div class="in">${det}</div></details>`}
 // avant / après dessiné dans le style du jeu : ciel et sol de la base, bâtiments, aires et hélicos ;
 // l'après ajoute un bâtiment et une aire, entourés en orange sécurité.
@@ -5998,8 +6043,8 @@ function mgSec() {
   if (!L.length) return `<p class="plq-note">Mini-jeux : bientôt.</p>`;
   h += '<div class="mg-list">' + L.map(g => {
     const u = MG_UI[g.id] || { ic: 'star', rule: '' };
-    const rw = `${ingH(g.ingMin)} à ${ingH(g.ingMax)} · ${g.xpMin} à ${g.xpMax} XP` +
-      (g.x2 ? ` · ×2 ${Math.round(g.x2 / 60)} min dès ${g.x2From}` : '');
+    const rw = `Gain : ${g.ingMin} à ${g.ingMax} lingots · ${g.xpMin} à ${g.xpMax} XP` +
+      (g.x2 ? ` · score ${g.x2From}+ : revenus ×2 pendant ${Math.round(g.x2 / 60)} min` : '');
     const btn = g.ready
       ? `<button type="button" class="mg-play" data-mg="${g.id}" aria-label="Jouer à ${esc(g.n)}"><i class="plq-lamp" aria-hidden="true"></i>Jouer</button>`
       : `<button type="button" class="mg-play" disabled aria-label="${esc(g.n)} : prêt dans ${fmtT(g.wait)}"><i class="plq-lamp" aria-hidden="true"></i>Prêt dans ${LV(fmtT(g.wait))}</button>`;
@@ -6686,7 +6731,7 @@ function loopBody(){const _f0=performance.now(),t=_f0/1000;
   A.setScene({theme:G.BASES[b.k].theme,intensity:Math.min(1,.15+.55*act+.3*prog),boost,urgent:sarMission(),menu:mOn?'map':$('sheet').classList.contains('open')?'sheet':'none',weather:wxs&&wxs.phase==='front'?String(wxs.kind||'front'):'',night:nkv==null?0:nkv})}}catch(e){}
   rateUpd(b,r,now);bnUpd();u76Stack();dnUpd();progSync();cashTierChk(b);alertSync();mxAmb(b);ferTick();mxLive();
   {const no=S.bases.filter(x=>x.open).length,nt=S.bases.length;navSet('navMap',no+' sur '+nt+' ouvertes',no+'/'+nt+' ouvertes')}
-  navSet('navPres','revenus '+presGainT(b),'rev. '+presGainT(b));{const t=navAchTxt();navSet('navAch',t[0],t[1])}navSet('navShop','base · hélico · achat · déco','base · hélico');
+  navSet('navPres','revenus '+presGainT(b),'rev. '+presGainT(b));{const t=navAchTxt();navSet('navAch',t[0],t[1])}navSet('navShop','améliorer','améliorer');
   const nk=S.bases.findIndex(x=>!x.open),rich=Math.max(...S.bases.filter(x=>x.open).map(x=>x.cash));
   const nd=metaHud();
   // badges en toutes lettres, pilotés par les mêmes conditions que les anciens points rouges

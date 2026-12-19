@@ -4816,8 +4816,8 @@ function trioRoles(S, bk) {
   const lm = S.crew && S.crew.lea, cm = S.crew && S.crew.camille, B = boss(S);
   const leaMul = lea && lea.post === 'cabin' ? pilotMul(S, b, lea.i, 'lea') : 1;
   return [
-    { id: 'lea', n: 'Léa', role: 'Pilote', txt: lea && lea.post === 'cabin' ? 'Vole sur ' + BASES[bk].routes[lea.i] + ' · +' + Math.round((leaMul - 1) * 1000) / 10 + ' % sur la ligne · ' + fatWord(lm ? lm.fat || 0 : 0, !!(lm && lm.rest)) : 'Au repos · bonus pilote 0 %' },
-    { id: 'camille', n: 'Camille', role: 'Cheffe de base · dispatch', txt: cm ? 'Base +' + (cm.lv || 1) + ' % · rotations +' + Math.round((cm.lv || 1) * 5) / 10 + ' % · gère les événements au terminal' : 'Absente de cette base' },
+    { id: 'lea', n: 'Léa', role: 'Pilote', txt: lea && lea.post === 'cabin' ? 'Vole sur ' + BASES[bk].routes[lea.i] + ' · +' + (Math.round((leaMul - 1) * 1000) / 10).toString().replace('.', ',') + ' % de revenus sur la ligne · ' + fatWord(lm ? lm.fat || 0 : 0, !!(lm && lm.rest)) : 'Au repos · bonus pilote 0 %' },
+    { id: 'camille', n: 'Camille', role: 'Cheffe de base · coordination', txt: cm ? 'Revenus base +' + (cm.lv || 1) + ' % · rotations +' + (Math.round((cm.lv || 1) * 5) / 10).toString().replace('.', ',') + ' % · gère les événements au terminal' : 'Absente de cette base' },
     { id: 'boss', n: B.n, role: 'Patron', txt: 'Contrats, décisions d\'événements et mini-jeux : à toi de jouer, sur le tarmac' }
   ];
 }
