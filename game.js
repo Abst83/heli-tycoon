@@ -2011,7 +2011,7 @@ function newCo() { return { rep: { score: CFG.co.rep0, avis: [], n: 0 },
   rival: { taken: 0, beaten: 0, rec: null },
   fuel: { stock: 0, avg: 1, low: 0 },
   brand: { name: '', logo: 'rotor', c1: CFG.co.cols[0], c2: CFG.co.cols[6], set: 0 } }; }
-function newQlt() { return { mode: 'beau', anim: 1, pers: 1, part: 1, canv: 2 }; }
+function newQlt() { return { mode: 'beau', anim: 1, pers: 1, part: 1, canv: 3 }; }
 function coFix(S) {
   if (!isObj(S)) return null;
   if (!isObj(S.co)) S.co = newCo();
@@ -2041,9 +2041,10 @@ function qltFix(S) {
   if (!isObj(S)) return null;
   if (!isObj(S.qlt)) S.qlt = newQlt();
   const q = S.qlt;
-  if (['beau', 'equilibre', 'batterie'].indexOf(q.mode) < 0) q.mode = 'beau';
+  if (['beau', 'equilibre', 'batterie', 'perso'].indexOf(q.mode) < 0) q.mode = 'beau';
   for (const k of ['anim', 'pers', 'part']) q[k] = q[k] === undefined ? 1 : (q[k] ? 1 : 0);
-  q.canv = [1, 1.5, 2].indexOf(+q.canv) >= 0 ? +q.canv : 2;
+  q.canv = [1, 1.5, 2, 3].indexOf(+q.canv) >= 0 ? +q.canv : 3;
+  if (q.mode === 'beau' && q.canv < 3) q.canv = 3; // -61 : « Beau » = pleine résolution native (S20 FE : DPR ~2,6, le plafond 2 rendait la scène floue)
   return q;
 }
 // ----- réputation : 0..100, note /5, effet revenus −6 %..+8 % (0 % à 60) -----
@@ -2204,11 +2205,11 @@ function incomeDetail(S, bk, now) {
 function qltState(S) { S = S || curS; return Object.assign({}, qltFix(S)); }
 function qltSet(S, patch) {
   S = S || curS; const q = qltFix(S); if (!isObj(patch)) return qltState(S);
-  if (patch.mode === 'beau') Object.assign(q, { mode: 'beau', anim: 1, pers: 1, part: 1, canv: 2 });
-  else if (patch.mode === 'equilibre') Object.assign(q, { mode: 'equilibre', anim: 1, pers: 1, part: 1, canv: 1.5 });
+  if (patch.mode === 'beau') Object.assign(q, { mode: 'beau', anim: 1, pers: 1, part: 1, canv: 3 });
+  else if (patch.mode === 'equilibre') Object.assign(q, { mode: 'equilibre', anim: 1, pers: 1, part: 1, canv: 2 });
   else if (patch.mode === 'batterie') Object.assign(q, { mode: 'batterie', anim: 0, pers: 0, part: 0, canv: 1 });
   for (const k of ['anim', 'pers', 'part']) if (patch[k] !== undefined) q[k] = patch[k] ? 1 : 0;
-  if (patch.canv !== undefined && [1, 1.5, 2].indexOf(+patch.canv) >= 0) q.canv = +patch.canv;
+  if (patch.canv !== undefined && [1, 1.5, 2, 3].indexOf(+patch.canv) >= 0) q.canv = +patch.canv;
   if (patch.mode === undefined && (patch.anim !== undefined || patch.pers !== undefined || patch.part !== undefined || patch.canv !== undefined)) q.mode = 'perso';
   return qltState(S);
 }

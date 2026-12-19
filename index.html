@@ -2812,7 +2812,7 @@ body.mq #rk{width:44px;height:44px}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-final-60">
+<meta name="ht-build" content="v77-net-61">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -3007,9 +3007,9 @@ body.mq #rk{width:44px;height:44px}
 <button id="tutoSkip" type="button" aria-label="Passer le tutoriel">Passer</button>
 <div id="toast" role="status"></div>
 <script id="ht-cap">window.HT_SRC=document.documentElement.outerHTML</script>
-<script src="game.js?v=60"></script>
-<script src="render.js?v=60"></script>
-<script src="audio.js?v=60"></script>
+<script src="game.js?v=61"></script>
+<script src="render.js?v=61"></script>
+<script src="audio.js?v=61"></script>
 <script>
 {
 const G=window.HTG,R=window.HTR||{draw(){},burst(){},text(){}},A=window.HTAudio;
@@ -3140,7 +3140,7 @@ function pulse(el,c){if(!el)return;el.classList.remove(c);void el.offsetWidth;el
 // ---------- canvas et monde ----------
 const cv=$('cv'),ctx=cv.getContext('2d'),world=$('world');let W=0,H=0,DPR=1,autoCap=0;
 let WT=0; // haut du monde (sous la zone sûre) en pixels d'écran
-function qltCap(){let c=2;try{c=fn('qltState')?G.qltState(S).canv:2}catch(e){}return autoCap?Math.min(c,autoCap):c}
+function qltCap(){let c=3;try{c=fn('qltState')?G.qltState(S).canv:3}catch(e){}return autoCap?Math.min(c,autoCap):c}
 function resize(){const w0=window.innerWidth,wt0=world.getBoundingClientRect().top,h0=Math.max(1,window.innerHeight-wt0),d0=Math.min(qltCap(),window.devicePixelRatio||1);if(w0===W&&h0===H&&d0===DPR&&wt0===WT)return;W=w0;WT=wt0;H=h0;DPR=d0;cv.width=W*DPR;cv.height=H*DPR}
 window.addEventListener('resize',resize);resize();setTimeout(resize,300);
 const inR=(x,y,r,p=0)=>x>=r.x-p&&x<=r.x+r.w+p&&y>=r.y-p&&y<=r.y+r.h+p;
@@ -4876,7 +4876,7 @@ function qltSec(){
  return '<div class="u7-c"><b>Batterie · qualité</b>'
   +'<div class="qlt-seg">'+seg('beau','Beau','Tout à fond')+seg('equilibre','Équilibré','Net, plus léger')+seg('batterie','Batterie','Sobre, économe')+'</div>'
   +tg('anim','Animations')+tg('pers','Personnages')+tg('part','Particules')
-  +'<p class="br-lab">Qualité canvas</p><div class="qlt-seg">'+cv(2,'Haute')+cv(1.5,'Moyenne')+cv(1,'Basse')+'</div></div>';
+  +'<p class="br-lab">Qualité canvas</p><div class="qlt-seg">'+cv(3,'Nette')+cv(2,'Haute')+cv(1.5,'Moyenne')+cv(1,'Basse')+'</div></div>';
 }
 function qltUI(v){
  if(!fn('qltSet'))return;
@@ -6809,16 +6809,19 @@ function loopBody(){const _f0=performance.now(),t=_f0/1000;
  acc+=dt;if(acc>1){acc=0;checkAch();if(!document.hidden)S.last=Date.now()}
  // gouverneur de fluidité : si le travail par frame reste trop lourd, on baisse le DPR par paliers
  // (session seulement, réglage utilisateur intact), puis on remonte doucement quand ça va mieux.
- {const work=performance.now()-_f0;perfEma+=(Math.min(work,60)-perfEma)*.08;
-  // -50 gouverneur : on mesure aussi les frames réellement manquées (GPU/composition
-  // invisibles au temps JS) et on réagit en ~1 s, pas en dizaines de secondes.
-  // Baisse seulement, jamais de remontée : osciller reconstruirait les caches.
+ {const work=performance.now()-_f0;perfEma+=(Math.min(work,60)-perfEma)*.04;
+  // -61 gouverneur « netteté d'abord » : pleine résolution native par défaut.
+  // Baisse seulement sur saccade VRAIMENT soutenue (~4 s de frames manquées ou
+  // travail JS > 22 ms en moyenne lente), par petit palier, plancher 1,75, et
+  // remontée automatique dès que ~6 s se passent sans saccade. Avant : plafond
+  // canvas 2 sur écran DPR ~2,6 (S20 FE) + baisse dès ~1 s sans jamais remonter
+  // jusqu'à 1,25 : scène agrandie par le navigateur, donc floue en permanence.
   const gap=rafLast?t-rafLast:0;rafLast=t;
-  // -58 : période d'écran estimée (60/90/120 Hz) — une frame manquée = gap > 1,8 période, pas un seuil fixe
   if(gap>0.004&&gap<0.02)rafPeriod+=(gap-rafPeriod)*.05;
-  if(!document.hidden&&gap>rafPeriod*1.8&&gap<0.25)missN++;else missN=Math.max(0,missN-2);
-  if(t>perfCool&&!document.hidden&&DPR>1.26&&(perfEma>14||missN>=18)){
-   autoCap=Math.max(1.25,(autoCap||qltCap())*.82);perfCool=t+3;missN=0;resize()}}}
+  if(!document.hidden&&gap>rafPeriod*1.8&&gap<0.25)missN++;else missN=Math.max(0,missN-1);
+  if(!document.hidden&&t>perfCool){
+   if(DPR>1.76&&(perfEma>22||missN>=240)){autoCap=Math.max(1.75,(autoCap||qltCap())*.88);perfCool=t+6;missN=0;resize()}
+   else if(autoCap&&missN===0&&perfEma<12){const cap0=fn('qltState')?G.qltState(S).canv:3;autoCap=autoCap*1.14>=cap0?0:autoCap*1.14;perfCool=t+6;resize()}}}}
 setInterval(()=>{if(window.requestIdleCallback)requestIdleCallback(()=>save(),{timeout:2500});else save()},5000);
 // ---------- sauvegarde en ligne ----------
 // seulement si la page fournit window.claude (lien d'artefact) ; fichier HTML seul / appli : sauvegarde locale inchangée
