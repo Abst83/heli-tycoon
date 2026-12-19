@@ -2819,7 +2819,7 @@ body.mq #rk{width:44px;height:44px}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-pales-cabine-62">
+<meta name="ht-build" content="v77-equipements-mission-64">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -3014,9 +3014,9 @@ body.mq #rk{width:44px;height:44px}
 <button id="tutoSkip" type="button" aria-label="Passer le tutoriel">Passer</button>
 <div id="toast" role="status"></div>
 <script id="ht-cap">window.HT_SRC=document.documentElement.outerHTML</script>
-<script src="game.js?v=62"></script>
-<script src="render.js?v=62"></script>
-<script src="audio.js?v=62"></script>
+<script src="game.js?v=64"></script>
+<script src="render.js?v=64"></script>
+<script src="audio.js?v=64"></script>
 <script>
 {
 const G=window.HTG,R=window.HTR||{draw(){},burst(){},text(){}},A=window.HTAudio;
@@ -3530,30 +3530,37 @@ const plqSec=(t,r='')=>`<div class="plq-sec"><h3>${t}</h3>${r?`<span>${r}</span>
 const plqBuy=(attr,price,ok,lbl,verb)=>{const v=verb!==undefined?verb:(attr.indexOf('data-prev')>=0?'Voir':'Acheter');
  return`<button class="plq-buy${v==='Verrouillé'?' plq-lock':''}" ${attr} ${ok?'':'disabled'}${v?` data-verb="${v}"`:''} aria-label="${lbl}"><i class="plq-lamp" aria-hidden="true"></i>${price}</button>`};
 const plqItem=(thumb,name,fx,side,chip='',prev='')=>`<div class="plq-item"${prev?` data-prev="${prev}" role="button" tabindex="0"`:''}><canvas class="plq-thumb" width="168" height="108" data-th="${thumb}" aria-hidden="true"></canvas><span class="plq-tx"><span class="plq-nm"><b>${name}</b>${chip}</span><small>${String(fx).replace(/ %/g,'\u00a0%')}</small></span>${side}</div>`;
-function shopThumbs(){document.querySelectorAll('#sheet canvas[data-th]').forEach(cv=>{if(cv._d)return;cv._d=1;const q=cv.dataset.th.split(':');
- try{R.shopThumb&&R.shopThumb(cv,{kind:q[0],id:q[1],lv:+q[2]||1,liv:q[3]||null})}catch(e){}})}
+function shopThumbs(){const b=B();let li=b.rl.findIndex(v=>v>0);if(li<0)li=0;
+ const owned=Object.assign({},window.HT_LVL||{});
+ let model=null,livObj=null,reg='';try{model=G.fleetFor(S,S.cur,li).id;livObj=G.livFor(S,S.cur,li);reg=G.regFor?G.regFor(S,S.cur,li):''}catch(e){}
+ const sig=li+':'+model+':'+(livObj&&livObj.id||'')+':'+Object.keys(owned).sort().map(k=>k+owned[k]).join(',');
+ document.querySelectorAll('#sheet canvas[data-th]').forEach(cv=>{if(cv._d)return;cv._d=1;const q=cv.dataset.th.split(':');
+ try{R.shopThumb&&R.shopThumb(cv,{kind:q[0],id:q[1],lv:+q[2]||1,liv:q[3]||null,owned,model,livObj,reg,line:li,tier:b.rl[li]>=400?3:b.rl[li]>=100?2:b.rl[li]>=25?1:0,sig})}catch(e){}})}
 const PART={rev:{ic:'rev',fx:L=>`Revenus ×${fr(1.25**L)} → ×${fr(1.25**(L+1))}`},
  hq:{ic:'hangar',fx:L=>`Revenus ×${fr(1.05**L)} → ×${fr(1.05**(L+1))}`},
- radio:{ic:'radar',fx:L=>`Événements +${10*L} % → +${10*(L+1)} %`},
+ radio:{ic:'radar',fx:L=>`Coordination radio : événements +${10*L} % → +${10*(L+1)} %, soucis −${Math.round((1-.9**L)*100)} % → −${Math.round((1-.9**(L+1))*100)} %`},
  slot:{ic:'clip',fx:L=>`Contrats ${(C.ctSlots||3)+L} → ${(C.ctSlots||3)+L+1}`},
  spd:{ic:'rotor',fx:L=>`Vitesse +${10*L} % → +${10*(L+1)} %`},
- bst:{ic:'chrono',fx:L=>`Boosts +${25*L} % → +${25*(L+1)} %`},
- off:{ic:'case',fx:L=>`Hors-ligne ${C.offlineCap/3600+2*L} h → ${C.offlineCap/3600+2*L+2} h`},
- chf:{ic:'wrench',fx:L=>`Chefs −${Math.round((1-.85**L)*100)} % → −${Math.round((1-.85**(L+1))*100)} %`},
- vip:{ic:'star',fx:L=>`VIP +${20*L} % → +${20*(L+1)} %`},
+ bst:{ic:'chrono',fx:L=>`Régimes optimisés : boosts prolongés +${25*L} % → +${25*(L+1)} %`},
+ off:{ic:'case',fx:L=>`Autonomie + relève programmée : gains d'absence ${C.offlineCap/3600+2*L} h → ${C.offlineCap/3600+2*L+2} h`},
+ chf:{ic:'wrench',fx:L=>`Formation des chefs : recrutement −${Math.round((1-.85**L)*100)} % → −${Math.round((1-.85**(L+1))*100)} %`},
+ vip:{ic:'star',fx:L=>`Projecteur et accueil VIP : clients +${20*L} % → +${20*(L+1)} %, prime +${10*L} % → +${10*(L+1)} %`},
  winch:{fx:L=>`Secours +${12*L} % → +${12*(L+1)} %`},hook:{fx:L=>`Fret +${6*L} % → +${6*(L+1)} %`},
  float:{fx:L=>`Offshore/secours +${5*L} % → +${5*(L+1)} %`},ski:{fx:L=>`Ski/montagne +${6*L} % → +${6*(L+1)} %`},
  cam:{fx:L=>`Secours/sanitaire +${5*L} % → +${5*(L+1)} %`},seat:{fx:L=>`VIP +${10*L} % → +${10*(L+1)} %`},
- radar:{fx:L=>`Vitesse +${2*L} % → +${2*(L+1)} %`},filter:{fx:L=>`Revenus +${2*L} % → +${2*(L+1)} %`}};
+ radar:{fx:L=>`Routes météo optimisées : vitesse +${2*L} % → +${2*(L+1)} %`},filter:{fx:L=>`Revenus +${2*L} % → +${2*(L+1)} %`}};
 const BASE_PARTS=['radio','slot','chf'],HELI_PARTS=['rev','hq','filter','spd','radar','winch','cam','float','vip','seat','hook','ski','bst','off'];
 const BUILD_FX={term:L=>`Revenus base +${4*L} % → +${4*(L+1)} %`,hang:L=>`Visites −${Math.round((1-.94**L)*100)} % → −${Math.round((1-.94**(L+1))*100)} % · revenus +${L} %`,
- tour:L=>`Vitesse +${3*L} % → +${3*(L+1)} %`,fuel:L=>`Coûts niveaux −${Math.round((1-.97**L)*100)} % → −${Math.round((1-.97**(L+1))*100)} %`,
+ tour:L=>`Vitesse +${3*L} % → +${3*(L+1)} %`,fuel:L=>`Achats carburant groupés : coûts des niveaux −${Math.round((1-.97**L)*100)} % → −${Math.round((1-.97**(L+1))*100)} %`,
  light:L=>`VIP +${8*L} % → +${8*(L+1)} %`,park:L=>`Revenus base +${dec(2.5*L,1)} % → +${dec(2.5*(L+1),1)} %`,
  secours:L=>`Secours +${10*L} % → +${10*(L+1)} %`,solaire:L=>`Revenus base +${2*L} % → +${2*(L+1)} %`};
 const lvlChip=L=>`<span class="plq-odo plq-lvl">Niv. ${L}</span>`;
+// -64 équipements de mission : affichés seulement sur les lignes du type concerné (bonus réels du moteur)
+const PART_WHERE={winch:'affiché lignes de secours',hook:'affiché lignes de fret',float:'affiché lignes offshore/secours',ski:'affiché lignes ski/montagne',cam:'affiché lignes secours/sanitaires'};
+const PART_LINES={winch:['sar'],hook:['cargo'],float:['offshore','sar'],ski:['ski','mount'],cam:['sar','med']};
 function partRow(id){const u=C.shop.find(x=>x.id===id);if(!u)return'';const L=G.upL(S,id),c=G.shopCost(S,id),pt=PART[id]||{fx:()=>u.d};
  const base=BASE_PARTS.includes(id);
- return plqItem((base?'build:':'part:')+id+':'+(L+1),esc(u.n),pt.fx(L),
+ return plqItem((base?'build:':'part:')+id+':'+(L+1),esc(u.n),pt.fx(L)+(PART_WHERE[id]?' · '+PART_WHERE[id]:''),
   plqBuy(`data-prev="up:${id}"`,ingH(c),true,'Voir où se pose '+u.n+' puis acheter pour '+c+' lingots'),lvlChip(L),'up:'+id)}
 function buildRow(x){const L=x.lvl;
  return plqItem('build:'+x.id+':'+(L+1),esc(x.n),BUILD_FX[x.id]?BUILD_FX[x.id](L):esc(x.d),
@@ -3656,8 +3663,11 @@ function shopRects(){const Lo=G.layout(W,B()),fy=Lo.head+Lo.rows.length*Lo.row;
 function shopPrevInfo(code){const q=code.split(':'),kind=q[0],id=q[1],Rr=shopRects(),b=B();
  const heliRect=i=>Rr.line(i==null?Rr.first:i);
  if(kind==='up'){const u=C.shop.find(x=>x.id===id),L=G.upL(S,id),c=G.shopCost(S,id),base=BASE_PARTS.includes(id);
-  return{name:u.n+' · niv. '+(L+1),fx:PART[id].fx(L),price:ingH(c),can:S.ing>=c,yes:'Acheter',
-   ghost:base?{kind:'build',id,lv:L+1}:{kind:'part',id,lv:L+1,...rectObj(heliRect())},rect:base?Rr.spot[id]:heliRect()}}
+  // -64 aperçu sur une ligne concernée si la base en a une ouverte, sinon première ligne (pièce forcée, libellé explicite)
+  let li=Rr.first;const want=PART_LINES[id];
+  if(want&&!base){try{const rows=G.layout(W,b).rows;for(const r of rows){if(r.locked)continue;const m=G.missionFor(S,S.cur,r.i);if(m&&want.includes(m.type)){li=r.i;break}}}catch(e){}}
+  return{name:u.n+' · niv. '+(L+1),fx:PART[id].fx(L)+(PART_WHERE[id]?' · '+PART_WHERE[id]:''),price:ingH(c),can:S.ing>=c,yes:'Acheter',
+   ghost:base?{kind:'build',id,lv:L+1}:{kind:'part',id,lv:L+1,i:li,...rectObj(heliRect(li))},rect:base?Rr.spot[id]:heliRect(li)}}
  if(kind==='build'){const x=G.baseUpList(S,S.cur).find(y=>y.id===id);
   return{name:x.n+' · niv. '+(x.lvl+1),fx:BUILD_FX[id](x.lvl),price:eur(x.cost),can:x.can,yes:'Acheter',
    ghost:{kind:'build',id,lv:x.lvl+1},rect:Rr.spot[id]}}
@@ -3685,7 +3695,7 @@ function shopPrevInfo(code){const q=code.split(':'),kind=q[0],id=q[1],Rr=shopRec
    ghost:{kind:'model',id:c.model,...rectObj(rect)},rect}}
  if(kind==='inst'){const u=C.instant.find(x=>x.id===id),p=instP(u),rect=heliRect();
   return{name:u.n,fx:'Tout ×'+C.turboMul+' · '+fmtT(C.turboDur*G.boostLen(S)),price:ingH(p),can:S.ing>=p,yes:'Acheter',
-   ghost:{kind:'part',id:'rev',lv:3,...rectObj(rect)},rect}}
+   ghost:{kind:'part',id:'rev',lv:Math.max(3,G.upL(S,'rev')),i:Rr.first,...rectObj(rect)},rect}}
  return null}
 const rectObj=r=>({x:r[0],y:r[1],w:r[2],h:r[3]});
 function shopPrevOpen(code){const info=shopPrevInfo(code);if(!info)return false;

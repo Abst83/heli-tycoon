@@ -1562,23 +1562,42 @@ function livForRow0(G, S, b, i) {
   if (!G || typeof G.livFor !== 'function') return null;
   try { return livOf(G.livFor(S, b.k, i)); } catch (_) { return null; }
 }
-function heliSprite(col, tier, s, gold, spin, ty, reg, liv, store, mir) {
-  return heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store, mir);
+/* -64 équipements de mission : affichés seulement sur les lignes dont le bonus
+   réel les concerne (game.js shopExtApply) — treuil 128 : secours (x.sar) ;
+   crochet 256 : fret ; flotteurs 512 : offshore + secours ; panier 1024 :
+   ski + montagne ; caméra 2048 : secours + sanitaire. Les autres pièces
+   (turbine, filtre, radar…) restent sur tous les appareils. mission :
+   type de ligne normalisé (off = offshore) ; '*' = aperçu boutique (pièce
+   visée forcée sur l'appareil réel) ; absent = hors ligne, rien de mission. */
+const MISSION_PARTS = [[128, ['sar']], [256, ['cargo']], [512, ['off', 'offshore', 'sar']],
+  [1024, ['ski', 'mount']], [2048, ['sar', 'med']]];
+function partsForMission(bits, mission) {
+  if (mission === '*') return bits;
+  let out = bits;
+  for (const [bit, types] of MISSION_PARTS) if (!mission || types.indexOf(mission) < 0) out &= ~bit;
+  return out;
 }
-function heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store, mir) {
+function heliSprite(col, tier, s, gold, spin, ty, reg, liv, store, mir, mission) {
+  return heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store, mir, mission);
+}
+function heliSprite0(col, tier, s, gold, spin, ty, reg, liv, store, mir, mission) {
   ty = HT[ty] ? ty : 'l'; reg = reg || ''; store = store || spr;
   const L = gold ? null : livOf(liv);
   const light = (typeof TINT !== 'undefined' && TINT && typeof GQ !== 'undefined' && GQ > 0) ? '|n' + (GQ * 2 + LT.eve) : '';
-  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin === 2 ? 'T' : spin ? 's' : '') + ty + reg + (L ? L.key : '') + (mir ? '|M' : '') + '|p' + (window.HT_PARTS | 0) + '|L' + (window.HT_LVLSIG || '') + light;
+  const effParts = partsForMission(window.HT_PARTS | 0, mission);
+  const key = col + tier + '|' + s + (gold ? 'g' : '') + (spin === 2 ? 'T' : spin ? 's' : '') + ty + reg + (L ? L.key : '') + (mir ? '|M' : '') + '|p' + effParts + '|L' + (window.HT_LVLSIG || '') + light;
   let o = store.get(key); if (o) return o;
   const bx = HT[ty].box, ox = bx ? bx[0] : 36, oy = bx ? bx[1] : 19, w = bx ? bx[2] : 64, h = bx ? bx[3] : 36;
-  o = mk(w * s, h * s); const c = o.c;
-  o.prm = { col, tier, s, gold, spin, ty, reg, liv, store }; o.mirSkin = !!mir;
+  o = mk((w + 18) * s, (h + 12) * s); const c = o.c; // -63 : marge équipement
+  o.prm = { col, tier, s, gold, spin, ty, reg, liv, store, mission }; o.mirSkin = !!mir;
+  o.parts = effParts; o.mission = mission || '';
   o.skinKey = col + tier + '|' + s + (gold ? 'g' : '') + ty + reg + (L ? L.key : '');
-  o.ox = (mir ? w - ox : ox) * s; o.oy = oy * s; o.s = s; o.g = HT[ty]; o.ty = ty; o.reg = reg;
+  o.ox = ((mir ? w - ox : ox) + 9) * s; o.oy = (oy + 6) * s; o.s = s; o.g = HT[ty]; o.ty = ty; o.reg = reg;
   o.col = gold ? '#f5c518' : (L ? L.a : col); o.liv = L; o.tier = tier; o.gold = gold;
   // profil droit (dir = 1) ou flanc bâbord (dir = -1) : le même modèle, jamais un miroir
-  heliSkinDraw(c, o, o.ox, o.oy, mir ? -1 : 1, 0, spin === 2 ? 'none' : spin ? 'disc' : 'parked');
+  const oldParts = window.HT_PARTS; window.HT_PARTS = effParts;
+  try { heliSkinDraw(c, o, o.ox, o.oy, mir ? -1 : 1, 0, spin === 2 ? 'none' : spin ? 'disc' : 'parked'); }
+  finally { window.HT_PARTS = oldParts; }
   o.c = null;
   if (store.size > 1200) store.clear();
   store.set(key, o); return o;
@@ -1588,7 +1607,7 @@ const PRESTIGE = ['#8d979e', '#e85d04', '#2b2f36', '#d4af37', '#e5e4e2', '#7fd1f
 const prestCol = L => PRESTIGE[Math.min(PRESTIGE.length - 1, Math.floor((Math.max(1, L) - 1) / 10))];
 const prestStep = L => ((Math.max(1, L) - 1) % 10) + 1; // 1..10 dans le cycle
 function lvlPips(c, x, y, L, col) { const n = prestStep(L); c.fillStyle = col || prestCol(L);
-  for (let k = 0; k < n; k++) { circ(c, x + k * 1.7, y, 0.55); c.fill(); } }
+  for (let k = 0; k < n; k++) { circ(c, x + k * 2.15, y, 0.82); c.fill(); } }
 // ombre portée douce (silhouette floutée) ; disc : ombre légère du disque rotor en vol
 function heliShadow(ty, s, disc) {
   const key = 'sh' + ty + s + (disc ? 'd' : ''); let o = spr.get(key); if (o) return o;
@@ -4137,7 +4156,7 @@ function glassCol(g, y) {
 function leftOf(sp) { // flanc bâbord régénéré par le même modèle à 180° (jamais un miroir d'image)
   if (sp.left) return sp.left;
   const pr = sp.prm;
-  const o = pr ? heliSprite(pr.col, pr.tier, pr.s, pr.gold, pr.spin, pr.ty, pr.reg, pr.liv, pr.store, true) : sp;
+  const o = pr ? heliSprite(pr.col, pr.tier, pr.s, pr.gold, pr.spin, pr.ty, pr.reg, pr.liv, pr.store, true, pr.mission) : sp;
   sp.left = o; return o;
 }
 function mirOf(sp) { return leftOf(sp).cv; }
@@ -4564,6 +4583,11 @@ function heliSkinDraw(c, sp, x, y, dir, tilt, mode) {
         const pv = PAX[(wi * 5 + 3) % PAX.length], ctr = surfPt(wv[0] + wv[2] / 2, wv[1] + wv[3] * 0.54, sgn);
         const r = Math.min(wv[2], wv[3]) * 0.24;
         sv(c); flankPath(wv[0], wv[1], wv[0] + wv[2], wv[1] + wv[3], Math.min(wv[4], wv[2] / 2.4)); c.clip();
+        if (parts & 4096) { const sf = 0.7 + 0.09 * prestStep(lvOf('seat')), sw2 = wv[2] * 0.62 * sf;
+          c.fillStyle = '#6e3f22'; rr(c, ctr[0] - sw2 / 2, wv[1] + wv[3] * 0.3, sw2, wv[3] * 0.78, 1.1); c.fill(); // dossier cuir
+          c.fillStyle = '#8a542e'; rr(c, ctr[0] - sw2 * 0.34, wv[1] + wv[3] * 0.14, sw2 * 0.68, wv[3] * 0.3, 0.9); c.fill(); // appuie-tête
+          c.strokeStyle = prestCol(lvOf('seat')); c.lineWidth = 0.5;
+          c.beginPath(); c.moveTo(ctr[0] - sw2 / 2, wv[1] + wv[3] * 0.62); c.lineTo(ctr[0] + sw2 / 2, wv[1] + wv[3] * 0.62); c.stroke(); }
         c.fillStyle = pv.tc || '#556677'; ell(c, ctr[0], wv[1] + wv[3] + r * 0.3, r * 1.55 * Math.max(fv, 0.5), r * 1.1); c.fill();
         c.fillStyle = pv.sk; ell(c, ctr[0], ctr[1], r * Math.max(fv, 0.55), r); c.fill();
         c.fillStyle = pv.hr || '#3a2a20'; c.beginPath(); c.ellipse(ctr[0], ctr[1] - r * 0.28, r * Math.max(fv, 0.55), r * 0.8, 0, PI, TAU); c.fill();
@@ -4574,10 +4598,15 @@ function heliSkinDraw(c, sp, x, y, dir, tilt, mode) {
       }
       flankPath(wv[0], wv[1], wv[0] + wv[2], wv[1] + wv[3], Math.min(wv[4], wv[2] / 2.4));
       c.strokeStyle = (parts & 4096) ? prestCol(lvOf('seat')) : 'rgba(14,20,26,.62)';
-      c.lineWidth = (parts & 4096) ? 0.75 : 0.5; c.stroke();
+      c.lineWidth = (parts & 4096) ? 1.15 + 0.12 * prestStep(lvOf('seat')) : 0.5; c.stroke();
       const hp = surfPt(wv[0] + 0.7, wv[1] + wv[3] / 2, sgn);
       c.fillStyle = 'rgba(255,255,255,.42)'; c.fillRect(hp[0] - 0.4, wv[1] + 0.55, 0.8, wv[3] - 1.1);
     });
+    if ((parts & 4096) || (parts & 4)) { // liseré le long du flanc (cuir / doré VIP), épaisseur selon niveau
+      const id2 = (parts & 4) ? 'vip' : 'seat', lf = 0.7 + 0.09 * prestStep(lvOf(id2));
+      c.strokeStyle = (parts & 4) ? '#d4af37' : prestCol(lvOf('seat')); c.lineWidth = 0.9 * lf + 0.5; c.beginPath();
+      for (let k = 0; k <= 10; k++) { const pp = surfPt(lerp(rear + 1.5, N - 6, k / 10), 5.6, sgn); k ? c.lineTo(pp[0], pp[1]) : c.moveTo(pp[0], pp[1]); }
+      c.stroke(); }
     // porte + poignée + lignes de panneaux
     const dr = g.door;
     if (dr && dr[2] > 1) { flankPath(dr[0], dr[1], dr[0] + dr[2], dr[1] + dr[3], 1.1);
@@ -4642,65 +4671,119 @@ function heliSkinDraw(c, sp, x, y, dir, tilt, mode) {
     const hp = P(-1, 0, 9.9); c.strokeStyle = '#2b3238'; c.lineWidth = 0.65;
     c.beginPath(); c.arc(hp[0], hp[1], 1, 0, PI); c.stroke(); }
   if (g.gear === 'r') for (const u of [-6.5, 11.5]) capsuleU(u - 4.4, u + 4.4, 0, S.bot + 0.5, 1.15, '#1d2c46', '#cdb27a');
-  if (parts & 1) { const n = prestStep(lvOf('rev'));
-    for (const side of [-1, 1]) box3(-12.6, -7.2 + n * 0.22, side * W * 0.72 - 0.8, side * W * 0.72 + 0.8, -7.2, -4.2, '#2e3339', 0);
-    sphere3(-12.3, sgn * W * 0.78, -5.7, 1.1, '#15181c', false);
-    const fp = P(-12.3, sgn * W * 0.86, -5.7); c.fillStyle = 'rgba(255,140,40,.95)'; circ(c, fp[0], fp[1], 0.35 + n * 0.05); c.fill();
-    pips(-12.4, -3.2, 'rev'); }
-  if ((parts & 2) && !g.tank) { const n = prestStep(lvOf('off'));
-    capsuleU(-7, 8 + n * 0.5, 0, 10.8, 1.65, '#565d64', prestCol(lvOf('off'))); pips(-6.6, 13.4, 'off'); }
-  if (parts & 4) { const n = prestStep(lvOf('vip'));
-    box3(7.5, 11.1 + n * 0.18, -1.6, 1.6, 9.4, 11.5, '#2e3339', 0);
-    sphere3(11.5, 0, 10.5, 1.05, '#fff3c4', false); pips(7.6, 13.2, 'vip'); }
-  if (parts & 8) { const n = prestStep(lvOf('radio'));
-    line3([-13, 0, 1.5], [-14.5, 0, 6], '#22262b', 0.7);
-    const ap = P(-14.5, 0, 6.4); c.fillStyle = '#d64545'; circ(c, ap[0], ap[1], 0.55); c.fill();
-    c.strokeStyle = prestCol(lvOf('radio')); c.lineWidth = 0.45;
-    for (let k = 0; k < Math.min(4, 1 + Math.floor(n / 3)); k++) { c.beginPath(); c.arc(ap[0], ap[1], 1.6 + k * 1.5, -0.7, 0.9); c.stroke(); }
-    pips(-15.6, 9.6, 'radio'); }
-  if (parts & 32) { const n = prestStep(lvOf('bst'));
-    const p = P(-3, 0, -12.7); ell(c, p[0], p[1], (2.6 + n * 0.16) * (0.45 + 0.55 * fv), 1.55);
+  /* -63 : équipement dimensionné par niveau — la taille dit le niveau (niv.1→2→3→5→10
+     nettement croissante), la couleur dit le prestige (cycle de 10). Primitives projetées
+     ancrées à la cellule : même skin à tous les angles, rien de détaché. */
+  const pk = id => { const t = prestStep(lvOf(id)); return { t, f: 0.7 + 0.09 * t, col: prestCol(lvOf(id)) }; };
+  if (parts & 1) { const { t, f, col } = pk('rev'); // turbine : échappements + admission
+    for (const side of [-1, 1]) { const vv = side * W * 0.74;
+      box3(-13.5 - 2.2 * f, -6.5, vv - 1.5 * f, vv + 1.5 * f, -8.4 - 0.9 * f, -4.8, '#2e3339', 0); // tuyère
+      box3(-13.5 - 2.2 * f, -12.6 - 2.2 * f, vv - 1.1 * f, vv + 1.1 * f, -8 - 0.9 * f, -5.2, '#15181c', 0);
+      box3(-7.5, -1.5, vv - 1.3 * f, vv + 1.3 * f, -14.6 - 1.4 * f, -11.6, '#454e57', 0); } // admission sur capot
+    if (fv > 0.18) { c.fillStyle = 'rgba(10,14,18,.85)';
+      for (let k = 0; k < 2 + Math.ceil(t / 2); k++) { const pp = surfPt(-6.8 + k * 1.5, -13.1 - 0.7 * f, sgn); c.fillRect(pp[0] - 0.5 * fv, pp[1] - 1.5 * f, 1 * fv, 3 * f); } }
+    const fp = P(-14.6 - 2.2 * f, sgn * W * 0.82, -6); c.fillStyle = 'rgba(255,140,40,.95)';
+    ell(c, fp[0], fp[1], (0.8 + 0.55 * f) * Math.max(fv, 0.4), 0.65 + 0.5 * f); c.fill();
+    c.fillStyle = col; circ(c, fp[0], fp[1], 0.4 + 0.3 * f); c.fill(); }
+  if ((parts & 2) && !g.tank) { const { t, f, col } = pk('off'); // réservoir ventral + jauge
+    const u0 = -8 - 2.5 * f, u1 = 8 + 3.5 * f, yy = 10.6 + 0.8 * f, r = 1.9 * f + 0.5;
+    for (const uu of [-4, 3.5]) line3([uu, 0, S.bot - 0.6], [uu, 0, yy - r * 0.4], '#2b3238', 0.9 + 0.5 * f); // sangles
+    capsuleU(u0, u1, 0, yy, r, '#565d64', col);
+    const gp = P(u1 - 3.2, sgn * r * 0.55, yy); circ(c, gp[0], gp[1], 1.05 * f + 0.35); // jauge
+    c.fillStyle = '#f4f1ea'; c.fill(); c.strokeStyle = '#232a30'; c.lineWidth = 0.5; c.stroke();
+    c.strokeStyle = '#c0392b'; c.lineWidth = 0.55; c.beginPath(); c.moveTo(gp[0], gp[1]);
+    c.lineTo(gp[0] + Math.cos(-0.6 - t * 0.16) * (0.8 * f + 0.2) * Math.max(fv, 0.4), gp[1] + Math.sin(-0.6 - t * 0.16) * (0.8 * f + 0.2)); c.stroke();
+    const cp = P(u0 + 3, 0, yy - r - 0.5); c.fillStyle = col; circ(c, cp[0], cp[1], 0.75 * f + 0.25); c.fill(); } // bouchon
+  if (parts & 4) { const { t, f, col } = pk('vip'); // projecteur + accueil VIP
+    box3(6.5, 10.5 + 2.4 * f, -2 * f, 2 * f, 8.6, 10.4 + 1.6 * f, '#2e3339', 0);
+    sphere3(11 + 2.4 * f, 0, 9.6 + 0.8 * f, 1.15 * f + 0.45, '#fff3c4', false);
+    const night = typeof TINT !== 'undefined' && TINT && typeof GQ !== 'undefined' && GQ > 0.25;
+    if (night || t >= 5) { const a = P(11.8 + 2.4 * f, 0, 9.8 + 0.8 * f), b2 = P(30 + 7 * f, 0, 15.5);
+      const gr = c.createLinearGradient(a[0], a[1], b2[0], b2[1]);
+      gr.addColorStop(0, 'rgba(255,240,190,' + (night ? 0.5 : 0.16) + ')'); gr.addColorStop(1, 'rgba(255,240,190,0)');
+      c.fillStyle = gr; c.beginPath(); c.moveTo(a[0], a[1]);
+      c.lineTo(b2[0], b2[1] - (3 + 2.6 * f)); c.lineTo(b2[0], b2[1] + (3 + 2.6 * f)); c.closePath(); c.fill(); } }
+  if (parts & 8) { const { t, f, col } = pk('radio'); // coordination radio : antenne + ondes
+    line3([-13, 0, 1.5], [-15 - 1.6 * f, 0, 4.5 + 2.6 * f], '#22262b', 0.7 + 0.4 * f);
+    line3([-13.8, 0, 3.2], [-16.4 - 1.6 * f, 0, 3.2], '#22262b', 0.55);
+    const ap = P(-15 - 1.6 * f, 0, 5 + 2.6 * f); c.fillStyle = '#d64545'; circ(c, ap[0], ap[1], 0.6 + 0.35 * f); c.fill();
+    c.strokeStyle = col; c.lineWidth = 0.55 + 0.3 * f;
+    for (let k = 0; k < Math.min(5, 1 + Math.ceil(t / 2)); k++) { c.beginPath(); c.arc(ap[0], ap[1], 2 + k * 2.1, -0.7, 0.9); c.stroke(); } }
+  if (parts & 32) { const { t, f, col } = pk('bst'); // pilote automatique : dôme, antennes, écran
+    const p = P(-2.5, 0, -13.4 - 0.8 * f); ell(c, p[0], p[1], (3.4 * f + 1) * (0.45 + 0.55 * fv), 2 * f + 0.6);
     c.fillStyle = matShade('#2b3542', -0.3, -0.7, 0.6, 1); c.fill();
-    c.strokeStyle = prestCol(lvOf('bst')); c.lineWidth = 0.5; c.stroke(); pips(-5.4, -10.4, 'bst'); }
-  if (parts & 64) { const n = prestStep(lvOf('hq'));
-    box3(-8.5, 1.5 + n * 0.4, -W * 0.58, W * 0.58, -13.9, -10.5, '#454e57', 0);
-    box3(-8.5, 1.5 + n * 0.4, sgn * W * 0.58 - 0.22, sgn * W * 0.58 + 0.22, -11.4, -10.7, prestCol(lvOf('hq')), 0);
-    pips(-8.2, -9.4, 'hq'); }
-  if (parts & 128) { const n = prestStep(lvOf('winch'));
-    box3(-5, 3 + n * 0.4, -W * 1.04, -W * 0.52, -14, -11.8, '#4a535a', 0);
-    line3([3.2 + n * 0.4, -W * 1.0, -11.8], [3.2 + n * 0.4, -W * 1.0, -8.8], '#2b3238', 0.5);
-    const hp = P(3.2 + n * 0.4, -W * 1.0, -8.6); c.fillStyle = '#ffb300'; c.fillRect(hp[0] - 0.6, hp[1] - 0.5, 1.2, 1);
-    pips(-4.8, -10.6, 'winch'); }
-  if (parts & 256) { const n = prestStep(lvOf('hook'));
-    line3([0, 0, 8.6], [0, 0, 11.6 + n * 0.22], '#3a4248', 0.55);
-    box3(-1.5, 1.5, -1.3, 1.3, 11.4 + n * 0.22, 13.6 + n * 0.22, prestCol(lvOf('hook')), 0);
-    const hp = P(0, 0, 14.5 + n * 0.22); c.strokeStyle = '#2b3238'; c.lineWidth = 0.6;
-    c.beginPath(); c.arc(hp[0], hp[1], 0.95, 0, PI); c.stroke(); pips(2.4, 12.6, 'hook'); }
-  if (parts & 512) { const n = prestStep(lvOf('float'));
-    for (const side of [-1, 1]) capsuleU(-14 - n * 0.4, 15 + n * 0.6, side * W * 1.0, 12.5, 2.05, '#eef2f4', prestCol(lvOf('float')));
-    pips(-6, 15.8, 'float'); }
-  if (parts & 1024) { const n = prestStep(lvOf('ski'));
-    for (const side of [-1, 1]) { const vv = side * W * 1.02, a = P(-15, vv, 13.6), b = P(18 + n * 0.4, vv, 13.6), d = P(21 + n * 0.4, vv, 11.2);
-      c.strokeStyle = prestCol(lvOf('ski')); c.lineWidth = 1.35;
-      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.quadraticCurveTo(b[0] + (d[0] - b[0]) * 0.7, 13.6, d[0], d[1]); c.stroke(); }
-    const SC = ['#ffd23f', '#3fa7ff', '#ff4f6d', '#ffffff'];
-    if (fv > 0.2) for (let k = 0; k < Math.min(5, 1 + Math.floor(n / 2)); k++) {
-      const p = surfPt(-9 + k * 3.4, 6.5, sgn); c.fillStyle = SC[k % 4]; c.fillRect(p[0] - 1.1 * fv, p[1] - 0.4, 2.2 * fv, 0.8); }
-    pips(-10.8, 9.6, 'ski'); }
-  if (parts & 2048) { const n = prestStep(lvOf('cam'));
-    line3([14.2, 0, 6.4], [15.1, 0, 8.4], '#3a4248', 0.8);
-    sphere3(15.5, 0, 10.1, 2 + n * 0.14, '#eef1f3', true); pips(12.8, 13.5, 'cam'); }
-  if (parts & 4096) pips(-12.8, 8.6, 'seat');
-  if (parts & 8192) { const n = prestStep(lvOf('radar'));
-    const p = P(-13.5, 0, -10.7); ell(c, p[0], p[1], (2.4 + n * 0.22) * (0.45 + 0.55 * fv), 1.75);
+    c.strokeStyle = col; c.lineWidth = 0.7 + 0.4 * f; c.stroke();
+    c.fillStyle = '#7fd1ff'; circ(c, p[0], p[1] - 0.4, 0.7 * f + 0.3); c.fill();
+    for (let k = 0; k < Math.min(4, 1 + Math.ceil(t / 3)); k++)
+      line3([-6.5 + k * 2.6, 0, -12.6], [-7.3 + k * 2.6, 0, -15.4 - 1.8 * f], '#22262b', 0.55 + 0.25 * f);
+    if (fv > 0.2) { const ep = surfPt(N - 6.2, -3.4, sgn); // écran cockpit lumineux
+      c.fillStyle = 'rgba(90,220,190,.92)'; rr(c, ep[0] - (1.6 * f + 0.6) * fv, ep[1] - 1.1 * f, (3.2 * f + 1.2) * fv, 2.2 * f, 0.5); c.fill();
+      c.strokeStyle = col; c.lineWidth = 0.55; c.stroke(); } }
+  if (parts & 64) { const { t, f, col } = pk('hq'); // carénage transmission + ailettes
+    box3(-9.5 - 1.5 * f, 2.5 + 2.5 * f, -W * (0.5 + 0.16 * f), W * (0.5 + 0.16 * f), -14.6 - 1.3 * f, -10.2, '#454e57', 0);
+    box3(-9.5 - 1.5 * f, 2.5 + 2.5 * f, sgn * W * (0.5 + 0.16 * f) - 0.35, sgn * W * (0.5 + 0.16 * f) + 0.35, -11.8, -10.9, col, 0);
+    if (fv > 0.18) { c.fillStyle = 'rgba(16,22,28,.55)';
+      for (let k = 0; k < 3 + Math.ceil(t / 2); k++) { const pp = surfPt(-8 + k * 2.2, -13.2 - 0.65 * f, sgn); c.fillRect(pp[0] - 0.45 * fv, pp[1] - 1.4 * f, 0.9 * fv, 2.8 * f); } } }
+  if (parts & 128) { const { t, f, col } = pk('winch'); // treuil : bras, tambour, câble, crochet
+    const vv = -W * (0.98 + 0.34 * f), u1 = 2.5 + 2.6 * f;
+    box3(-5.5, u1, vv, -W * 0.45, -14.4 - 1.1 * f, -11.4, '#4a535a', 0); // bras + carter
+    box3(-5.5, u1, vv - 0.4, vv + 0.4, -12.6, -11.7, col, 0);
+    line3([-4.5, -W * 0.5, -8.5], [u1 - 0.6, vv + 0.6, -13.6 - 1.1 * f], '#2b3238', 0.8 + 0.45 * f); // hauban
+    const dp = P(u1 - 1.6, vv + 1.2, -12.9 - 0.55 * f); ell(c, dp[0], dp[1], (1.7 * f + 0.6) * Math.max(fv, 0.45), 1.7 * f + 0.6);
+    c.fillStyle = '#232a30'; c.fill(); c.strokeStyle = col; c.lineWidth = 0.7; c.stroke(); // tambour
+    const cable = 3.4 + 3.4 * f;
+    line3([u1 - 0.4, vv + 0.8, -11.4], [u1 - 0.4, vv + 0.8, -11.4 + cable], '#1d2228', 0.55 + 0.35 * f);
+    const hp = P(u1 - 0.4, vv + 0.8, -10.9 + cable);
+    c.fillStyle = '#ffb300'; rr(c, hp[0] - (0.9 * f + 0.4), hp[1] - (0.8 * f + 0.3), 1.8 * f + 0.8, 1.6 * f + 0.6, 0.4); c.fill();
+    c.strokeStyle = '#2b3238'; c.lineWidth = 0.7 + 0.4 * f;
+    c.beginPath(); c.arc(hp[0], hp[1] + 1.5 * f + 0.7, 1.05 * f + 0.4, 0.3, 5.6); c.stroke(); }
+  if (parts & 256) { const { t, f, col } = pk('hook'); // crochet ventral cargo
+    box3(-3 * f - 0.8, 3 * f + 0.8, -2 * f - 0.5, 2 * f + 0.5, S.bot - 0.8, S.bot + 1.1 * f + 0.6, '#39424a', 0); // platine
+    const drop = 2.2 + 2.8 * f;
+    line3([0, 0, S.bot + 0.8], [0, 0, S.bot + 0.8 + drop], '#2b3238', 0.65 + 0.4 * f);
+    box3(-1.9 * f - 0.5, 1.9 * f + 0.5, -1.6 * f - 0.4, 1.6 * f + 0.4, S.bot + 0.8 + drop, S.bot + 0.8 + drop + 2.3 * f + 0.7, col, 0);
+    const hp = P(0, 0, S.bot + 2.2 + drop + 2.3 * f);
+    c.strokeStyle = '#232a30'; c.lineWidth = 0.8 + 0.5 * f;
+    c.beginPath(); c.arc(hp[0], hp[1], 1.25 * f + 0.45, 0.25, 5.7); c.stroke(); }
+  if (parts & 512) { const { t, f, col } = pk('float'); // flotteurs + jambes
+    for (const side of [-1, 1]) { const vv = side * W * (0.98 + 0.22 * f), yy = 12.4 + 0.7 * f, r = 2.15 * f + 0.55;
+      for (const uu of [-6, 8]) line3([uu, side * W * 0.55, S.bot - 1.2], [uu, vv, yy - r * 0.5], '#39424a', 0.85 + 0.5 * f);
+      capsuleU(-13 - 3.6 * f, 14 + 4.4 * f, vv, yy, r, '#eef2f4', col); } }
+  if (parts & 1024) { const pkS = pk('ski'), { t, col } = pkS, f = pkS.f * 0.84; // -64 panier un peu moins dominant, toujours dimensionné par niveau
+    for (const side of [-1, 1]) { const vv = side * W * (1.0 + 0.2 * f);
+      const a = P(-15 - 2 * f, vv, 13.8 + 0.5 * f), b2 = P(17 + 3 * f, vv, 13.8 + 0.5 * f), d = P(20.5 + 3.4 * f, vv, 10.8);
+      c.strokeStyle = col; c.lineWidth = 1.5 + 1.1 * f;
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b2[0], b2[1]); c.quadraticCurveTo(b2[0] + (d[0] - b2[0]) * 0.7, 13.8 + 0.5 * f, d[0], d[1]); c.stroke(); }
+    if (fv > 0.16) { const vv = sgn * W * (0.98 + 0.2 * f); // panier sur le flanc proche
+      box3(-10.5, 3.5 + 2 * f, Math.min(vv, sgn * W * 0.72), Math.max(vv, sgn * W * 0.72), 3.8, 8.6 + 1.2 * f, '#39424a', 0);
+      const SC = ['#ffd23f', '#3fa7ff', '#ff4f6d', '#ffffff', '#2fbf71'];
+      for (let k = 0; k < Math.min(6, 2 + Math.ceil(t / 2)); k++) { // skis debout dans le panier
+        const uu = -9 + k * 2.5, p0 = P(uu, vv, 8.2 + 1.2 * f), p1 = P(uu + 1.6, vv, 0.2 - 1.4 * f);
+        c.strokeStyle = SC[k % 5]; c.lineWidth = 0.95 + 0.55 * f;
+        c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke(); } } }
+  if (parts & 2048) { const { t, f, col } = pk('cam'); // boule optique sous le nez
+    line3([13.6, 0, 5.6], [15, 0, 8.2], '#2b3238', 1 + 0.7 * f);
+    sphere3(15.6, 0, 10 + 0.9 * f, 2.15 * f + 0.75, '#eef1f3', true);
+    const rp = P(15.6, sgn * (2.15 * f + 0.75) * 0.8, 10 + 0.9 * f);
+    c.strokeStyle = col; c.lineWidth = 0.65 + 0.4 * f; c.beginPath(); c.arc(rp[0], rp[1], 1.15 * f + 0.4, 0, TAU); c.stroke(); }
+  /* seat : sièges cuir aux hublots + liseré (dessinés avec le flanc) */
+  if (parts & 8192) { const { t, f, col } = pk('radar'); // dôme radar météo
+    box3(-16.5 - 1.6 * f, -10.5 + 1.2 * f, -2.6 * f - 0.7, 2.6 * f + 0.7, -11.6, -9.8, '#39424a', 0); // embase
+    const p = P(-13.5 - 0.2 * f, 0, -12.2 - 1.1 * f);
+    ell(c, p[0], p[1], (3.3 * f + 1.1) * (0.45 + 0.55 * fv), 2.5 * f + 0.8);
     c.fillStyle = matShade('#e9edf0', -0.3, -0.7, 0.6, 1); c.fill();
-    c.strokeStyle = prestCol(lvOf('radar')); c.lineWidth = 0.55; c.stroke();
-    c.fillStyle = prestCol(lvOf('radar')); circ(c, p[0], p[1], 0.5 + n * 0.06); c.fill(); pips(-15.8, -8, 'radar'); }
-  if (parts & 16384) { const n = prestStep(lvOf('filter'));
-    for (const side of [-1, 1]) box3(-14.6, -10 + n * 0.3, side * W * 0.66 - 0.8, side * W * 0.66 + 0.8, -3.4, 2, '#3c4349', 0);
-    if (fv > 0.2) { c.fillStyle = 'rgba(255,255,255,.5)';
-      for (let k = 0; k < Math.min(6, 2 + Math.floor(n / 2)); k++) { const p = surfPt(-14 + k * 1.15, -0.7, sgn); c.fillRect(p[0] - 0.27, p[1] - 2.1, 0.55, 4.2); } }
-    pips(-14.4, 3.4, 'filter'); }
+    c.strokeStyle = col; c.lineWidth = 0.75 + 0.45 * f; c.stroke();
+    c.fillStyle = col; circ(c, p[0], p[1] - 0.5, 0.75 * f + 0.35); c.fill();
+    c.strokeStyle = col; c.lineWidth = 0.55 + 0.3 * f;
+    for (let k = 0; k < Math.min(4, 1 + Math.ceil(t / 3)); k++) { c.beginPath(); c.arc(p[0], p[1] - 0.5, 2.6 * f + 1.4 + k * 2.2, -2.4, -1.2); c.stroke(); } }
+  if (parts & 16384) { const pkF = pk('filter'), { t, col } = pkF, f = pkF.f * 0.85; // -64 filtre un peu moins massif, toujours dimensionné par niveau
+    for (const side of [-1, 1]) { const vv = side * W * (0.68 + 0.2 * f);
+      box3(-15.5 - 1.8 * f, -9 + 1.2 * f, vv - 1.5 * f, vv + 1.5 * f, -3.8 - 0.9 * f, 2.2 + 0.8 * f, '#3c4349', 0);
+      box3(-15.5 - 1.8 * f, -9 + 1.2 * f, vv + side * 1.5 * f - 0.35, vv + side * 1.5 * f + 0.35, -3.8 - 0.9 * f, -2.9 - 0.9 * f, col, 0); }
+    if (fv > 0.16) { c.fillStyle = 'rgba(220,232,240,.75)';
+      const nSlat = 3 + Math.ceil(t / 1.6);
+      for (let k = 0; k < nSlat; k++) { const pp = surfPt(-14.6 - 1.2 * f + k * (6.4 + 2.6 * f) / Math.max(1, nSlat - 1), -1 - 0.1 * f, sgn);
+        c.fillRect(pp[0] - 0.42 * fv, pp[1] - (2.6 + 0.8 * f), 0.85 * fv, 5.2 + 1.6 * f); } } }
   // feux de position : vert tribord, rouge bâbord, blanc en queue
   for (const [v, col] of [[-W * 0.96, '#7dff8a'], [W * 0.96, '#ff5a4e']]) {
     if (D(g.gx, v) < -3) continue;
@@ -4710,6 +4793,7 @@ function heliSkinDraw(c, sp, x, y, dir, tilt, mode) {
 
   /* ---- mât, plateau cyclique, tête et pales / disque selon le mode ---- */
   const ROT = g.rot || [[g.hx, g.hy, g.R, g.cowl[1]]];
+  const spdK = (parts & 16) ? pk('spd') : null; // -63 pales carbone dimensionnées
   for (let ri = ROT.length - 1; ri >= 0; ri--) {
     const hx = ROT[ri][0], hy = ROT[ri][1], R = ROT[ri][2], mb = ROT[ri][3] != null ? ROT[ri][3] : g.cowl[1];
     const hp = P(hx, 0, hy);
@@ -4721,29 +4805,41 @@ function heliSkinDraw(c, sp, x, y, dir, tilt, mode) {
       ell(c, hp[0], hy, R, R * 0.105); c.fillStyle = 'rgba(36,44,52,.15)'; c.fill();
       ell(c, hp[0], hy, R * 0.985, R * 0.098); c.strokeStyle = 'rgba(255,255,255,.34)'; c.lineWidth = 0.5; c.stroke();
       ell(c, hp[0], hy + 0.35, R * 0.96, R * 0.09); c.strokeStyle = 'rgba(20,26,32,.18)'; c.stroke();
-      c.strokeStyle = 'rgba(28,34,40,.5)'; c.lineWidth = 1.35; c.beginPath();
+      c.strokeStyle = spdK ? 'rgba(16,20,24,.78)' : 'rgba(28,34,40,.5)'; c.lineWidth = spdK ? 1.7 + 1.9 * spdK.f : 1.35; c.beginPath();
       for (const off of [0.6, 0.6 + PI / 2]) {
         const du = R * Math.cos(off) * (off > 1 ? 0.62 : 1), dv = R * Math.sin(off) * (off > 1 ? 0.62 : 1);
         const ex = du * cy + dv * sy, ey = dv * 0.105;
         c.moveTo(hp[0] - ex, hy - ey); c.lineTo(hp[0] + ex, hy + ey);
       }
       c.stroke();
+      if (spdK) { c.fillStyle = spdK.col; // embouts rayés dans le disque
+        for (const off of [0.6, 0.6 + PI, 0.6 + PI / 2, 0.6 + 3 * PI / 2]) {
+          const kk = off > 2 ? 0.62 : 1, du = R * 0.93 * kk * Math.cos(off), dv = R * 0.93 * kk * Math.sin(off);
+          circ(c, hp[0] + du * cy + dv * sy, hy + dv * 0.105, 0.9 + 0.85 * spdK.f); c.fill(); } }
     } else if (mode === 'parked') {
       const blade = (du, dv, droop) => {
         const tip = P(hx + du, dv, hy + droop), mid = P(hx + du * 0.55, dv * 0.55, hy + droop * 0.45);
-        c.fillStyle = '#272d32'; c.beginPath();
-        c.moveTo(hp[0], hy - 0.5); c.quadraticCurveTo(mid[0], mid[1] - 0.55, tip[0], tip[1] - 0.35);
-        c.lineTo(tip[0], tip[1] + 0.4); c.quadraticCurveTo(mid[0], mid[1] + 0.75, hp[0], hy + 0.6); c.closePath(); c.fill();
-        c.fillStyle = (parts & 16) ? prestCol(lvOf('spd')) : 'rgba(255,255,255,.8)';
-        const tp = P(hx + du * 0.94, dv * 0.94, hy + droop * 0.94);
-        c.fillRect(tp[0] - 0.7, tp[1] - 0.35, 1.4, 0.7);
+        const bw = spdK ? 0.55 + 1.05 * spdK.f : 0.55; // corde de pale croissante
+        c.fillStyle = spdK ? '#14181d' : '#272d32'; c.beginPath();
+        c.moveTo(hp[0], hy - bw); c.quadraticCurveTo(mid[0], mid[1] - bw * 1.15, tip[0], tip[1] - bw * 0.8);
+        c.lineTo(tip[0], tip[1] + bw * 0.9); c.quadraticCurveTo(mid[0], mid[1] + bw * 1.3, hp[0], hy + bw * 1.1); c.closePath(); c.fill();
+        if (spdK) { // embout rayé : bandes prestige + blanc, nombre selon niveau
+          const nb = 2 + Math.ceil(spdK.t / 3);
+          for (let k = 0; k < nb; k++) { const fr2 = 0.99 - k * 0.045, tp = P(hx + du * fr2, dv * fr2, hy + droop * fr2);
+            c.fillStyle = k % 2 ? '#f4f1ea' : spdK.col;
+            c.fillRect(tp[0] - (0.75 + 0.5 * spdK.f), tp[1] - bw * 0.85, 1.5 + spdK.f, bw * 1.7); } }
+        else { c.fillStyle = 'rgba(255,255,255,.8)';
+          const tp = P(hx + du * 0.94, dv * 0.94, hy + droop * 0.94);
+          c.fillRect(tp[0] - 0.7, tp[1] - 0.35, 1.4, 0.7); }
       };
       if (sy > 0.22) { c.globalAlpha = sy; blade(0, -R * 0.97, 1.1); blade(0, R * 0.97, 1.1); c.globalAlpha = 1; }
       blade(-R * 0.97, 0, 1.5); blade(R * 0.97, 0, 1.5);
     }
-    c.fillStyle = gt ? '#d8a920' : '#2c3338';
-    rr(c, hp[0] - 2.8 * (0.62 + 0.38 * fv), hy - 0.95, 5.6 * (0.62 + 0.38 * fv), 1.9, 0.8); c.fill(); // tête de rotor
-    c.fillStyle = gt ? '#ffe680' : '#59636b'; circ(c, hp[0], hy - 1.05, 1); c.fill();
+    const hubW = (spdK ? 3.4 + 2.6 * spdK.f : 2.8) * (0.62 + 0.38 * fv), hubH = spdK ? 1.5 + 1.5 * spdK.f : 1.9;
+    c.fillStyle = gt ? '#d8a920' : spdK ? '#1b2127' : '#2c3338';
+    rr(c, hp[0] - hubW, hy - hubH / 2, hubW * 2, hubH, hubH * 0.42); c.fill(); // tête / carénage rotor
+    if (spdK) { c.fillStyle = spdK.col; c.fillRect(hp[0] - hubW, hy + hubH * 0.22, hubW * 2, 0.55 + 0.4 * spdK.f); }
+    c.fillStyle = gt ? '#ffe680' : '#59636b'; circ(c, hp[0], hy - hubH / 2 - 0.35, spdK ? 0.8 + 0.65 * spdK.f : 1); c.fill();
   }
   rs(c);
 }
@@ -4769,7 +4865,8 @@ function turnOverlay(c, sp, dir, tilt, spin, clock, seed, bank) {
     for (let q = slow ? 0 : 2; q >= 0; q--) {
       const b = a - q * 0.16;
       c.strokeStyle = q ? 'rgba(28,34,40,' + (0.16 / q).toFixed(3) + ')' : slow ? 'rgba(28,34,40,.8)' : 'rgba(28,34,40,.55)';
-      c.lineWidth = q ? 1.55 : slow ? 1.3 : 1.05;
+      const spdL = (window.HT_PARTS & 16) ? Math.max(1, (window.HT_LVL || {}).spd | 0) : 0, spdF = spdL ? 0.7 + 0.09 * prestStep(spdL) : 0;
+      c.lineWidth = (q ? 1.55 : slow ? 1.3 : 1.05) + (spdL ? 1.9 * spdF : 0);
       c.beginPath();
       for (const off of [0, PI / 2]) {
         const du = R * Math.cos(b + off) * (off ? 0.62 : 1), dv = R * Math.sin(b + off) * (off ? 0.62 : 1);
@@ -4777,15 +4874,19 @@ function turnOverlay(c, sp, dir, tilt, spin, clock, seed, bank) {
         c.moveTo(hx - ex, hy - ey); c.lineTo(hx + ex, hy + ey);
       }
       c.stroke();
-      if (!q && (window.HT_PARTS & 16)) { // embouts de pales de la pièce vitesse
-        c.fillStyle = prestCol(Math.max(1, (window.HT_LVL || {}).spd | 0));
-        for (const off of [0, PI]) {
-          const du = R * 0.95 * Math.cos(b + off), dv = R * 0.95 * Math.sin(b + off);
-          circ(c, hx + du * cy + dv * sy, hy + dv * 0.105, 0.85); c.fill();
+      if (!q && (window.HT_PARTS & 16)) { // embouts rayés des pales carbone
+        const L2 = Math.max(1, (window.HT_LVL || {}).spd | 0), f2 = 0.7 + 0.09 * prestStep(L2);
+        for (const off of [0, PI]) for (let k = 0; k < 3; k++) {
+          const fr2 = 0.97 - k * 0.05, du = R * fr2 * Math.cos(b + off), dv = R * fr2 * Math.sin(b + off);
+          c.fillStyle = k % 2 ? '#f4f1ea' : prestCol(L2);
+          circ(c, hx + du * cy + dv * sy, hy + dv * 0.105, 0.95 + 0.8 * f2); c.fill();
         }
       }
     }
-    c.fillStyle = sp.gold ? '#d8a920' : '#2c3338'; rr(c, hx - 2.3, hy - 0.85, 4.6, 1.7, 0.75); c.fill();
+    const spdL2 = (window.HT_PARTS & 16) ? Math.max(1, (window.HT_LVL || {}).spd | 0) : 0, hubF = spdL2 ? 0.7 + 0.09 * prestStep(spdL2) : 0;
+    c.fillStyle = sp.gold ? '#d8a920' : spdL2 ? '#1b2127' : '#2c3338';
+    rr(c, hx - (2.3 + 2.2 * hubF), hy - (0.85 + 0.75 * hubF), 4.6 + 4.4 * hubF, 1.7 + 1.5 * hubF, 0.75); c.fill();
+    if (spdL2) { c.fillStyle = prestCol(spdL2); c.fillRect(hx - (2.3 + 2.2 * hubF), hy + 0.3 + 0.4 * hubF, 4.6 + 4.4 * hubF, 0.5 + 0.4 * hubF); }
     c.fillStyle = sp.gold ? '#ffe680' : '#59636b'; circ(c, hx, hy - 1, 1); c.fill();
   }
   if (!REDUCED && tilt !== 0) { // échappement derrière la tuyère projetée
@@ -4818,8 +4919,9 @@ const skinTurnCache = new Map();
 function drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
   const yaw = Math.acos(clamp(dir, -1, 1)), step = Math.round(yaw / (PI / 40));
   const q = Math.cos(step * PI / 40);
+  const effParts = sp.parts != null ? sp.parts : partsForMission(window.HT_PARTS | 0, sp.mission);
   const key = (sp.skinKey || sp.ty + sp.s) + '|' + step + '|' + (spin ? 1 : 0) + '|' +
-    (typeof GQ !== 'undefined' && TINT ? GQ * 2 + LT.eve : 0) + '|' + DPR + '|' + (window.HT_PARTS | 0) + '|' + (window.HT_LVLSIG || '');
+    (typeof GQ !== 'undefined' && TINT ? GQ * 2 + LT.eve : 0) + '|' + DPR + '|' + effParts + '|' + (window.HT_LVLSIG || '');
   let o = skinTurnCache.get(key);
   if (o) { skinTurnCache.delete(key); skinTurnCache.set(key, o); }
   else {
@@ -4829,10 +4931,12 @@ function drawHeliTurn(c, sp, x, y, dir, tilt, spin, clock, seed, bank) {
     const rotR = spin ? 3 : (g.rot ? Math.max(...g.rot.map(r => Math.abs(r[0]) + r[2])) : Math.abs(g.hx) + g.R);
     const xMin = Math.min(tail * q, nose * q, -geo[4] * sy, spin ? -3 : -rotR * Math.abs(q) - geo[4] * sy) - 3;
     const xMax = Math.max(tail * q, nose * q, geo[4] * sy, spin ? 3 : rotR * Math.abs(q) + geo[4] * sy) + 3;
-    const yMin = Math.min(g.fin[3], g.hy - 3, g.by - 2) - 2.5, yMax = 17.5;
+    const yMin = Math.min(g.fin[3], g.hy - 3, g.by - 2) - 5, yMax = 21; // -63 équipement
     o = mk((xMax - xMin) * s, (yMax - yMin) * s);
     o.ox = -xMin * s; o.oy = -yMin * s;
-    heliSkinDraw(o.c, sp, o.ox, o.oy, q, 0, spin ? 'none' : 'parked');
+    const oldParts = window.HT_PARTS; window.HT_PARTS = effParts;
+    try { heliSkinDraw(o.c, sp, o.ox, o.oy, q, 0, spin ? 'none' : 'parked'); }
+    finally { window.HT_PARTS = oldParts; }
     o.c = null;
     if (skinTurnCache.size > 260) skinTurnCache.delete(skinTurnCache.keys().next().value);
     skinTurnCache.set(key, o);
@@ -5102,6 +5206,14 @@ function missionKind(G, S, b, i, RM) {
   if (!ld) { m.sl = k === 'fire' ? 'bucket' : k === 'cargo' || k === 'sci' ? 'crate' : ''; m.ho = k === 'sar' ? 1 : 0; }
   if (k === 'fire') k = 'cargo';
   m.k = k; GSL = m.sl; GHO = m.ho; return k;
+}
+// -64 type de mission sans effets de bord (mini-base, suivi) : même normalisation que missionKind
+function missionTypeOf(G, S, b, i) {
+  const r = gcall(G, 'missionFor', S, b.k, i);
+  const ty0 = r && typeof r === 'object' ? String(r.type || r.kind || r.k || '') : typeof r === 'string' ? r : '';
+  let k = ty0 === 'mount' ? 'mount' : ty0 === 'sci' ? 'sci' : kindNorm(ty0);
+  if (k === 'fire') k = 'cargo';
+  return k || 'tour';
 }
 let GSL = '', GHO = 0; // élingue ('crate' | 'bucket' | '') et treuil de la ligne en cours de dessin
 function bagAtXY(c, x, y, col, s) { rr(c, x - 2.2 * s, y - 3 * s, 4.4 * s, 3.4 * s, 0.8 * s); c.fillStyle = col; c.fill(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x - 0.8 * s, y - 3.8 * s, 1.6 * s, 0.8 * s); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(x - 2 * s, y - 2.6 * s, 4 * s, 0.5 * s); }
@@ -5402,7 +5514,7 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
   const RM = rowModel(G, S, b, i), ty = RM.ty, reg = RM.reg, sc = Math.round(sc0 * RM.k * 100) / 100;
   const lv = RM.liv || livForRow(G, S, b, i);
   GK = missionKind(G, S, b, i, RM); GKR[i] = GK; GR = (HT[ty].R || 23) * sc + 2; ROWT = R.T > 0.3 ? +R.T : 3.5; RU[i].kind = GK;
-  const sp = heliSprite(HELI_COL[i], tier, sc, false, false, ty, reg, lv), spS = heliSprite(HELI_COL[i], tier, sc, false, true, ty, reg, lv);
+  const sp = heliSprite(HELI_COL[i], tier, sc, false, false, ty, reg, lv, null, false, GK), spS = heliSprite(HELI_COL[i], tier, sc, false, true, ty, reg, lv, null, false, GK);
   const shP = heliShadow(ty, sc, false), shF = heliShadow(ty, sc, true);
   const running = !!(b.rr[i] || b.mr[i]);
   const padX = row.padX, padY = row.padY, dX = row.destX, dY = y + LY;
@@ -5425,7 +5537,7 @@ function drawRow(c, o, row, G, S, b, P, now, clock, tw) {
     else if (!hold) STOPF[i] = 0;
   }
   if ((mxOn || mxDn < 1.6) && !onPad) {
-    const SP = mxSpot(row, W), msp = heliSprite(HELI_COL[i], tier, SP.s, false, false, ty, reg, lv), mh = heliShadow(ty, SP.s, false), al = mxOn ? 1 : clamp((1.6 - mxDn) / 0.5, 0, 1);
+    const SP = mxSpot(row, W), msp = heliSprite(HELI_COL[i], tier, SP.s, false, false, ty, reg, lv, null, false, GK), mh = heliShadow(ty, SP.s, false), al = mxOn ? 1 : clamp((1.6 - mxDn) / 0.5, 0, 1);
     c.globalAlpha = 0.55 * al; c.drawImage(mh.cv, SP.x - mh.w / 2 - 1, SP.gy - mh.oy - 0.5, mh.w, mh.h); c.globalAlpha = 1;
     if (mxOn) { mxScene(c, msp, SP.x, SP.gy, -1, MX.kind[i], clock, i * 7, 1); const P0 = MPK[i] || (MPK[i] = { kind: 'mx', id: '', i, bk: 0 }); P0.bk = b.k; pkAdd(SP.x - 30 * SP.s, SP.gy - 34 * SP.s, 60 * SP.s, 36 * SP.s, P0); }
     else { drawHeli(c, msp, SP.x, SP.gy - 12.5 * SP.s, -1, 0, false, clock, i); mxSweep(c, msp, SP.x, SP.gy - 12.5 * SP.s, -1, mxDn / 1.1, al); mxDoneText(i, SP.x, row.y + 63, 4); }
@@ -6065,7 +6177,7 @@ function drawGold(c, g, clock) {
   // l'évitement du trafic ne s'applique qu'en approche/sortie (g.avoidK), jamais une fois sur la dalle.
   const landK = g.land ? clamp(g.landK || 0, 0, 1) : 0;
   const dy = vipAvoid(g, clock) * (g.land ? clamp(g.avoidK || 0, 0, 1) : 1), baseY = g.y0 != null ? g.y0 : g.y;
-  const sp = heliSprite('#f0e7d3', 2, 1.12, false, true, 'vx', 'F-HVIP', VIPLIV), dir = g.dir < 0 ? -1 : 1, x = g.x;
+  const sp = heliSprite('#f0e7d3', 2, 1.12, false, true, 'vx', 'F-HVIP', VIPLIV, null, false, 'vip'), dir = g.dir < 0 ? -1 : 1, x = g.x;
   let y = baseY + dy + Math.sin(clock * 2.2) * 1.4 * (1 - landK);
   if (!g.land && x < 300) y = Math.min(y, 54 + 176 * sstep((x - 180) / 110)); // borne dure : survol du toit, jamais dans le terminal
   // halo champagne très discret (signal « à attraper ») + ombre douce : il passe devant, proprement
@@ -6082,6 +6194,7 @@ function drawGold(c, g, clock) {
   q.fillStyle = gr; q.fillRect(0, 0, o.cv.width, o.cv.height); q.globalCompositeOperation = 'source-over';
   vipView.cv = o.cv; vipView.w = sp.w; vipView.h = sp.h; vipView.ox = sp.ox; vipView.oy = sp.oy; vipView.s = sp.s; vipView.g = sp.g;
   vipView.ty = sp.ty; vipView.col = sp.col; vipView.liv = sp.liv; vipView.tier = sp.tier; vipView.gold = sp.gold; vipView.prm = sp.prm; vipView.base = sp.base || sp;
+  vipView.parts = sp.parts; vipView.mission = sp.mission; vipView.skinKey = sp.skinKey;
   if (dir < 0) { // reflet miroir recomposé dans un canvas réutilisé (fondu profil du virage)
     let mo = vipTmp.mir; if (!mo || mo.w !== sp.w || mo.h !== sp.h) mo = vipTmp.mir = mk(sp.w, sp.h);
     const mq = mo.c; mq.setTransform(1, 0, 0, 1, 0, 0); mq.clearRect(0, 0, mo.cv.width, mo.cv.height);
@@ -6254,12 +6367,12 @@ function drawSar(c, o, G, S, b, Lo, now, clock, dt) {
       c.fillStyle = lg2; poly(c, [bx - 1.5, by, bx + 1.5, by, hk[0] + 14, gy, hk[0] - 10, gy]); c.fill();
     }
     if (NK > 0.05) { // de nuit : projecteur de recherche vers le lieu de la mission, feux de l'appareil
-      const sp0 = heliSprite('#d3262e', 1, sc, false, true, 'r', 'F-HSAR', sarLiv(G, S, b));
+      const sp0 = heliSprite('#d3262e', 1, sc, false, true, 'r', 'F-HSAR', sarLiv(G, S, b), null, false, 'sar');
       lqAdd(3, x + dir * 12 * sc, y + 9 * sc, dir, 1, null, 0, 41, st === 'hoist' || cable > 0 ? hk[0] + 2 : vx, gy, alpha);
       lqAdd(0, x, y, dir, sc, sp0.g, 0, 41);
     }
     c.globalAlpha = alpha;
-    const sp = heliSprite('#d3262e', 1, sc, false, true, 'r', 'F-HSAR', sarLiv(G, S, b));
+    const sp = heliSprite('#d3262e', 1, sc, false, true, 'r', 'F-HSAR', sarLiv(G, S, b), null, false, 'sar');
     SARV.ax = x; SARV.ay = y; SARV.aon = 1; trafAdd(x, y, 34 * sc, 19 * sc);
     drawHeli(c, sp, x, y, dir, tilt, true, clock, 41, bank);
     // stroboscopes blancs (double flash) + gyrophare
@@ -7268,7 +7381,7 @@ function drawInner(c, o) {
     if (!tIdle) termIdleT = NEVER; else if (termIdleT === NEVER) termIdleT = nowClock;
     if (tIdle) bubbleSide(c, T.x + 34, T.y + tp.tipY, 'Touche', null, '#ffffff', clock + 1.1, since(termIdleT));
   }
-  shopWorldDraw(c, W, Lo, b, clock);
+  shopWorldDraw(c, W, Lo, b, clock, G, S);
   if (SNAP) { rs(c); return; } // mode photo : ni effets, ni textes flottants, ni grille publiée
   stepFx(c, dt);
   // ondes de toucher
@@ -8382,7 +8495,7 @@ function footLayer(W, P, th, b, G) {
       c.fillStyle = '#d3262e'; c.fillRect(x, gyA - 30, w, 4); c.fillRect(x, gyA - 12, w, 1.6);
       c.fillStyle = '#2b3138'; c.fillRect(x + 6, gyA - 22, 30, 22); c.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 5; k++) c.fillRect(x + 7, gyA - 21 + k * 4.4, 28, 2);
       c.fillStyle = '#f6f6f4'; rr(c, x + 44, gyA - 22, 30, 14, 1); c.fill(); c.fillStyle = '#d3262e'; c.fillRect(x + 57, gyA - 20.4, 4, 11); c.fillRect(x + 53.4, gyA - 16.6, 11, 3.6);
-      const sp = heliSprite('#d3262e', 1, 0.58, false, false, 'r', 'F-HSAR', SAR_DEF.pal ? { id: 'sar-std', a: '#f4f5f6', b: '#d3262e', c: '#c8ef1e', pat: 'band', key: 'sarf' } : null);
+      const sp = heliSprite('#d3262e', 1, 0.58, false, false, 'r', 'F-HSAR', SAR_DEF.pal ? { id: 'sar-std', a: '#f4f5f6', b: '#d3262e', c: '#c8ef1e', pat: 'band', key: 'sarf' } : null, null, false, 'sar');
       c.drawImage(sp.cv, x + 60 - sp.ox, gyA + 6 - 12.5 * 0.58 - sp.oy, sp.w, sp.h);
       left = x - 8;
     } }
@@ -9347,7 +9460,7 @@ function drawFollow(ctx, W, H, t, G, S) {
     const RM = miniModel(G, S, b, k, i), sc = clamp(W / 390 * 4, 2.6, 5.2) * RM.k, lv = RM.liv || livForRow(G, S, b, i);
     const tier = b.rl ? (b.rl[i] >= 400 ? 3 : b.rl[i] >= 100 ? 2 : b.rl[i] >= 25 ? 1 : 0) : 0;
     TINT = 1;
-    const sp = heliSprite(HELI_COL[i % 10], tier, Math.round(sc * 20) / 20, false, true, RM.ty, RM.reg, lv);
+    const sp = heliSprite(HELI_COL[i % 10], tier, Math.round(sc * 20) / 20, false, true, RM.ty, RM.reg, lv, null, false, missionTypeOf(G, S, b, i));
     const hx = W * (0.5 + 0.04 * Math.sin(t * 0.45)), hy = H * (0.42 + 0.02 * Math.sin(t * 0.8)) + Math.sin(t * 2.1) * 2.5;
     // ombre portée lointaine sur le premier plan (soleil bas à gauche)
     if (GQ < 14) { ctx.globalAlpha = 0.18 * (1 - LT.u); ctx.fillStyle = '#1b1430'; ell(ctx, hx + W * 0.18, H * 0.86, 40 * sc / 3, 6 * sc / 3); ctx.fill(); ctx.globalAlpha = 1; }
@@ -9539,7 +9652,7 @@ function miniBase(ctx, x, y, w, h, G, S, k, now, clock) {
         let H0 = null, spin = false;
         if (managed || runR) { const T = 9 + i * 0.7, tau = managed ? ((clock / T + i * 0.37) % 1) : clamp(+b.rt[i] || 0, 0, 0.999); H0 = pose(tau, schedOf(1), Q, clock, i * 3); spin = true; }
         const hx = H0 ? H0.x : Q.hx, hy = H0 ? H0.y : Q.hy, dir = H0 ? H0.dir : 1, tilt = H0 ? H0.tilt : 0, bank = H0 ? H0.bank : 0, air = H0 ? H0.air : 0;
-        const sp = heliSprite(HELI_COL[i % 10], tier, sc, false, spin, RM.ty, RM.reg, lv, MINISPR), sh = heliShadow(RM.ty, sc, air);
+        const sp = heliSprite(HELI_COL[i % 10], tier, sc, false, spin, RM.ty, RM.reg, lv, MINISPR, false, missionTypeOf(G, S, b, i)), sh = heliShadow(RM.ty, sc, air);
         // ombre au sol (suit l'altitude), lumières de l'aire la nuit
         const gy = hx <= Q.hx + 4 ? r.padY + 6 : hx >= Q.dx - 4 ? r.y + pd.y + 2 : lerp(r.padY + 6, r.y + pd.y + 2, (hx - Q.hx) / (Q.dx - Q.hx));
         const alt = Math.max(0, gy - (hy + cy)), f = clamp(1 - alt / 80, 0.25, 1);
@@ -10479,16 +10592,26 @@ function heliThumbDraw(c, spec, x, y, w, h) {
   const oldP = window.HT_PARTS, oldL = window.HT_LVL, oldS = window.HT_LVLSIG;
   let ty = 'l', liv = spec.liv || null;
   if (spec.kind === 'model') ty = (MODEL[spec.id] || {}).g || 'l';
-  if (spec.kind === 'part') { window.HT_PARTS = PARTBIT[spec.id] || 0;
+  /* -63 aperçu sur l'appareil réel : pièces déjà possédées + pièce visée au niveau visé,
+     modèle/livrée/couleur de la ligne — plus d'hélico générique isolé. */
+  const real = spec.kind === 'part' && spec.owned && typeof spec.owned === 'object';
+  if (real) { const lv = Object.assign({}, spec.owned); lv[spec.id] = spec.lv == null ? 1 : spec.lv;
+    let bits = 0; for (const id in PARTBIT) if (lv[id] > 0) bits |= PARTBIT[id];
+    window.HT_PARTS = bits; window.HT_LVL = lv;
+    window.HT_LVLSIG = Object.keys(lv).sort().map(id => id + lv[id]).join(',');
+    ty = geoOf(spec.model) || ty; liv = spec.livObj || liv; }
+  else if (spec.kind === 'part') { window.HT_PARTS = PARTBIT[spec.id] || 0;
     window.HT_LVL = {}; window.HT_LVL[spec.id] = spec.lv || 1; window.HT_LVLSIG = spec.id + (spec.lv || 1); }
   if (spec.kind === 'inst' && spec.id === 'turbo') { window.HT_PARTS = PARTBIT.rev; window.HT_LVL = { rev: 3 }; window.HT_LVLSIG = 'turbo3'; }
-  const spr = heliSprite('#e4580b', 1, 2, false, true, ty, '', (liv && typeof liv === 'object') ? liv : null);
+  const spr = heliSprite(real && spec.line != null ? HELI_COL[spec.line % 10] : '#e4580b',
+    real && spec.tier != null ? spec.tier : 1, 2, false, true, ty, real ? (spec.reg || '') : '',
+    (liv && typeof liv === 'object') ? liv : null, null, false, '*'); // -64 aperçu : pièce visée toujours visible
   window.HT_PARTS = oldP; window.HT_LVL = oldL; window.HT_LVLSIG = oldS;
   if (!spr || !spr.cv || !spr.cv.width) return;
   const sc = Math.min(w / spr.w, h / spr.h) * 0.96;
   c.fillStyle = 'rgba(10,20,30,.22)'; ell(c, x + w / 2, y + h - 5, w * 0.34, 4); c.fill();
   c.drawImage(spr.cv, x + w / 2 - spr.w * sc / 2, y + h / 2 - spr.h * sc / 2, spr.w * sc, spr.h * sc);
-  if (spec.kind === 'part') partBadge(c, spec.id, spec.lv || 1, x + w - 21, y + h - 21, 17);
+  if (spec.kind === 'part' && !spec.noBadge) partBadge(c, spec.id, spec.lv || 1, x + w - 21, y + h - 21, 17);
   if (spec.kind === 'inst' && spec.id === 'turbo') { c.fillStyle = '#ffd23f'; c.strokeStyle = '#c9971c'; c.lineWidth = 1.4;
     poly(c, [x + w * 0.8, y + 4, x + w * 0.66, y + h * 0.52, x + w * 0.78, y + h * 0.52, x + w * 0.68, y + h - 4, x + w * 0.9, y + h * 0.42, x + w * 0.78, y + h * 0.42]); c.fill(); c.stroke(); }
 }
@@ -10536,7 +10659,7 @@ function partBadge(c, id, L, cx, cy, r) { // pièce en gros plan dans un médail
 const thumbCache = new Map();
 function shopThumb(cv, spec) { // vignette d'article, dessinée une fois puis copiée (cache)
   if (!cv || !spec) return;
-  const W = cv.width || 168, H = cv.height || 104, key = spec.kind + ':' + spec.id + ':' + (spec.lv || 1) + ':' + (spec.liv || '') + ':' + W + 'x' + H;
+  const W = cv.width || 168, H = cv.height || 104, key = spec.kind + ':' + spec.id + ':' + (spec.lv || 1) + ':' + (spec.liv || '') + ':' + (spec.sig || '') + ':' + W + 'x' + H; // -63 sig : appareil réel + pièces possédées
   let src = thumbCache.get(key);
   if (!src) { src = document.createElement('canvas'); src.width = W; src.height = H; const c = src.getContext('2d');
     c.fillStyle = vgrad(c, 0, H, ['#bfe3f2', '#eaf6fb', '#d9e8c8']); c.fillRect(0, 0, W, H);
@@ -10558,7 +10681,7 @@ function shopSpot(id, W, Lo) {
     fuel: [2, fy + 16, 84, 48], secours: [88, fy + 14, 84, 50], solaire: [116, fy + 94, 112, 44] };
   return SP[id] || [8, fy + 80, 110, 52];
 }
-function shopWorldDraw(c, W, Lo, b, clock) {
+function shopWorldDraw(c, W, Lo, b, clock, G, S) {
   const LV = window.HT_LVL || {};
   for (const id of BUILD_IDS) { const L = id === 'radio' || id === 'slot' || id === 'chf' ? (LV[id] | 0) : (b && b.bup ? (b.bup[id] | 0) : 0);
     if (ACCM && (id === 'term' || id === 'tour')) continue; // intégrés au terminal vertical (enseigne, tour plus haute, pastilles)
@@ -10583,9 +10706,17 @@ function shopWorldDraw(c, W, Lo, b, clock) {
     ghostFrame(c, gh.x, gh.y, gh.w, gh.h, gh, pulse, t);
   } else if (gh.kind === 'heli' || gh.kind === 'model' || gh.kind === 'part' || gh.kind === 'liv') {
     const spec = { kind: gh.kind === 'liv' ? 'liv' : gh.kind, id: gh.id, lv: gh.lv || 1, liv: gh.liv || null };
+    if (gh.kind === 'part' && G && S) { // appareil réel de la ligne : possédées + visée
+      const i = gh.i != null ? gh.i : 0, RM = rowModel(G, S, b, i);
+      spec.owned = Object.assign({}, window.HT_LVL || {}); spec.model = RM.id; spec.line = i;
+      spec.reg = RM.reg; spec.tier = b.rl[i] >= 400 ? 3 : b.rl[i] >= 100 ? 2 : b.rl[i] >= 25 ? 1 : 0;
+      spec.livObj = RM.liv || livForRow(G, S, b, i); }
     c.globalAlpha = gh.done ? 0.97 : 0.78 + 0.16 * Math.sin(t * 5);
-    heliThumbDraw(c, spec, gh.x, gh.y, gh.w, gh.h); c.globalAlpha = 1;
-    ghostFrame(c, gh.x + 6, gh.y + 8, gh.w - 12, gh.h - 16, gh, pulse, t);
+    if (gh.kind === 'part') { spec.noBadge = 1; // -63 appareil réel en grand dans le cadre
+      heliThumbDraw(c, spec, gh.x - 4, gh.y - 18, gh.w + 44, gh.h + 36); c.globalAlpha = 1;
+      ghostFrame(c, gh.x + 2, gh.y - 12, gh.w + 32, gh.h + 24, gh, pulse, t); }
+    else { heliThumbDraw(c, spec, gh.x, gh.y, gh.w, gh.h); c.globalAlpha = 1;
+      ghostFrame(c, gh.x + 6, gh.y + 8, gh.w - 12, gh.h - 16, gh, pulse, t); }
   }
   c.restore();
 }
