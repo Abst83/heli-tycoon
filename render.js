@@ -7223,9 +7223,16 @@ function drawInner(c, o) {
   }
   sv(c); c.translate(shx, -sy + shy);
   const y0 = sy, y1 = sy + H;
+  // -65 filet par section : une erreur dans un morceau de la scène (en-tête, fond
+  // d'une ligne, météo, secours…) ne noircit plus tout l'écran et ne laisse ni
+  // clip, ni alpha, ni mode de fusion (multiply…) fuiter sur les frames suivantes.
+  const secFix = d0 => { try { while (depth > d0) { c.restore(); depth--; } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; if (c.setLineDash) c.setLineDash([]); try { c.filter = 'none'; } catch (_) {} c.setTransform(DPR, 0, 0, DPR, shx * DPR, (-sy + shy) * DPR); } catch (_) { /* rien */ } };
+  const sec = (nom, fn) => { const d0 = depth; try { fn(); } catch (e) { errOnce('HTR.' + nom, e); secFix(d0); } };
+  const secE = (nom, fn) => { const d0 = depth; try { fn(); } catch (e) { errOnce('HTR.' + nom, e);
+    try { while (depth > d0) { c.restore(); depth--; } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; if (c.setLineDash) c.setLineDash([]); c.setTransform(DPR, 0, 0, DPR, 0, 0); } catch (_) { /* rien */ } } };
   // en-t\u00eate
   TINT = 1;
-  if (NOTERM) { if (y0 < Lo.head) drawSkyHead(c, Lo, W, th, P, sy, clock); for (let k = 0; k < WMAX; k++) walkers[k].on = 0;
+  sec('entete', () => { if (NOTERM) { if (y0 < Lo.head) drawSkyHead(c, Lo, W, th, P, sy, clock); for (let k = 0; k < WMAX; k++) walkers[k].on = 0;
     if (ACCM) { accTrack(G, b, AG.acc); movStep(Lo, b, clock, dt); wrStep(Lo, clock, dt); if (y0 < AG.acc.y + AG.acc.h + 8) accDraw(c, G, S, b, Lo, W, P, th, clock, dt, y0, y1); } }
   else if (y0 < Lo.head) {
     if (!headCache) headCache = buildHead(W, th, P, Lo);
@@ -7241,12 +7248,13 @@ function drawInner(c, o) {
     drawHead(c, o, G, S, b, P, Lo, now, clock, dt);
   } else {
     for (let k = 0; k < WMAX; k++) if (walkers[k].on) { walkers[k].t += dt; if (walkers[k].t > 2.6) walkers[k].on = 0; }
-  }
-  if (!NOBUS) busBoarding(G, S, b, now);
+  } });
+  sec('navette-embarq', () => { if (!NOBUS) busBoarding(G, S, b, now); });
   // lignes
   const rows = Lo.rows;
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r]; if (row.y + row.h < y0 || row.y > y1) continue;
+    sec('fond-ligne', () => {
     let cv = rowCache[row.i]; if (!cv) cv = rowCache[row.i] = buildRow(W, th, P, row.i, base.routes[row.i]);
     // calque lointain légèrement décalé selon la position à l'écran (parallaxe)
     // (composé une fois par décalage entier : quasi gratuit hors défilement)
@@ -7268,22 +7276,22 @@ function drawInner(c, o) {
     }
     c.drawImage(cv.comp.cv, 0, row.y, W, RH);
     if (!row.locked) drawRowAnim(c, rowAnim[row.i], row.y, clock, row.i, W);
+    });
   }
   TINT = 0;
   // pied de page
   const fy = rows.length ? rows[rows.length - 1].y + RH : Lo.head;
-  if (fy < y1) {
+  sec('pied', () => { if (fy < y1) {
     const fh = Math.max(70, y1 - fy);
     c.fillStyle = vgrad(c, fy, fy + 200, [shade(P.ground, 0.08), P.ground, P.ground2]); c.fillRect(0, fy, W, fh);
     c.fillStyle = lgrad(c, 0, fy, W, fy + fh, 'rgba(255,216,160,.1)', 'rgba(90,70,110,.06)'); c.fillRect(0, fy, W, fh);
     c.fillStyle = vgrad(c, fy, fy + 10, ['rgba(10,20,40,.22)', 'rgba(10,20,40,0)']); c.fillRect(0, fy, W, 10);
     if (NOTERM && fh > 84) { const LL = landLayer(W, P, th), lh = Math.min(LL.h, fh - 80); if (lh > 0) c.drawImage(LL.cv, 0, 0, LL.cv.width, Math.round(lh * DPR), 0, fy + 80, W, lh); }
     footDraw(c, W, fy, P, th, b, G, clock);
-  }
+  } });
   if (NOTERM) WEX[0] = WEX[1] = WEX[2] = WEX[3] = -999; else { const pn = HG.tp.pn; WEX[0] = pn.x; WEX[1] = pn.y; WEX[2] = pn.w; WEX[3] = pn.h; }
   if (th === 'ice' && NK > 0.35) auroraBand(c, 0, W, 0, Math.max(40, Lo.head - 26), clock, Math.min(1, NK)); // tranche C : aurores de nuit
-  weather(c, P.wx, W, H, sy, clock);
-  wxLiveFx(c, G, S, b, W, H, sy, clock); // tranche E : pluie/neige/vent/brouillard réels
+  sec('meteo', () => { weather(c, P.wx, W, H, sy, clock); wxLiveFx(c, G, S, b, W, H, sy, clock); }); // tranche E : pluie/neige/vent/brouillard réels
   // une seule indication « Touche » à la fois, dans l'ordre naturel du circuit
   { const sh = b.sh || SH0; tipK = -1;
     let stock = 0; for (let q = 0; q < rows.length; q++) if (!rows[q].locked && b.rs[rows[q].i] > 0) { stock = 1; break; }
@@ -7299,7 +7307,7 @@ function drawInner(c, o) {
   TRAFN = 0;
   TINT = 1;
   MX.vis = 0;
-  if (ACCM) { railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 4 || row.y > y1 + 4) continue; waitDraw(c, row, G, b, P, th, clock); } movDraw(c, P, th, clock, y0, y1); }
+  sec('rail-personnel', () => { if (ACCM) { railDraw(c, th, y0, y1); for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (row.locked || row.y + row.h < y0 - 4 || row.y > y1 + 4) continue; waitDraw(c, row, G, b, P, th, clock); } movDraw(c, P, th, clock, y0, y1); } });
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r]; if (row.y + row.h < y0 - 12 || row.y > y1 + 12) continue;
     if (!row.locked) {
@@ -7314,14 +7322,15 @@ function drawInner(c, o) {
     }
   }
   // navette (ou, sans minibus, flux de passagers vers l'accueil)
-  if (NOTERM) { for (let k = 0; k < RIDE.length; k++) RIDE[k].on = 0; } else if (NOBUS) paxFlow(c, Lo, W, y0, y1, clock, dt); else drawShuttle(c, o, G, S, b, Lo, now, clock);
-  if (!NOTERM && y0 < Lo.head + 20) presDecor(c, G, S, b, Lo, clock);
+  sec('navette', () => { if (NOTERM) { for (let k = 0; k < RIDE.length; k++) RIDE[k].on = 0; } else if (NOBUS) paxFlow(c, Lo, W, y0, y1, clock, dt); else drawShuttle(c, o, G, S, b, Lo, now, clock);
+  if (!NOTERM && y0 < Lo.head + 20) presDecor(c, G, S, b, Lo, clock); });
   if (CW.boss && !NOTERM && y0 < Lo.head + 20) { const HGb = headGeo(Lo), bx = HGb.T.x + 42, by = HGb.base + 30; drawFig(c, CW.boss, 'idle', (clock / 4.2) % 1, 8, bx, by, PH, 1, 1.08); crewSeen(CW.boss, bx, by, 1.08); } // la/le patron·ne, devant son accueil
-  evScene(c, G, S, b, Lo, W, now, clock);
+  sec('evenements', () => evScene(c, G, S, b, Lo, W, now, clock));
   if (MX.on[10] && Lo.head > y0) MX.vis = 1;
   // mission de secours (au-dessus des lignes et de la navette)
-  drawSar(c, o, G, S, b, Lo, now, clock, dt);
+  sec('secours', () => drawSar(c, o, G, S, b, Lo, now, clock, dt));
   // météo vivante : lignes touchées et en-tête (le panneau de l'accueil reste net)
+  sec('meteo-lignes', () => {
   const HGd = headGeo(Lo), Td = HGd.T;
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r], i = row.i; if (row.locked || row.y + RH < y0 || row.y > y1) continue;
@@ -7337,14 +7346,15 @@ function drawInner(c, o) {
     band(0, tY, Td.x, bY - tY, tY, bY - tY); band(Td.x + Td.w, tY, W - Td.x - Td.w, bY - tY, tY, bY - tY);
   }
   for (let r = 0; r < rows.length; r++) { const row = rows[r]; if (!row.locked && WX.r[row.i] > 0 && row.y + RH > y0 && row.y < y1) wxRays(c, WX.r[row.i], row.y, W, RH, clock + row.i, GY - 4); }
+  });
   // jour / nuit : voile multiplié (en cache par ligne et par pas de 0,1) puis lumières additives
-  if (GQ > 0 && fy < y1) { const Gr = gradeAt(GQ, LT.eve); c.globalCompositeOperation = 'multiply'; c.fillStyle = Gr.gr; c.fillRect(0, fy, W, y1 - fy); // pied de page (décor non mis en cache)
-    if (Gr.lift > 0.01) { c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,62,130,' + Gr.lift.toFixed(3) + ')'; c.fillRect(0, fy, W, y1 - fy); } c.globalCompositeOperation = 'source-over'; }
-  lightPass(c, clock);
+  sec('voile-nuit', () => { if (GQ > 0 && fy < y1) { const Gr = gradeAt(GQ, LT.eve); c.globalCompositeOperation = 'multiply'; c.fillStyle = Gr.gr; c.fillRect(0, fy, W, y1 - fy); // pied de page (décor non mis en cache)
+    if (Gr.lift > 0.01) { c.globalCompositeOperation = 'screen'; c.fillStyle = 'rgba(46,62,130,' + Gr.lift.toFixed(3) + ')'; c.fillRect(0, fy, W, y1 - fy); } c.globalCompositeOperation = 'source-over'; } });
+  sec('lumieres', () => { lightPass(c, clock);
   if (ACCM) night76(c, Lo, W, y0, y1, clock);
   if (!NOTERM) { decoNight(c, Lo, W, clock);
   if (SZN.fete && y0 < Lo.head) festDeco(c, Lo, W, clock); }
-  vignette(c, W, H, -shx, sy - shy); // vignettage sous l'interface (les plaques et enseignes restent pleines)
+  vignette(c, W, H, -shx, sy - shy); }); // vignettage sous l'interface (les plaques et enseignes restent pleines)
   // interface : lignes verrouillées, pastilles, boutons, chefs (jamais assombris)
   TINT = 0;
   // passe boutons blindée : état canvas propre, une ligne qui plante n'empêche jamais les autres ni ses propres boutons
@@ -7353,20 +7363,21 @@ function drawInner(c, o) {
   for (let r = 0; r < rows.length; r++) {
     const row = rows[r]; if (row.y + row.h < y0 - 12 || row.y > y1 + 12) continue;
     if (uiOff) { if (row.locked) { const ls = lockedScene(row, W); if (ls) c.drawImage(ls.cv, 0, row.y, W, RH); } continue; } // mode photo sans interface
+    const depUI = depth;
     try {
       if (row.locked) { if (HALO && haloFor('open', row) && row.open) haloRect(c, row.open.x, row.open.y, row.open.w, row.open.h, 8, clock); drawLocked(c, o, row, G, b, base, clock); }
       else drawRowUI(c, o, row, G, S, b, P, now, clock, base);
     } catch (e) {
       errOnce('HTR.rowUI', e);
-      try { c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0;
+      try { while (depth > depUI) { c.restore(); depth--; } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0; if (c.setLineDash) c.setLineDash([]); c.setTransform(DPR, 0, 0, DPR, shx * DPR, (-sy + shy) * DPR);
         if (!row.locked) { upBtn(c, row.btn, buyInfo(G, b, 'r', row.i, o.buyMode), clock, row.i, 0); chefUI(c, row.mgr, 'r', row.i, b.mr[row.i], G, S, b, 'r' + row.i, clock, row.i, now); detBtn(c, row, clock); }
       } catch (_) { /* rien */ }
     }
   }
-  if (fy < y1 && !(UIOFF && SNAP)) footUI(c, G, b, fy, W);
+  sec('ui-pied', () => { if (fy < y1 && !(UIOFF && SNAP)) footUI(c, G, b, fy, W);
   if (ACCM && !(UIOFF && SNAP) && y0 < AG.acc.y + AG.acc.h + 10) { accUI(c, G, S, b, o, clock); const bt = AG.acc.btn; pkAdd(bt.x - 2, bt.y - 2, bt.w + 4, bt.h + 4, ACCPK); ACCPK.bk = b.k; }
   if (!UIOFF && !NOBUS) drawShuttleUI(c, b, clock, Lo);
-  if (!UIOFF && !SNAP) { crewNamesDraw(c); crewFxStep(); crewTagDraw(c); } else NQN = 0;
+  if (!UIOFF && !SNAP) { crewNamesDraw(c); crewFxStep(); crewTagDraw(c); } else NQN = 0; });
   // boutons de l'en-tête
   if (!UIOFF && !NOTERM && y0 < Lo.head + 10) {
     const C = G.CFG;
@@ -7381,22 +7392,19 @@ function drawInner(c, o) {
     if (!tIdle) termIdleT = NEVER; else if (termIdleT === NEVER) termIdleT = nowClock;
     if (tIdle) bubbleSide(c, T.x + 34, T.y + tp.tipY, 'Touche', null, '#ffffff', clock + 1.1, since(termIdleT));
   }
-  shopWorldDraw(c, W, Lo, b, clock, G, S);
+  sec('boutique-monde', () => shopWorldDraw(c, W, Lo, b, clock, G, S));
   if (SNAP) { rs(c); return; } // mode photo : ni effets, ni textes flottants, ni grille publiée
-  stepFx(c, dt);
+  sec('effets', () => stepFx(c, dt));
   // ondes de toucher
   for (let k = 0; k < ripples.length; k++) {
     const r = ripples[k]; if (!r.on) continue; r.t += dt; const u = r.t / 0.35; if (u >= 1) { r.on = 0; continue; }
     circ(c, r.x, r.y, 6 + 26 * (1 - (1 - u) * (1 - u))); c.strokeStyle = 'rgba(255,255,255,' + (0.75 * (1 - u)) + ')'; c.lineWidth = 3 * (1 - u) + 1; c.stroke();
   }
   rs(c);
-  drawRecord(c, W, H, dt);
-  sarArrow(c, W, H, sy, clock);
+  secE('record', () => { drawRecord(c, W, H, dt); sarArrow(c, W, H, sy, clock); });
   // overlays \u00e9cran
   if (flashA > 0) { c.globalAlpha = Math.min(1, flashA); c.fillStyle = flashC; c.fillRect(0, 0, W, H); c.globalAlpha = 1; flashA -= dt * 1.6; }
-  stepFly(c, dt);
-  stepHud(c, dt);
-  if (o.gold) drawGold(c, o.gold, clock);
+  secE('hud', () => { stepFly(c, dt); stepHud(c, dt); if (o.gold) drawGold(c, o.gold, clock); });
   lbFinish(); PKlast = PK.slice(0, PKN).map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h, o: p.o }));
 }
 
@@ -9177,7 +9185,7 @@ function draw(ctx, o) {
   try { drawInner(ctx, o); }
   catch (e) {
     errOnce('HTR.draw', e);
-    try { while (depth > 0) { ctx.restore(); depth--; } ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.setLineDash([]); } catch (_) { /* rien */ }
+    try { while (depth > 0) { ctx.restore(); depth--; } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0; ctx.setLineDash([]); try { ctx.filter = 'none'; } catch (_) {} } catch (_) { /* rien */ }
     // filet de sécurité : même si la scène plante avant la passe interface, les boutons de ligne se dessinent
     try {
       const G = o && o.G, b = o && o.b, Lo = o && (o.L || (G && G.layout(o.W, b)));
