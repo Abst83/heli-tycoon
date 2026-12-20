@@ -82,11 +82,11 @@ const CFG = {
     { id: 'off', n: 'Réservoir auxiliaire', d: 'Autonomie + relève programmée : gains d\'absence +2 h par niveau', c0: 5, g: 1.8, max: Infinity },
     { id: 'chf', n: 'Formation des chefs', d: 'Recrutement des chefs −15 % par niveau', c0: 3, g: 1.75, max: Infinity },
     { id: 'vip', n: 'Projecteur et accueil VIP', d: 'Clients VIP +20 %, prime VIP +10 % par niveau', c0: 4, g: 1.8, max: Infinity },
-    { id: 'winch', n: 'Treuil rapide', d: 'Secours +12 % par niveau', c0: 12, g: 1.9, max: Infinity },
+    { id: 'winch', n: 'Treuil rapide', d: 'Primes de sauvetage +12 % par niveau', c0: 12, g: 1.9, max: Infinity },
     { id: 'hook', n: 'Crochet cargo', d: 'Fret +6 % par niveau', c0: 8, g: 1.85, max: Infinity },
-    { id: 'float', n: 'Flotteurs de secours', d: 'Offshore/secours +5 % par niveau', c0: 10, g: 1.85, max: Infinity },
+    { id: 'float', n: 'Flotteurs de secours', d: 'Lignes offshore/secours +5 % par niveau', c0: 10, g: 1.85, max: Infinity },
     { id: 'ski', n: 'Panier à skis', d: 'Ski/montagne +6 % par niveau', c0: 7, g: 1.8, max: Infinity },
-    { id: 'cam', n: 'Caméra thermique', d: 'Secours +5 %, sanitaire +5 % par niveau', c0: 14, g: 1.9, max: Infinity },
+    { id: 'cam', n: 'Caméra thermique', d: 'Primes de sauvetage et sanitaire +5 % par niveau', c0: 14, g: 1.9, max: Infinity },
     { id: 'seat', n: 'Sièges cuir', d: 'VIP +10 % par niveau', c0: 9, g: 1.85, max: Infinity },
     { id: 'radar', n: 'Radar météo', d: 'Routes météo optimisées : vitesse +2 % par niveau', c0: 11, g: 1.9, max: Infinity },
     { id: 'filter', n: 'Filtre à sable', d: 'Revenus +2 % par niveau', c0: 13, g: 1.9, max: Infinity }
@@ -99,7 +99,7 @@ const CFG = {
     { id: 'fuel', n: 'Cuves JET A-1', d: 'Achats carburant groupés : coûts des niveaux −3 % par niveau', sec: 800, g: 1.85 },
     { id: 'light', n: 'Balisage de piste', d: 'VIP +8 % par niveau', sec: 600, g: 1.85 },
     { id: 'park', n: 'Parking visiteurs', d: 'Revenus de la base +2,5 % par niveau', sec: 700, g: 1.85 },
-    { id: 'secours', n: 'Base de secours', d: 'Secours +10 % par niveau', sec: 1800, g: 2.05 },
+    { id: 'secours', n: 'Base de secours', d: 'Primes de sauvetage +10 % par niveau', sec: 1800, g: 2.05 },
     { id: 'solaire', n: 'Ombrières solaires', d: 'Revenus de la base +2 % par niveau', sec: 1000, g: 1.9 }
   ],
   instant: [

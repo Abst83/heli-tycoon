@@ -10720,6 +10720,19 @@ function shopWorldDraw(c, W, Lo, b, clock, G, S) {
       spec.reg = RM.reg; spec.tier = b.rl[i] >= 400 ? 3 : b.rl[i] >= 100 ? 2 : b.rl[i] >= 25 ? 1 : 0;
       spec.livObj = RM.liv || livForRow(G, S, b, i); }
     c.globalAlpha = gh.done ? 0.97 : 0.78 + 0.16 * Math.sin(t * 5);
+    if (gh.kind === 'part' && gh.future) c.globalAlpha = 0.94; // aire stable, seul l'hélico pulse
+    if (gh.kind === 'part' && gh.future) { // -66 future aire de la ligne verrouillée, sous le fantôme
+      const pcx = gh.x + gh.w / 2, pcy = gh.y + gh.h + 4;
+      c.fillStyle = 'rgba(24,30,38,.88)'; c.fillRect(0, pcy - 34, W, 92);
+      c.fillStyle = 'rgba(236,229,211,.16)'; c.fillRect(0, pcy - 34, W, 2);
+      c.fillStyle = 'rgba(20,26,34,.55)'; ell(c, pcx, pcy, 64, 13); c.fill();
+      c.strokeStyle = 'rgba(236,229,211,.85)'; c.lineWidth = 1.8; c.setLineDash([6, 5]);
+      ell(c, pcx, pcy, 64, 13); c.stroke(); c.setLineDash([]);
+      c.fillStyle = 'rgba(236,229,211,.9)'; c.font = '800 13px ' + FONT; c.textAlign = 'center';
+      c.fillText('H', pcx, pcy + 4.5);
+      for (let k = 0; k < 10; k++) { c.fillStyle = k % 2 ? '#ece5d3' : '#d64545';
+        c.fillRect(pcx - 75 + k * 15, pcy + 17, 15, 5); }
+      c.globalAlpha = gh.done ? 0.97 : 0.78 + 0.16 * Math.sin(t * 5); }
     if (gh.kind === 'part') { spec.noBadge = 1; // -63 appareil réel en grand dans le cadre
       heliThumbDraw(c, spec, gh.x - 4, gh.y - 18, gh.w + 44, gh.h + 36); c.globalAlpha = 1;
       ghostFrame(c, gh.x + 2, gh.y - 12, gh.w + 32, gh.h + 24, gh, pulse, t); }
@@ -10738,6 +10751,14 @@ function ghostFrame(c, x, y, w, h, gh, pulse, t) {
     c.beginPath(); c.moveTo(ax - 4, ay); c.lineTo(ax - 1, ay + 3.4); c.lineTo(ax + 4.6, ay - 3.6); c.stroke(); }
   else { poly(c, [ax - 7, ay - 8, ax + 7, ay - 8, ax, ay + 2]); c.fill();
     c.fillRect(ax - 2.4, ay - 15, 4.8, 7.4); }
+  // -66 libellé plaque du fantôme (ex. « Ligne secours · à ouvrir ») : aperçu honnête
+  if (gh.tag) { let fs = 11; c.font = '800 ' + fs + 'px ' + FONT;
+    while (c.measureText(gh.tag).width + 16 > 320 && fs > 8.5) { fs -= 0.5; c.font = '800 ' + fs + 'px ' + FONT; }
+    const tw = c.measureText(gh.tag).width + 16, tx = x + 2, ty = y + h - 24;
+    c.fillStyle = '#2b2f35'; rr(c, tx, ty, tw, 19, 5); c.fill();
+    c.strokeStyle = '#131519'; c.lineWidth = 1.6; c.stroke();
+    c.fillStyle = '#ece5d3'; c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillText(gh.tag, tx + 8, ty + 10); c.textBaseline = 'alphabetic'; }
 }
 
 window.HTR = { mxVisible: () => !!MX.vis, vipDy: () => VIPAV.dy, draw, text, burst, fmt, eur, pct: pctFmt, mul: mulFmt, heliPreview, busPreview, sarHold, sarTarget, headGeo, toucheY: TOUCHE_Y,

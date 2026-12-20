@@ -2090,7 +2090,7 @@ body.sheet-glass #sheetBg{background:rgba(6,12,22,.16);backdrop-filter:none;-web
 #shopPrev.on{display:flex}
 #shopPrev .pv-tx{flex:1;min-width:0}
 #shopPrev .pv-tx b{display:block;font-size:15px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#shopPrev .pv-tx small{display:block;font-size:12.5px;font-weight:600;color:#c9c2ae;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shopPrev .pv-tx small{display:block;font-size:12.5px;font-weight:600;color:#c9c2ae;white-space:normal;line-height:1.25} /* -66 libellés vrais plus longs : jamais tronqués */
 #shopPrev button{min-height:48px;padding:6px 14px;border:2px solid #131519;border-radius:7px;font:inherit;font-weight:800;letter-spacing:.03em;box-shadow:0 3px 0 #131519}
 #shopPrev button:active{transform:translateY(2px);box-shadow:0 1px 0 #131519}
 #shopPrev .pv-no{background:linear-gradient(180deg,#565d66,#3c424a);color:#f3ead2}
@@ -2604,16 +2604,17 @@ body.sheet-glass #sheetBg{background:rgba(6,12,22,.16);backdrop-filter:none;-web
 #mfer .go{border:2px solid var(--plq-edge);border-radius:5px;background:linear-gradient(180deg,#f2ead8,#d8cfb6);color:#22252a;font:800 15px var(--plq-cond);letter-spacing:.08em;text-transform:uppercase;box-shadow:0 4px 0 var(--plq-edge),inset 0 1px 0 #fff}
 #mfer .go:disabled{background:linear-gradient(180deg,#2e3238,#26292e);color:#7c828a}
 /* événements / secours / météo : bandeau plaque sobre, boutons à voyant */
-#ev,#sar,#wx{--plq-cream:#ece5d3;--plq-mut:#a79f8d;--plq-edge:#131519;--plq-or:#e85d04;--plq-grn:#57d977;--plq-cond:"Avenir Next Condensed","Arial Narrow",Roboto,system-ui,sans-serif;
+#ev,#sar,#wx,#svx{--plq-cream:#ece5d3;--plq-mut:#a79f8d;--plq-edge:#131519;--plq-or:#e85d04;--plq-grn:#57d977;--plq-cond:"Avenir Next Condensed","Arial Narrow",Roboto,system-ui,sans-serif;
  border:2px solid var(--plq-edge);border-radius:6px;color:var(--plq-cream);background-color:#2b2f35;
  background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px),linear-gradient(180deg,#383d44,#282c31);
  box-shadow:0 5px 0 rgba(0,0,0,.45),0 14px 30px rgba(0,0,0,.4);backdrop-filter:none;-webkit-backdrop-filter:none}
 #ev::before,#sar::before,#wx::before{background:var(--plq-grn)}
+#svx::before{background:var(--plq-or)}
 #ev.neg::before{background:#d64545}#ev.ch::before{background:var(--plq-or)}
-#ev .si,#sar .si,#wx .si{color:var(--plq-cream)}
-#ev .tx b,#sar .tx b,#wx .tx b{font:800 15px/1.15 var(--plq-cond);letter-spacing:.07em;text-transform:uppercase;color:var(--plq-cream)}
-#ev .tx small,#sar .tx small,#wx .tx small{color:var(--plq-mut);font-weight:600}
-#ev .bt button,#sar .bt button,#wx .bt button{min-height:46px;border:2px solid var(--plq-edge);border-radius:5px;background:linear-gradient(180deg,#f2ead8,#d8cfb6);color:#22252a;font:800 13px var(--plq-cond);letter-spacing:.06em;text-transform:uppercase;box-shadow:0 3px 0 var(--plq-edge),inset 0 1px 0 #fff;transition:transform .06s,box-shadow .06s}
+#ev .si,#sar .si,#wx .si,#svx .si{color:var(--plq-cream)}
+#ev .tx b,#sar .tx b,#wx .tx b,#svx .tx b{font:800 15px/1.15 var(--plq-cond);letter-spacing:.07em;text-transform:uppercase;color:var(--plq-cream)}
+#ev .tx small,#sar .tx small,#wx .tx small,#svx .tx small{color:var(--plq-mut);font-weight:600}
+#ev .bt button,#sar .bt button,#wx .bt button,#svx button{min-height:46px;border:2px solid var(--plq-edge);border-radius:5px;background:linear-gradient(180deg,#f2ead8,#d8cfb6);color:#22252a;font:800 13px var(--plq-cond);letter-spacing:.06em;text-transform:uppercase;box-shadow:0 3px 0 var(--plq-edge),inset 0 1px 0 #fff;transition:transform .06s,box-shadow .06s}
 #ev .bt button:active,#sar .bt button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--plq-edge)}
 #ev .bt button.no{background:linear-gradient(180deg,#41464e,#31353c);color:var(--plq-cream);box-shadow:0 3px 0 var(--plq-edge),inset 0 1px 0 rgba(255,255,255,.16)}
 #ev .bt button .hr .bg,#sar .bt button .hr .bg{stroke:rgba(34,37,42,.25)}
@@ -2626,7 +2627,9 @@ body.sheet-glass #sheetBg{background:rgba(6,12,22,.16);backdrop-filter:none;-web
 .bn .tx b{font-size:12.5px}.bn .tx small{font-size:11px}
 .bn .si{width:24px;height:24px}.bn .si svg.rg{width:24px;height:24px}.bn .si .lic{width:13px;height:13px}
 .bn button{min-height:38px;min-width:44px;padding:0 11px;font-size:13px}
-#ev .tx b,#sar .tx b,#wx .tx b{font-size:13px}
+#ev .tx b,#sar .tx b,#wx .tx b,#svx .tx b{font-size:13px}
+/* -66 conflit de sauvegarde : plaque au-dessus des feuilles, jamais masquée par le plein écran */
+#svx{z-index:26;left:calc(var(--sl) + 2px);width:max-content;max-width:min(calc(100vw - var(--sl) - var(--sr) - 8px),370px);padding:5px 5px 5px 11px;gap:8px}#svx .tx b{font-size:12px;letter-spacing:.04em;white-space:nowrap}#svx .tx small{font-size:10.5px;white-space:nowrap}#svx button{min-height:40px;padding:0 12px;font-size:12.5px;align-self:center}#svx button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--plq-edge)}#svx.u76side{flex-wrap:nowrap;max-width:calc(100vw - var(--sr) - 76px)}#svx.u76side>.tx{flex:0 1 auto}#svx.u76side>button{margin-left:0}body.u75full #svx{visibility:visible!important}
 #ret .tx b{font-size:14px}#ret button{min-height:38px}
 #ret.open{width:min(340px,calc(100vw - var(--sl) - var(--sr)))}
 #ev{appearance:none;-webkit-appearance:none;cursor:pointer;text-align:left;font-family:var(--pf);animation:evRadioIn .38s cubic-bezier(.2,.9,.3,1)}
@@ -2819,7 +2822,7 @@ body.mq #rk{width:44px;height:44px}
 <meta name="application-name" content="Heli Tycoon">
 <meta name="theme-color" content="#0b1118">
 <meta name="format-detection" content="telephone=no">
-<meta name="ht-build" content="v77-anti-scintillement-65">
+<meta name="ht-build" content="v77-cinq-corrections-66">
 <script id="ht-pwa">
 /* PWA : service worker, stockage persistant, bandeau radio de mise à jour.
    Détection : contrôle explicite à l'ouverture (reg.update, updateViaCache 'none'),
@@ -2985,6 +2988,7 @@ body.mq #rk{width:44px;height:44px}
 </div>
 <div id="hint" role="status"></div>
 <div id="sar" class="glass bn" role="status" aria-live="polite"></div>
+<div id="svx" class="glass bn" role="alert"><span class="tx"><b>Partie ouverte ailleurs</b><small>Rien n’est enregistré ici</small></span><button type="button" id="svxGo">Recharger</button></div>
 <button type="button" id="ev" class="glass bn" aria-live="polite" aria-label="Événement : toucher pour le détail"></button>
 <div id="evd" role="dialog" aria-label="Détail de l'événement"></div>
 <div id="wx" class="glass bn" role="status" aria-live="polite"></div>
@@ -3014,9 +3018,9 @@ body.mq #rk{width:44px;height:44px}
 <button id="tutoSkip" type="button" aria-label="Passer le tutoriel">Passer</button>
 <div id="toast" role="status"></div>
 <script id="ht-cap">window.HT_SRC=document.documentElement.outerHTML</script>
-<script src="game.js?v=65"></script>
-<script src="render.js?v=65"></script>
-<script src="audio.js?v=65"></script>
+<script src="game.js?v=66"></script>
+<script src="render.js?v=66"></script>
+<script src="audio.js?v=66"></script>
 <script>
 {
 const G=window.HTG,R=window.HTR||{draw(){},burst(){},text(){}},A=window.HTAudio;
@@ -3075,11 +3079,23 @@ let svRecovered=0;
  if(!o&&raw){try{localStorage.setItem(KEY_BAD,raw)}catch(e){}}
  if(o)S=o;else{const n=G.newState();let m=null;try{m=G.migrate(n)}catch(e){}S=m&&typeof m==='object'?m:n}}
 // date de la partie locale au lancement (0 : appareil neuf) ; noSave bloque l'écriture locale pendant un rechargement
-const LOC0=!badSave&&S&&S.v===3?+S.last||0:0;let noSave=0;
+// -66 : badSave=2 garde la partie, LOC0 vient donc de S.last ; seul badSave=1 (nouvelle partie) vaut 0
+const LOC0=badSave!==1&&S&&S.v===3?+S.last||0:0;let noSave=0;
 // S.last ne bouge pas quand l'appli est en arrière-plan : les gains d'absence sont comptés au retour
 if(S.pt===undefined)S.pt=S.seen?600:0;
 let saveWarned=0,allowWipe=0,saveSig='',secoursAt=0;
-const save=()=>{if(noSave)return;if(!document.hidden)S.last=Date.now();
+// -66 garde multi-instance (onglet + appli installée) : lastW = dernier JSON écrit par CETTE
+// instance, initialisé avec celui lu au démarrage. Si le stockage contient autre chose, une
+// autre instance a écrit : on ne réécrit plus rien (plaque « Partie ouverte ailleurs ») tant
+// que le conflit dure. Les remplacements explicites (allowWipe : reset, import, Concession,
+// partie en ligne récupérée) restent possibles et lèvent le conflit.
+let lastW=raw,svConflict=0;
+function svConflictOn(){if(svConflict)return;svConflict=1;try{bnUpd()}catch(_){}}
+function svForeign(){if(allowWipe)return false;let cur;try{cur=localStorage.getItem(KEY)}catch(_){return false}
+ if(cur===null)return false; // -66 clé effacée : cette instance détient la seule copie, elle la réécrit
+ if(cur!==lastW){svConflictOn();return true}return false}
+const save=()=>{if(noSave)return;if(svConflict&&!allowWipe)return;if(svForeign())return;
+ if(!document.hidden)S.last=Date.now();
  // -49 anti-écrasement : une partie presque neuve n'écrase jamais une vraie partie stockée
  // (sauf remplacement explicite via allowWipe : reset, import, Concession, partie en ligne) ;
  // copie de secours tournante de la meilleure partie. -54 : sur remplacement explicite, le
@@ -3089,9 +3105,11 @@ const save=()=>{if(noSave)return;if(!document.hidden)S.last=Date.now();
      if(!saveWarned){saveWarned=1;try{toast('⚠ Partie existante protégée : elle n\'a pas été écrasée. Ferme cet onglet et rouvre le jeu.',{pri:3})}catch(_){}}return}}
   if(svScore(S)>250&&Date.now()-secoursAt>60000){secoursAt=Date.now();const bk=localStorage.getItem(KEY+'_secours');let bs=-1;try{bs=svScore(JSON.parse(bk))}catch(_){}
    if(svScore(S)>=bs)localStorage.setItem(KEY+'_secours',JSON.stringify(S))}}catch(_){}
- try{const js=JSON.stringify(S);if(js!==saveSig){localStorage.setItem(KEY,js);saveSig=js}
-  if(allowWipe){try{localStorage.setItem(KEY+'_secours',js);secoursAt=Date.now()}catch(_){}}saveWarned=0}
+ try{const js=JSON.stringify(S);if(js!==saveSig||allowWipe){localStorage.setItem(KEY,js);saveSig=js;lastW=js}
+  if(allowWipe){try{localStorage.setItem(KEY+'_secours',js);secoursAt=Date.now()}catch(_){}if(svConflict){svConflict=0;try{bnUpd()}catch(_){}}}saveWarned=0}
  catch(e){if(!saveWarned){saveWarned=1;try{toast('⚠ Sauvegarde impossible (stockage plein ?) : exporte ton code HT3: dans Compagnie › Sauvegarde',{pri:3})}catch(_){}}}};
+window.addEventListener('storage',e=>{if(e.key===KEY&&!allowWipe&&e.newValue!==null&&e.newValue!==lastW)svConflictOn()});
+$('svxGo').addEventListener('click',()=>location.reload()); // pagehide ne réécrit rien : save() est bloqué par le conflit
 const B=()=>S.bases[S.cur];
 
 // ---------- son ----------
@@ -3344,10 +3362,14 @@ function svPage(){
  return fetch(location.href,{cache:'no-cache'}).then(r=>r.ok?r.text():Promise.reject()).then(t=>ok(t)?t:cap()).catch(()=>cap())}
 function svSrc(){if(svSrcP)return svSrcP;
  svSrcP=svPage().then(h=>{h=h.replace(new RegExp(SV_O+' id="ht-save">[\\s\\S]*?<\\/script>\\n?','g'),'');
+  // -66 : les balises portent ?v=66 (cache) ; on les normalise avant de chercher/remplacer,
+  // sinon aucun script n'est intégré et le fichier téléchargé ne démarre pas seul.
+  for(const f of SV_SC)h=h.replace(new RegExp(SV_O+' src="'+f.replace('.','\\.')+'(\\?[^"]*)?">'+SV_C,'g'),SV_TAG(f));
   return Promise.all(SV_SC.map(f=>{const tag=SV_TAG(f);if(h.indexOf(tag)<0)return null;if(location.protocol==='file:')return Promise.reject(new Error(f));
-   return fetch(new URL(f,location.href).href,{cache:'no-cache'}).then(r=>r.ok?r.text():Promise.reject(new Error(f))).then(c=>[tag,c])}))
+   return fetch(new URL(f,location.href).href,{cache:'no-cache'}).then(r=>r.ok?r.text():Promise.reject(new Error(f))).then(c=>{if(!c||c.length<1000)throw new Error(f);return[tag,c]})}))
   .then(L=>{for(const x of L)if(x)h=h.split(x[0]).join(SV_O+'>\n'+x[1].replace(/<\/script/gi,'<\\/script')+'\n'+SV_C);
-   if(SV_SC.some(f=>h.indexOf(SV_TAG(f))>=0)||h.indexOf(SV_CAP)<0)throw new Error('scripts');return h})});
+   // -66 contrôle durci : aucun script externe du jeu ne doit subsister, avec ou sans ?v=
+   if(new RegExp(SV_O+'[^>]*src="[^"]*(?:game|render|audio)\\.js').test(h)||h.indexOf(SV_CAP)<0)throw new Error('scripts');return h})});
  svSrcP.catch(()=>{svSrcP=null});return svSrcP}
 // le fichier : la partie embarquée s'installe à la première ouverture, ou si elle est plus récente que celle du navigateur
 function svBuild(h){save();const j=JSON.stringify(S).replace(/</g,'\\u003c');
@@ -3358,7 +3380,7 @@ const svWhen=()=>{const d=new Date();return d.toLocaleDateString('fr-FR',{day:'2
 const svKo=n=>dec(n/1024,0)+NB+'Ko';
 function svRe(){lastSheet='';renderSheet()}
 let svDL=null;try{if(window.claude&&typeof claude.use==='function')claude.use('downloads').then(d=>{svDL=d}).catch(()=>{})}catch(e){}
-function svDownload(){
+function svDownload(){if(svConflict){svSt={c:'er',m:'Partie ouverte ailleurs : recharge avant d’exporter.'};svRe();return}
  const inFrame=(()=>{try{return window.top!==window}catch(e){return true}})();
  if(inFrame&&!svDL){svSt={c:'er',m:'Téléchargement indisponible dans cette page. Utilise le code de sauvegarde ci-dessous.'};svRe();return}
  svSt={c:'',m:'Préparation du fichier…'};svRe();
@@ -3367,7 +3389,7 @@ function svDownload(){
   const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download='HeliTycoon.html';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);done()})
  .catch(()=>{svSt={c:'er',m:'Fichier impossible à préparer ici. Utilise le code de sauvegarde ci-dessous.'};svRe()})}
 function svCanShare(){if(svShare!==null)return svShare;try{svShare=!!(navigator.share&&navigator.canShare&&navigator.canShare({files:[new File(['x'],'t.html',{type:'text/html'})]}))}catch(e){svShare=false}return svShare}
-function svShareUI(){const go=h=>{const f=svBuild(h);return navigator.share({files:[f],title:'Heli Tycoon'}).then(()=>{svSt={c:'ok',m:'Fichier partagé ('+svKo(f.size)+') · partie du '+svWhen()};svRe()})};
+function svShareUI(){if(svConflict){svSt={c:'er',m:'Partie ouverte ailleurs : recharge avant d’exporter.'};svRe();return}const go=h=>{const f=svBuild(h);return navigator.share({files:[f],title:'Heli Tycoon'}).then(()=>{svSt={c:'ok',m:'Fichier partagé ('+svKo(f.size)+') · partie du '+svWhen()};svRe()})};
  const fail=e=>{if(e&&e.name==='AbortError'){svSt=null}else if(e&&e.name==='NotAllowedError'){svSt={c:'er',m:'Fichier prêt : touche à nouveau « Partager le fichier ».'}}else svSt={c:'er',m:'Partage impossible. Utilise « Télécharger le jeu (HTML) ».'};svRe()};
  // sources déjà en mémoire : on partage dans le même geste (exigé par Safari)
  if(svSrcP&&svSrcP.v){try{go(svSrcP.v).catch(fail)}catch(e){fail(e)}return}
@@ -3382,7 +3404,7 @@ function svParse(t){t=String(t||'').replace(/\s+/g,'');if(!t)return{e:''};
  return{s:o}}
 const svDesc=o=>'Rang '+fmt(o.rank||1)+' · '+eur(o.life||0)+' encaissés';
 function svCheck(){const r=svParse(svIn);svMsg=!svIn.trim()?null:r.e?{c:'er',m:r.e}:{c:'ok',m:'Code valide · '+svDesc(r.s)+'. Maintiens « Importer ».'};return r}
-function svCopy(){svCode=svEnc();const n=svCode.length;
+function svCopy(){if(svConflict){svCp={c:'er',m:'Partie ouverte ailleurs : recharge avant de copier le code.',show:0};svRe();return}svCode=svEnc();const n=svCode.length;
  const ok=()=>{svCp={c:'ok',m:'Copié · '+dec(n,0)+' caractères. Garde-le dans tes notes.',show:0};svRe()},ko=()=>{svCp={c:'er',m:'Copie automatique impossible : sélectionne le code ci-dessous.',show:1};svRe()};
  try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(svCode).then(ok,ko);else ko()}catch(e){ko()}}
 function svImport(){const r=svCheck();if(r.e!==undefined){if(!svMsg)svMsg={c:'er',m:'Colle d\'abord un code.'};return}
@@ -3510,7 +3532,7 @@ function holdDone(k){const b=B();
  if(k==='nvg'){nvgUI();lastSheet='';renderSheet();return}
  if(k==='imp'){svImport();lastSheet='';renderSheet();return}
  if(k==='pre'){if(G.prestige(S)){cue('prestige');pulse($('top'),'tier');toast('Extension terminée · tout rapporte '+presMulT(B().pres),{ic:'star',pri:3});R.burst&&R.burst(W/2,world.scrollTop+H/2,'confetti');closeSheet();world.scrollTop=0;save()}}
- else if(k==='concede'){if(typeof G.concede==='function'&&G.concede(S)){cue('prestige');toast('Concession signée : '+fmt(S.etoiles||0)+' Étoiles');R.burst&&R.burst(W/2,world.scrollTop+H/2,'confetti');closeSheet();world.scrollTop=0;allowWipe=1;save();allowWipe=0}} // -54 : la Concession fait chuter le score, l'anti-écrasement bloquait l'écriture et la partie d'avant revenait à la réouverture
+ else if(k==='concede'){if(svConflict){snd('error');toast('Partie ouverte ailleurs · recharge avant la Concession',{pri:3})}else if(typeof G.concede==='function'&&G.concede(S)){cue('prestige');toast('Concession signée : '+fmt(S.etoiles||0)+' Étoiles');R.burst&&R.burst(W/2,world.scrollTop+H/2,'confetti');closeSheet();world.scrollTop=0;allowWipe=1;save();allowWipe=0}} // -54 : la Concession fait chuter le score, l'anti-écrasement bloquait l'écriture et la partie d'avant revenait à la réouverture
  else if(k==='reset'){const kk={snd:S.snd,mus:S.mus};S=G.migrate(G.newState());ctSeen={};Object.assign(S,kk,{seen:1,pt:0,day:new Date().toDateString()});retClear();allowWipe=1;save();allowWipe=0;closeSheet();world.scrollTop=0}}
 
 
@@ -3546,6 +3568,8 @@ function shopThumbs(){const b=B();let li=b.rl.findIndex(v=>v>0);if(li<0)li=0;
  const sig=li+':'+model+':'+(livObj&&livObj.id||'')+':'+Object.keys(owned).sort().map(k=>k+owned[k]).join(',');
  document.querySelectorAll('#sheet canvas[data-th]').forEach(cv=>{if(cv._d)return;cv._d=1;const q=cv.dataset.th.split(':');
  try{R.shopThumb&&R.shopThumb(cv,{kind:q[0],id:q[1],lv:+q[2]||1,liv:q[3]||null,owned,model,livObj,reg,line:li,tier:b.rl[li]>=400?3:b.rl[li]>=100?2:b.rl[li]>=25?1:0,sig})}catch(e){}})}
+// -66 fréquence des sauvetages : effet de seuil (x.sar>1), mentionnée seulement si elle va vraiment changer
+const sarFreq=()=>{try{return G.bx(S,B(),Date.now()).sar>1?'':' · sauvetages plus fréquents'}catch(e){return''}};
 const PART={rev:{ic:'rev',fx:L=>`Revenus ×${fr(1.25**L)} → ×${fr(1.25**(L+1))}`},
  hq:{ic:'hangar',fx:L=>`Revenus ×${fr(1.05**L)} → ×${fr(1.05**(L+1))}`},
  radio:{ic:'radar',fx:L=>`Coordination radio : événements +${10*L} % → +${10*(L+1)} %, soucis −${Math.round((1-.9**L)*100)} % → −${Math.round((1-.9**(L+1))*100)} %`},
@@ -3555,19 +3579,20 @@ const PART={rev:{ic:'rev',fx:L=>`Revenus ×${fr(1.25**L)} → ×${fr(1.25**(L+1)
  off:{ic:'case',fx:L=>`Autonomie + relève programmée : gains d'absence ${C.offlineCap/3600+2*L} h → ${C.offlineCap/3600+2*L+2} h`},
  chf:{ic:'wrench',fx:L=>`Formation des chefs : recrutement −${Math.round((1-.85**L)*100)} % → −${Math.round((1-.85**(L+1))*100)} %`},
  vip:{ic:'star',fx:L=>`Projecteur et accueil VIP : clients +${20*L} % → +${20*(L+1)} %, prime +${10*L} % → +${10*(L+1)} %`},
- winch:{fx:L=>`Secours +${12*L} % → +${12*(L+1)} %`},hook:{fx:L=>`Fret +${6*L} % → +${6*(L+1)} %`},
- float:{fx:L=>`Offshore/secours +${5*L} % → +${5*(L+1)} %`},ski:{fx:L=>`Ski/montagne +${6*L} % → +${6*(L+1)} %`},
- cam:{fx:L=>`Secours/sanitaire +${5*L} % → +${5*(L+1)} %`},seat:{fx:L=>`VIP +${10*L} % → +${10*(L+1)} %`},
+ winch:{fx:L=>`Primes de sauvetage +${12*L} % → +${12*(L+1)} %${L?'':sarFreq()}`},hook:{fx:L=>`Fret +${6*L} % → +${6*(L+1)} %`},
+ float:{fx:L=>`Lignes offshore/secours +${5*L} % → +${5*(L+1)} %`},ski:{fx:L=>`Ski/montagne +${6*L} % → +${6*(L+1)} %`},
+ cam:{fx:L=>`Primes de sauvetage et sanitaire +${5*L} % → +${5*(L+1)} %${L?'':sarFreq()}`},seat:{fx:L=>`VIP +${10*L} % → +${10*(L+1)} %`},
  radar:{fx:L=>`Routes météo optimisées : vitesse +${2*L} % → +${2*(L+1)} %`},filter:{fx:L=>`Revenus +${2*L} % → +${2*(L+1)} %`}};
 const BASE_PARTS=['radio','slot','chf'],HELI_PARTS=['rev','hq','filter','spd','radar','winch','cam','float','vip','seat','hook','ski','bst','off'];
 const BUILD_FX={term:L=>`Revenus base +${4*L} % → +${4*(L+1)} %`,hang:L=>`Visites −${Math.round((1-.94**L)*100)} % → −${Math.round((1-.94**(L+1))*100)} % · revenus +${L} %`,
  tour:L=>`Vitesse +${3*L} % → +${3*(L+1)} %`,fuel:L=>`Achats carburant groupés : coûts des niveaux −${Math.round((1-.97**L)*100)} % → −${Math.round((1-.97**(L+1))*100)} %`,
  light:L=>`VIP +${8*L} % → +${8*(L+1)} %`,park:L=>`Revenus base +${dec(2.5*L,1)} % → +${dec(2.5*(L+1),1)} %`,
- secours:L=>`Secours +${10*L} % → +${10*(L+1)} %`,solaire:L=>`Revenus base +${2*L} % → +${2*(L+1)} %`};
+ secours:L=>`Primes de sauvetage +${10*L} % → +${10*(L+1)} %${L?'':sarFreq()}`,solaire:L=>`Revenus base +${2*L} % → +${2*(L+1)} %`};
 const lvlChip=L=>`<span class="plq-odo plq-lvl">Niv. ${L}</span>`;
 // -64 équipements de mission : affichés seulement sur les lignes du type concerné (bonus réels du moteur)
 const PART_WHERE={winch:'affiché lignes de secours',hook:'affiché lignes de fret',float:'affiché lignes offshore/secours',ski:'affiché lignes ski/montagne',cam:'affiché lignes secours/sanitaires'};
 const PART_LINES={winch:['sar'],hook:['cargo'],float:['offshore','sar'],ski:['ski','mount'],cam:['sar','med']};
+const PART_LINE_N={winch:'secours',hook:'fret',float:'offshore/secours',ski:'ski/montagne',cam:'secours/sanitaire'};
 function partRow(id){const u=C.shop.find(x=>x.id===id);if(!u)return'';const L=G.upL(S,id),c=G.shopCost(S,id),pt=PART[id]||{fx:()=>u.d};
  const base=BASE_PARTS.includes(id);
  return plqItem((base?'build:':'part:')+id+':'+(L+1),esc(u.n),pt.fx(L)+(PART_WHERE[id]?' · '+PART_WHERE[id]:''),
@@ -3663,7 +3688,8 @@ function shopSheet(){const now=Date.now();shopTabNorm();
 // Après l'achat : l'objet posé en surbrillance, puis retour à la Boutique. Aucun menu au clic décor.
 let shopPrev=null;
 function shopRects(){const Lo=G.layout(W,B()),fy=Lo.head+Lo.rows.length*Lo.row;
- const line=i=>{const r=Lo.rows[Math.max(0,i)]||Lo.rows[0];return[r.padX-86,r.padY-62,172,96]};
+ const line=i=>{const r=Lo.rows[Math.max(0,i)];if(r)return[r.padX-86,r.padY-62,172,96];
+  const y=Lo.head+Math.max(0,i)*Lo.row;return[40,y+Lo.row*0.62-62,172,96]}; // -66 ligne future hors layout
  const open=[];Lo.rows.forEach(r=>{if(!r.locked)open.push(r.i)});
  return{Lo,fy,line,first:open.length?open[0]:0,
   hangar:[W-142,fy+2,130,66],
@@ -3673,11 +3699,21 @@ function shopRects(){const Lo=G.layout(W,B()),fy=Lo.head+Lo.rows.length*Lo.row;
 function shopPrevInfo(code){const q=code.split(':'),kind=q[0],id=q[1],Rr=shopRects(),b=B();
  const heliRect=i=>Rr.line(i==null?Rr.first:i);
  if(kind==='up'){const u=C.shop.find(x=>x.id===id),L=G.upL(S,id),c=G.shopCost(S,id),base=BASE_PARTS.includes(id);
-  // -64 aperçu sur une ligne concernée si la base en a une ouverte, sinon première ligne (pièce forcée, libellé explicite)
-  let li=Rr.first;const want=PART_LINES[id];
-  if(want&&!base){try{const rows=G.layout(W,b).rows;for(const r of rows){if(r.locked)continue;const m=G.missionFor(S,S.cur,r.i);if(m&&want.includes(m.type)){li=r.i;break}}}catch(e){}}
-  return{name:u.n+' · niv. '+(L+1),fx:PART[id].fx(L)+(PART_WHERE[id]?' · '+PART_WHERE[id]:''),price:ingH(c),can:S.ing>=c,yes:'Acheter',
-   ghost:base?{kind:'build',id,lv:L+1}:{kind:'part',id,lv:L+1,i:li,...rectObj(heliRect(li))},rect:base?Rr.spot[id]:heliRect(li)}}
+  // -66 aperçu honnête : ligne concernée ouverte si elle existe, sinon première ligne
+  // verrouillée du bon type avec libellé « à ouvrir » (avant, la pièce était forcée sur la
+  // première ligne puis disparaissait après achat). Aucune ligne du type sur cette base :
+  // le libellé le dit aussi, le fantôme reste un simple aperçu de la pièce.
+  let li=Rr.first,lockTag='',doneTxt='';const want=PART_LINES[id];
+  if(want&&!base){try{let found=false,lockI=-1;
+   for(let i=0;i<10;i++){const m=G.missionFor(S,S.cur,i);if(!m||!want.includes(m.type))continue;
+    if(b.rl[i]>0){li=i;found=true;break}if(lockI<0)lockI=i}
+   if(!found){if(lockI>=0){li=lockI;const pres=lockI>=6+(b.pres||0);
+     lockTag='Ligne '+PART_LINE_N[id]+(pres?' · après agrandissement':' · à ouvrir');
+     doneTxt=pres?'Visible après agrandissement':'Visible à l’ouverture de la ligne'}
+    else{lockTag='Pas de ligne '+PART_LINE_N[id]+' sur cette base';doneTxt='Visible sur les lignes '+PART_LINE_N[id]}}}catch(e){}}
+  const where=lockTag?'':PART_WHERE[id]; // -66 lockTag est peint sur le fantôme (plaque)
+  return{name:u.n+' · niv. '+(L+1),fx:PART[id].fx(L)+(where?' · '+where:''),price:ingH(c),can:S.ing>=c,yes:'Acheter',doneTxt,
+   ghost:base?{kind:'build',id,lv:L+1}:{kind:'part',id,lv:L+1,i:li,tag:lockTag||undefined,future:doneTxt&&lockTag.indexOf('Pas de ligne')!==0?1:undefined,...rectObj(heliRect(li))},rect:base?Rr.spot[id]:heliRect(li)}}
  if(kind==='build'){const x=G.baseUpList(S,S.cur).find(y=>y.id===id);
   return{name:x.n+' · niv. '+(x.lvl+1),fx:BUILD_FX[id](x.lvl),price:eur(x.cost),can:x.can,yes:'Acheter',
    ghost:{kind:'build',id,lv:x.lvl+1},rect:Rr.spot[id]}}
@@ -3718,7 +3754,10 @@ function shopPrevOpen(code){const info=shopPrevInfo(code);if(!info)return false;
   <button class="pv-no" data-pv="no">Annuler</button>
   <button class="pv-yes" data-pv="yes" ${info.can?'':'disabled'} aria-label="${esc(pvLbl)} ${esc(info.name)}"><i class="plq-lamp" aria-hidden="true"></i><span>${esc(pvLbl)}${info.price===info.yes?'':' · '+info.price}</span></button>`;
  bar.classList.add('on');snd('tap');
- const r=info.rect;world.scrollTo({top:Math.max(0,r[1]-H*0.3),behavior:'smooth'});
+ const r=info.rect;
+ // -66 ligne future hors monde : étendre le défilement avant de viser le fantôme
+ if(info.ghost&&info.ghost.future)$('spacer').style.height=Math.round(info.ghost.y+info.ghost.h+320)+'px';
+ world.scrollTo({top:Math.max(0,r[1]-H*0.3),behavior:'smooth'});
  return true}
 function shopPrevClose(reopen){const p=shopPrev;shopPrev=null;window.HT_GHOST=null;$('shopPrev').classList.remove('on');
  if(reopen&&p){shopTab=p.tab;openSheet('shop');$('sheet').scrollTop=p.scroll;lastSheet='';renderSheet()}}
@@ -3741,7 +3780,7 @@ function shopPrevBuy(){const p=shopPrev;if(!p)return;const q=p.code.split(':'),k
  fxUI();save();metaHud();
  // l'objet en place, en surbrillance, puis retour propre à la Boutique
  if(p.info.ghost)window.HT_GHOST=Object.assign({},p.info.ghost,{done:1});
- const bar=$('shopPrev');bar.innerHTML=`<span class="pv-tx"><b>${esc(p.info.name)}</b><small>En place</small></span>`;
+ const bar=$('shopPrev');bar.innerHTML=`<span class="pv-tx"><b>${esc(p.info.name)}</b><small>${esc(p.info.doneTxt||'En place')}</small></span>`;
  setTimeout(()=>{if(shopPrev===p)shopPrevClose(true)},1500)}
 function claimUI(k){const r=G.claimContract(S,k);if(!r)return;cue('contract');flashSel='.plq-tabs button.act,.d-bal';
  const y=world.scrollTop+Math.min(170,H*.25);R.burst&&R.burst(W/2,y,'confetti');R.burst&&R.burst(W/2,y,'ring');R.text&&R.text(W/2,y,'+'+lg(r.ing),'#ffe066',true);
@@ -3948,7 +3987,7 @@ function dailySec(){const st=Math.max(1,S.streak||1),idx=(st-1)%7+1;
  return `<p class="plq-note">${LI('gift')}Prime du jour : demain · jour ${idx%7+1} → ${ingH(G.dailyIng(st+1))}</p>`}
 const instP=u=>{const p=gCall('instantPrice',u.id);return p>0&&p<Infinity?p:u.c};
 function retCheck(){offline((Date.now()-S.last)/1000);S.last=Date.now();daily()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!noSave){S.last=Date.now();saveSig='';save()}}else retCheck()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!noSave){S.last=Date.now();saveSig='';save()}}else if(!svForeign()&&!svConflict)retCheck();else try{bnUpd()}catch(_){}}); // -66 : pas de gains d'absence sur un état périmé
 // iOS ferme souvent la page sans beforeunload : on enregistre à chaque sortie possible
 window.addEventListener('pagehide',save);window.addEventListener('beforeunload',save);
 function mmss(s){s=Math.max(0,Math.ceil(s));return s>=3600?Math.floor(s/3600)+' h '+String(Math.floor(s%3600/60)).padStart(2,'0'):Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
@@ -4443,13 +4482,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&evDetail){evDetail=
 // Secours à agir (alerte, treuillage) > Radio événement (éphémère) > Radio météo (éphémère) > Secours en vol
 // > Retour d'absence > Objectif. Un seul visible à la fois, compact, sous la barre du haut ; masqué sous
 // une feuille ou la carte. Le badge d'événement sur la ligne et le détail au toucher vivent hors de la file.
-const BN_IDS=['sar','ev','wx','radio','ret'];let bnCur='',bnFit=0;
+const BN_IDS=['svx','sar','ev','wx','radio','ret'];let bnCur='',bnFit=0;
 let radioQ=[];function radioSay(t,d,sec){radioQ=radioQ.filter(x=>x.t!==t);radioQ.push({t,d,until:Date.now()+(sec||9)*1000});bnUpd()}
 function radioOn(){radioQ=radioQ.filter(x=>x.until>Date.now());return radioQ.length>0}
 function radioDraw(){const x=radioQ[0];if(!x)return;const el=$('radio'),h='<span class="si"><i class="plq-lamp on"></i></span><span class="tx"><b>Radio · '+esc(x.t)+'</b><small>'+esc(x.d)+'</small></span>';if(el._h!==h){el._h=h;el.innerHTML=h}}
 // le retour d'absence passe juste après une alerte secours pendant ses 25 premières secondes (c'est le moment de l'accueil),
 // puis reprend sa place en fin de file ; le treuillage s'achève seul si on ne le tient pas.
-function bnWant(){if(sel||mOn)return'';const c=sarCur();if(c&&c.st==='alert')return'sar';if(retRes&&performance.now()-retAt<25000)return'ret';if(c&&c.st==='hoist')return'sar';if(evDetail&&evCur())return'ev';if(evRadioOn())return'ev';if(wxRadioOn())return'wx';if(radioOn())return'radio';if(c)return'sar';if(retRes)return'ret';return''}
+function bnWant(){if(svConflict)return'svx';if(sel||mOn)return'';const c=sarCur();if(c&&c.st==='alert')return'sar';if(retRes&&performance.now()-retAt<25000)return'ret';if(c&&c.st==='hoist')return'sar';if(evDetail&&evCur())return'ev';if(evRadioOn())return'ev';if(wxRadioOn())return'wx';if(radioOn())return'radio';if(c)return'sar';if(retRes)return'ret';return''}
 function bnUpd(){wxUiTick();evUiTick();const w=bnWant();
  if(!sarCur()){sarSt='';sarHtml='';if(sarHold)sarStop()}if(!wxCur()){wxHtml='';wxPh=''}if(!evCur()){evHtml='';if(evHold)evStop()}
  if(w!==bnCur){if(bnCur==='sar')sarStop();bnCur=w;sarHtml='';wxHtml='';evHtml='';bnFit=0;
@@ -6788,8 +6827,9 @@ function loopBody(){const _f0=performance.now(),t=_f0/1000;
  try{fxUI()}catch(e){loopLog('fx',e)} if(!document.hidden)S.pt=(S.pt||0)+dt;try{toastTick()}catch(e){loopLog('toast',e)}
  for(const ev of events){if(ev.type==='cash'&&ev.amount>0){if(t-lastCashSnd>0.1){lastCashSnd=t;snd('cash')}}else if(ev.type==='unload'&&ev.amount>0)sndOr('bus_door')}
  const b=B(),L=lay();
- {const _sh=Math.round(L.height);if(_sh!==spacerH){spacerH=_sh;$('spacer').style.height=_sh+'px'}}
- {const _mx=Math.max(0,L.height-H);if(world.scrollTop>_mx+2)world.scrollTop=_mx} // -49 : jamais de scène vide par défilement restauré hors du monde
+ const _gh=window.HT_GHOST,_ghH=_gh&&_gh.future?_gh.y+_gh.h+320:0,_wH=Math.max(L.height,_ghH); // -66 aperçu ligne future : monde étendu le temps de l'aperçu
+ {const _sh=Math.round(_wH);if(_sh!==spacerH){spacerH=_sh;$('spacer').style.height=_sh+'px'}}
+ {const _mx=Math.max(0,_wH-H);if(world.scrollTop>_mx+2)world.scrollTop=_mx} // -49 : jamais de scène vide par défilement restauré hors du monde
  if(gold){gold.t+=dt;
   if(gold.land){ // posé réel sur l'hélisurface du toit (dalle à acc.x+184, queue dégagée de la porte), même fenêtre de 9 s cliquable
    // trajectoire douce : approche en survol du toit avec freinage long, stationnaire, posé lent, départ en accélérant
@@ -6888,7 +6928,7 @@ async function clInit(){const cl=window.claude;if(!cl||typeof cl.use!=='function
  try{CL.ref=db.collection('data/users/'+id).doc('save')}catch(e){CL.st='loc';return}
  clSync()}
 // lecture : ne débloque l'écriture qu'après une réponse confirmée (pas d'échec, pas de délai dépassé, pas de cache vide)
-async function clSync(){if(!CL.ref||CL.dead||CL.rd)return;CL.rd=1;let snap=null,err=null;
+async function clSync(){if(!CL.ref||CL.dead||CL.rd||svConflict)return;CL.rd=1;let snap=null,err=null;
  try{snap=await clTO(CL.ref.get(),10000)}catch(e){err=e||{}}
  CL.rd=0;if(CL.dead)return;
  const retry=()=>{if(!CL.ok1)CL.st='wait';CL.rbo=Math.min(120000,(CL.rbo||2500)*2);setTimeout(clSync,CL.rbo)};
@@ -6900,7 +6940,7 @@ async function clSync(){if(!CL.ref||CL.dead||CL.rd)return;CL.rd=1;let snap=null,
  CL.rbo=0;CL.need=0;CL.ok1=1;CL.st='ok';if(d&&!CL.at)CL.at=+d.at||0;
  clWrite(0)}
 // partie en ligne plus récente : on l'enregistre ici puis on recharge une fois ; sinon (stockage local indisponible) remplacement sur place
-function clPull(d,cache){const r=svParse(d.code);if(!r.s)return clDead();const o=r.s,tag=String(d.last);o.last=+d.last;
+function clPull(d,cache){if(svConflict)return;const r=svParse(d.code);if(!r.s)return clDead();const o=r.s,tag=String(d.last);o.last=+d.last;
  let ok=false;try{if(sessionStorage.getItem('htCloudPull')!==tag){const js=JSON.stringify(o);localStorage.setItem(KEY,js);try{localStorage.setItem(KEY+'_secours',js)}catch(_){}sessionStorage.setItem('htCloudPull',tag); // -54 : secours tourné, l'ancienne partie locale ne ressuscite pas
   ok=sessionStorage.getItem('htCloudPull')===tag&&JSON.parse(localStorage.getItem(KEY)).last===o.last}}catch(e){}
  if(ok){noSave=1;CL.dead=1;location.reload();return}
@@ -6909,7 +6949,7 @@ function clPull(d,cache){const r=svParse(d.code);if(!r.s)return clDead();const o
  if(cache){CL.rbo=0;setTimeout(clSync,5000);return}
  CL.need=0;CL.ok1=1;CL.st='ok';clWrite(0)}
 // écriture : une seule à la fois, seulement si la partie a changé ; pause croissante après une erreur
-async function clWrite(force){if(!CL.ref||CL.dead||CL.need||noSave)return;
+async function clWrite(force){if(!CL.ref||CL.dead||CL.need||noSave||svConflict||svForeign())return;
  if(CL.busy){CL.again=1;return}
  if(Date.now()<CL.boUntil)return;
  const sig=clSig();if(sig===CL.sig&&!(force&&S.last>CL.wl+5000))return;
@@ -6930,7 +6970,9 @@ if(!S.seen){S.seen=1;S.pt=0;S.day=new Date().toDateString();S.streak=1;S.dReady=
 else{boot={on:true,until:performance.now()+4000,n:0,ing:0,last:null};retCheck()}
 if(S.welcome){toast('Récompense de progression',{meta:1,ing:S.welcome,ic:'gift'});delete S.welcome;delete S.welcomeRank;save()}
 if(svRecovered)toast('Partie récupérée depuis la copie de secours',{ic:'log',pri:3});
-if(badSave){toast('Sauvegarde illisible : copie gardée de côté, nouvelle partie',{ic:'log',pri:3});save()}
+// -66 : le toast « nouvelle partie » seulement si la partie est vraiment repartie à neuf (badSave=1)
+if(badSave===1)toast('Sauvegarde illisible : copie gardée de côté, nouvelle partie',{ic:'log',pri:3});
+if(badSave)save()
 // revenu affiché dès la première image (jamais « 0 €/s » le temps du premier calcul)
 try{rateUpd(B(),G.rates(S,B()),Date.now());bnUpd()}catch(e){}
 requestAnimationFrame(loop);
